@@ -1,0 +1,11 @@
+{
+  "apiVersion": 2,
+  "kind": "analysis",
+  "id": "instruction-counts",
+  "source": { "group": "instructions", "limit": 2048 },
+  "steps": [
+    { "op": "count-by", "field": "mnemonic" },
+    { "op": "sort", "field": "count", "direction": "descending" },
+    { "op": "take", "count": 20 }
+  ]
+}

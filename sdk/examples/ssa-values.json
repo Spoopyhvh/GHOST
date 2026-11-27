@@ -1,0 +1,14 @@
+{
+  "apiVersion": 2,
+  "kind": "analysis",
+  "id": "ssa-values",
+  "source": { "group": "ssa", "function": "0x0" },
+  "steps": [
+    { "op": "filter", "field": "live", "test": "equals", "value": true },
+    {
+      "op": "project",
+      "fields": ["address", "id", "op", "register", "constant"]
+    },
+    { "op": "sort", "field": "address", "direction": "ascending" }
+  ]
+}
