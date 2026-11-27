@@ -1,9 +1,4 @@
-let kernel;
-async function context() {
-  kernel ??= import("z3-solver").then(({ init }) => init());
-  const { Context } = await kernel;
-  return new Context("ghost_proof");
-}
+import { proofContext } from "./runtime.mjs";
 
 const hex = (value) => "0x" + value.toString(16);
 const binaryOps = {
@@ -149,7 +144,7 @@ const scope =
   "Pure fixed-width bit-vector expressions. No guest memory, native execution or host state.";
 
 export async function compareExpressions(specification) {
-  const z3 = await context();
+  const z3 = await proofContext("ghost_proof");
   const d = domain(z3, specification, ["left", "right"]);
   const left = d.bits(specification.left);
   const right = d.bits(specification.right);
@@ -189,7 +184,7 @@ export async function compareExpressions(specification) {
 }
 
 export async function exploreDecisionTree(specification) {
-  const z3 = await context();
+  const z3 = await proofContext("ghost_proof");
   const d = domain(z3, specification, ["program", "strategy", "queryBudget"]);
   const root = d.program(specification.program);
   const strategy = specification.strategy ?? "depth-first";

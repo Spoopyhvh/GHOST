@@ -5,8 +5,8 @@ import {
   parseMemorySpec,
 } from "./memory-spec.mjs";
 import { InvalidMemoryAccess, replayMemory } from "./memory-replay.mjs";
+import { proofContext } from "./runtime.mjs";
 
-let kernel;
 const hex = (value) => "0x" + value.toString(16);
 const scope =
   "Finite named arrays and fixed-width scalar data transformations in an authored specification";
@@ -160,9 +160,7 @@ function symbolic(z3, domain) {
 
 export async function compareMemory(specification) {
   const domain = parseMemorySpec(specification);
-  kernel ??= import("z3-solver").then(({ init }) => init());
-  const { Context } = await kernel;
-  const z3 = new Context("ghost_memory");
+  const z3 = await proofContext("ghost_memory");
   const model = symbolic(z3, domain);
   const solver = new z3.Solver();
   solver.set("timeout", limits.solverTimeoutMs);

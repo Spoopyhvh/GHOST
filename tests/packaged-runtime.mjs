@@ -20,9 +20,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const inputApp = resolve(process.argv.slice(2).find((argument) => argument !== "--desktop") ?? "dist/GHOST.app");
 const root = realpathSync(mkdtempSync(join(tmpdir(), "ghost-package-")));
-const realParent = join(root, "Relocated applications");
+const realParent = join(root, "Aplicações de verificação");
 const aliasParent = join(root, "Applications alias");
-const appName = "Ghost (portable).app";
+const appName = "GHOST 検証 (portable).app";
 const app = join(aliasParent, appName);
 const resources = join(app, "Contents", "Resources");
 const home = join(root, "Home");
@@ -105,7 +105,8 @@ try {
   const lua = resolve("fixtures/lua-bytecode/lua-5.4.8.luac");
   assert.equal(JSON.parse(bundled("GhostCLI", native)).info.architecture, "arm64");
   assert.equal(JSON.parse(bundled("GhostCLI", lua, "lua")).lua.info.version, "5.4");
-  const proof = JSON.parse(bundled("GhostProof", "compare-memory", join(resources, "memory-disjoint.json")));
+  const specificationPath = join(resources, "memory-disjoint.json");
+  const proof = JSON.parse(bundled("GhostProof", "compare-memory", specificationPath));
   assert.equal(proof.status, "proven-equivalent");
   const project = bundled("ghost-project", "save", native);
   const luaProject = bundled("ghost-project", "approve", lua, "lua");
@@ -113,6 +114,12 @@ try {
   await client.connect(transport);
   const { tools } = await client.listTools();
   assert(tools.length >= 88 && tools.every(({ annotations }) => annotations.readOnlyHint));
+  const memory = await call("ghost_proof_compare_memory_effects", {
+    spec: JSON.parse(readFileSync(specificationPath, "utf8")),
+  });
+  assert.equal(memory.model, "ghost-finite-arrays/v1");
+  assert.equal(memory.status, "proven-equivalent");
+  assert.equal(memory.aliases[0].status, "disjoint");
   await call("ghost_open_project", { project }, false);
   bundled("ghost-project", "grant", project);
   const functions = await call("ghost_list_functions", { project });
@@ -122,7 +129,7 @@ try {
   bundled("ghost-project", "revoke", project);
   await call("ghost_open_project", { project }, false);
   assert(!existsSync(preloadMarker), "the packaged service loaded an inherited Node module");
-  console.log("PASS portable native and Lua CLI, Z3, MCP discovery and live project grant and revocation");
+  console.log("PASS portable native and Lua CLI, Z3 through CLI and MCP, and live project grant and revocation");
 
   if (process.argv.includes("--desktop")) await checkDesktopStartup();
 } finally {
