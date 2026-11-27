@@ -1,10 +1,10 @@
 export function engineCapabilities() {
   return {
-    release: "7.0.0",
+    release: "8.0.0",
     nativeFormats: ["Mach-O 64", "FAT Mach-O", "ELF64", "PE32", "PE32+", "Raw"],
     architectures: [
-      { name: "arm64", coverage: "bounded scalar lift and decoding" },
-      { name: "x86_64", coverage: "bounded scalar lift and decoding" },
+      { name: "arm64", coverage: "bounded integer and aligned stack-slot lift with decoding" },
+      { name: "x86_64", coverage: "bounded integer and aligned stack-slot lift with decoding" },
       { name: "x86", coverage: "partial scalar lift and decoding" },
       { name: "arm", coverage: "raw decode and selected direct branches" },
       { name: "thumb", coverage: "raw decode and selected direct branches" },
@@ -25,9 +25,9 @@ export function engineCapabilities() {
       { name: "JVM class", coverage: "Class versions 52.0 and 61.0, static bytecode and CFG" },
     ],
     execution:
-      "Local fixed Unicorn arithmetic fixtures only. Image planning is static.",
+      "Local fixed Unicorn lab includes separately compiled, pinned Mach-O fixtures. General images are inspected statically.",
     proof:
-      "Z3 scalar expressions and finite authored arrays with explicit assumptions",
+      "Z3 scalar expressions, native closed leaf return projections with promoted slots, and finite authored arrays",
     provenance: "Capabilities of this GhostCore and GhostMCP build",
   };
 }

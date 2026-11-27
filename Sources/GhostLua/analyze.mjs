@@ -1,7 +1,7 @@
 import { analyzeSource } from "./source.mjs";
 import { analyzeBytecode } from "./bytecode.mjs";
 
-export const luaRevision = "7.0.0";
+export const luaRevision = "8.0.0";
 const signatures = [Buffer.from([27, 76, 117, 97]), Buffer.from([27, 76, 74])];
 
 export function isLuaChunk(bytes) {

@@ -12,6 +12,12 @@ struct Op {
   Str relation, reason = "instruction outside the integer model";
   unsigned valueBits = 32;
 };
+inline bool stackLoad(const Str &code) {
+  return code == "load32" || code == "load64";
+}
+inline bool stackStore(const Str &code) {
+  return code == "store32" || code == "store64";
+}
 inline bool immediate(const Str &s) { return !s.empty() && s.front() == '#'; }
 inline Str register64(const Str &s, bool arm) {
   if (arm && (s == "wzr" || s == "xzr"))
@@ -163,6 +169,11 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     }
   }
   if (i.stack) {
+    if (i.stack->bytes == 8 && !wide) {
+      op.reason = "stack access requires a 64-bit projection";
+      return op;
+    }
+    op.valueBits = i.stack->bytes * 8;
     auto reg = operand(i.stack->reg, arm, wide);
     if (!arm && (reg == "esp" || reg == "ebp" || reg == "rsp" || reg == "rbp"))
       return op;
@@ -172,8 +183,9 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       return set("frame.add32", reg, {reg});
     }
     if (!reg.empty() && (i.stack->store || !immediate(reg)))
-      return i.stack->store ? set("store32", "", {reg})
-                            : set("load32", reg, {});
+      return i.stack->store
+                 ? set(op.valueBits == 64 ? "store64" : "store32", "", {reg})
+                 : set(op.valueBits == 64 ? "load64" : "load32", reg, {});
   }
   if (arm && (m == "add" || m == "sub") &&
       i.operands.starts_with("sp, sp, #") && args.size() == 3 &&

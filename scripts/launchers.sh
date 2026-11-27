@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-cd "$(dirname "$0")/.."
+cd -P "$(dirname "$0")/.."
 root="$PWD"
 node_path=$(command -v node)
 for name in GhostMCP ghost-project; do

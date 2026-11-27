@@ -45,7 +45,7 @@ export function registerProofTools(
   const carrierList = z.array(z.string().max(24)).max(8);
   tool(
     "proof_compare_functions",
-    "Compare straight-line modeled scalar return projections in two approved snapshots",
+    "Compare straight-line scalar returns, including promoted stack slots, in two approved snapshots",
     {
       project,
       address,

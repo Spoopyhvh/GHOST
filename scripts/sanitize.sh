@@ -13,3 +13,4 @@ GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/corpus.py
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/native_widths.py
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/native_metadata.py
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/architectures.py
+GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" node tests/native_stack_proof.mjs

@@ -1,7 +1,12 @@
 import { compareExpressions } from "./proof.mjs";
 
 const ops = new Set(["add", "sub", "mul", "and", "or", "xor"]);
-const accepted = new Set([...ops, "copy", "return", "nop"]);
+const stackOps = new Set([
+  "load32", "load64", "store32", "store64", "frame.add32",
+  "frame.save", "frame.establish", "frame.restore", "stack.adjust",
+]);
+const identityOps = new Set(["copy", "load32", "load64", "store32", "store64"]);
+const accepted = new Set([...ops, ...stackOps, "copy", "return", "nop"]);
 
 export function scalarExpression(fn, carriers) {
   const semantic = fn.semantic;
@@ -12,7 +17,7 @@ export function scalarExpression(fn, carriers) {
     instructions.some((row) => !accepted.has(row.op))
   )
     throw Error(
-      "Expected a fully modeled straight-line register-only function",
+      "Expected a fully modeled straight-line function with bounded stack effects",
     );
   const returns = instructions.filter((row) => row.op === "return");
   const inputs = new Set(semantic.inputs);
@@ -32,6 +37,11 @@ export function scalarExpression(fn, carriers) {
   );
   if (!root) throw Error("Missing scalar return definition");
   const trace = new Set();
+  const stackAccesses = instructions.flatMap((row) => {
+    const slot = [...row.operands, ...row.writes].find((name) => name.startsWith("stack_"));
+    if (!slot) return [];
+    return [{ address: row.address, operation: row.op, slot, valueBits: row.valueBits }];
+  });
   let nodes = 0;
 
   function expression(id, depth) {
@@ -51,7 +61,9 @@ export function scalarExpression(fn, carriers) {
     }
     const args = d.operands.map((operand) => expression(operand, depth + 1));
     let term;
-    if (d.op === "copy" && args.length === 1) term = args[0];
+    if (identityOps.has(d.op) && args.length === 1) term = args[0];
+    else if (d.op === "frame.add32" && args.length === 2)
+      term = ["add", ...args];
     else if (ops.has(d.op) && args.length === 2) term = [d.op, ...args];
     else throw Error("SSA operation is outside the proof translation subset");
     if (width === 64 && d.operationBits === 32)
@@ -64,6 +76,7 @@ export function scalarExpression(fn, carriers) {
     inputs: positional,
     term: expression(root.definition, 0),
     addresses: [...trace],
+    stackAccesses,
   };
 }
 
@@ -100,14 +113,23 @@ export async function compareNativeProjections(
   return {
     ...result,
     scope,
+    memoryAssumptions: a.stackAccesses.length || b.stackAccesses.length
+      ? [
+          "Aligned frame slots are initialized before each read.",
+          "Promoted slots are disjoint and confined to the current leaf frame.",
+          "The proof compares only returned values. Frame bytes are not externally observed.",
+        ]
+      : [],
     left: {
       address: left.address,
       evidence: a.addresses,
+      stackAccesses: a.stackAccesses,
       carriers: leftCarriers,
     },
     right: {
       address: right.address,
       evidence: b.addresses,
+      stackAccesses: b.stackAccesses,
       carriers: rightCarriers,
     },
   };

@@ -9,16 +9,21 @@ python3 tests/native_metadata.py
 node tests/native_widths_mcp.mjs
 node tests/lua_source.mjs
 node tests/lua-bytecode.mjs
+node tests/lua-reconstruction.mjs
 node tests/lua_correlate.mjs
 node tests/scalar-exec.mjs
 node tests/offline.mjs
 node tests/store_cache.mjs
 node tests/proof.mjs
+node tests/native_stack_proof.mjs
 node tests/intelligence.mjs
 node tests/evidence.mjs
 node tests/javascript.mjs
 node tests/wasm.mjs
-if [ "${GHOST_TEST_EMULATION_LAB:-0}" = 1 ]; then .deps/bin/python -I tests/emulation_lab.py; fi
+if [ "${GHOST_TEST_EMULATION_LAB:-0}" = 1 ]; then
+  .deps/bin/python -I tests/emulation_lab.py
+  .deps/bin/python -I tests/emulation_image.py
+fi
 python3 tests/architectures.py
 node tests/vm-image.mjs
 node tests/memory-proof.mjs
@@ -33,7 +38,10 @@ node tests/compat.mjs
 node tests/protocol.mjs
 if [ "${GHOST_SKIP_HTTP:-0}" != 1 ]; then node tests/protocol.mjs --http; fi
 node tests/permissions.mjs
+node tests/mcp_budget.mjs
+node tests/write_gate.mjs
 python3 tests/legacy.py
 python3 tests/codex.py
+dist/GHOST.app/Contents/Resources/ghost-node tests/packaged-runtime.mjs
 codesign --verify --deep --strict dist/GHOST.app
 plutil -lint dist/GHOST.app/Contents/Info.plist

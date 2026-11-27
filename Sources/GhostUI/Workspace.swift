@@ -93,6 +93,35 @@ struct FlowView: View {
     }
   }
 }
+private struct StackEffectView: View {
+  let semantic: SemanticView
+  let instruction: String
+  let visit: (String) -> Void
+
+  var body: some View {
+    if let row = semantic.ir?.first(where: { $0.address == instruction }),
+      let slot = (row.operands + row.writes).first(where: { $0.hasPrefix("stack_") }),
+      let bits = row.valueBits
+    {
+      let writesSlot = row.writes.contains(slot)
+      Label("Local stack", systemImage: "square.stack").font(.caption.weight(.semibold))
+      Text("\(writesSlot ? "Write" : "Read") \(bits / 8) bytes · \(slot)")
+        .font(.caption.monospaced()).textSelection(.enabled)
+      if semantic.status == "modeled" && !writesSlot {
+        let definesResult = semantic.ssa?.filter { $0.address == instruction }.map(\.id) ?? []
+        let sources = Set((semantic.references ?? [])
+          .filter { definesResult.contains($0.user) }.map(\.definition))
+        ForEach((semantic.ssa ?? []).filter {
+          $0.register == slot && sources.contains($0.id)
+        }, id: \.id) { definition in
+          Button("\(definition.op == "phi" ? "Stack join" : "Stack definition") at \(definition.address)") {
+            visit(definition.address)
+          }.buttonStyle(.link).font(.caption.monospaced())
+        }
+      }
+    }
+  }
+}
 struct Inspector: View {
   @FieldState private var note = ""
   @ObservedObject var studio: Studio
@@ -111,6 +140,9 @@ struct Inspector: View {
           Text("Writes  " + writes.joined(separator: ", ")).font(.caption.monospaced())
         }
         if let target = i.target { Button("Go to " + target) { studio.go(target) } }
+        if let semantic = studio.current?.semantic {
+          StackEffectView(semantic: semantic, instruction: i.address, visit: studio.go)
+        }
       }
       Divider()
       if let f = studio.current {

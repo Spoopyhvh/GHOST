@@ -97,6 +97,7 @@ struct Ins {
     Str reg;
     int offset;
     bool store;
+    unsigned bytes;
   };
   std::optional<StackAccess> stack;
   struct EffectiveAddress {

@@ -1,3 +1,4 @@
+import { exerciseV8 } from "./v8-protocol.mjs";
 import { exerciseV67 } from "./v67-protocol.mjs";
 import { exerciseV45 } from "./v45-protocol.mjs";
 import { exerciseV3 } from "./v3-protocol.mjs";
@@ -323,6 +324,7 @@ try {
   await exerciseV3(client, run, env.GHOST_STORE);
   await exerciseV45(client, run, env.GHOST_STORE);
   await exerciseV67(client, run);
+  await exerciseV8(client, run);
   run("revoke", id);
   assert(
     (

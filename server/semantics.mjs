@@ -1,3 +1,4 @@
+import { writeApprovedNote } from "./privacy.mjs";
 import { diffIntervals } from "./diff.mjs";
 // Results from GhostCore's versioned snapshot. Older rows are readable as-is.
 export function registerAnalysisTools(
@@ -436,12 +437,7 @@ export function registerAnalysisTools(
   );
   if (process.env.GHOST_WRITES === "1") {
     function write(a, va, kind, value) {
-      const row = db
-        .prepare(
-          "INSERT INTO notes SELECT id,?,?,? FROM projects WHERE id=? AND approved=1 AND (SELECT value FROM settings WHERE key='enabled')=1 ON CONFLICT(project,address,kind) DO UPDATE SET text=excluded.text",
-        )
-        .run(va, kind, value, a.project);
-      if (!row.changes) throw Error("Project access revoked");
+      writeApprovedNote(db, a.project, va, kind, value);
       return { address: va, kind, value, provenance: "user declaration" };
     }
     tool(

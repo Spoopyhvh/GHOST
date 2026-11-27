@@ -46,3 +46,14 @@ export function projectIntegrity(db, id) {
       : "legacy",
   };
 }
+
+// Recheck write authorization inside the same SQLite statement as the edit.
+export function writeApprovedNote(db, project, address, kind, text) {
+  const { changes } = db.prepare(
+    "INSERT INTO notes SELECT id,?,?,? FROM projects WHERE id=? AND approved=1" +
+    " AND (SELECT value FROM settings WHERE key='enabled')=1" +
+    " AND (SELECT value FROM settings WHERE key='offline')=0" +
+    " ON CONFLICT(project,address,kind) DO UPDATE SET text=excluded.text",
+  ).run(address, kind, text, project);
+  if (!changes) throw Error("Project access revoked or MCP disabled");
+}

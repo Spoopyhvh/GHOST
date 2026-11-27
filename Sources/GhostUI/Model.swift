@@ -32,6 +32,7 @@ struct AnalysisDiagnostic: Decodable { let address, reason: String }
 struct IRLine: Decodable {
   let address, op: String
   let operands, writes: [String]
+  let valueBits: Int?
 }
 struct UseSite: Decodable { let definition, user, address: String }
 struct SemanticView: Decodable {

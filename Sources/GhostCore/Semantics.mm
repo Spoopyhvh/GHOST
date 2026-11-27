@@ -48,6 +48,7 @@ struct Program {
   std::map<Str, size_t> index;
   std::map<U, Vec<Str>> uses;
   Names inputs, variables;
+  std::map<int, unsigned> stackSlots;
   bool wide = false;
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -62,7 +63,32 @@ struct Program {
                     operationBits ? operationBits : width(var)});
   }
   unsigned width(const Str &var) const {
-    return wide && !var.starts_with("stack_") ? 64 : 32;
+    return wide && (!var.starts_with("stack_") || var.ends_with("_u64")) ? 64 : 32;
+  }
+  bool bindStackSlot(Op &op, int offset) {
+    const unsigned bytes = op.valueBits / 8;
+    const auto next = stackSlots.lower_bound(offset);
+    if (next != stackSlots.end() && next->first == offset &&
+        next->second == bytes) {
+      // An exact access to an existing object keeps the same SSA variable.
+    } else if ((next != stackSlots.end() && next->first < offset + int(bytes)) ||
+               (next != stackSlots.begin() &&
+                std::prev(next)->first + int(std::prev(next)->second) > offset)) {
+      issue(op.address, "Overlapping stack accesses require a byte-level alias model");
+      return false;
+    } else {
+      stackSlots.emplace_hint(next, offset, bytes);
+    }
+    Str slot = "stack_" + std::to_string(-offset);
+    if (bytes == 8)
+      slot += "_u64";
+    if (stackLoad(op.code))
+      op.args = {slot};
+    else if (stackStore(op.code))
+      op.dest = slot;
+    else
+      op.args.push_back(slot);
+    return true;
   }
   Str phi(int b, const Str &v) const { return v + "_phi" + std::to_string(b); }
   bool join(int b) const {
@@ -122,20 +148,14 @@ struct Program {
         } else if (op.code == "return" && stage) {
           fail();
           return;
-        } else if (op.code == "load32" || op.code == "store32" ||
+        } else if (stackLoad(op.code) || stackStore(op.code) ||
                    op.code == "frame.add32") {
           if (stage != 2) {
             fail();
             return;
           }
-          Str slot = "stack_" + std::to_string(8 - op.displacement);
-          if (op.code == "load32")
-            op.args = {slot};
-          else if (op.code == "store32")
-            op.dest = slot;
-          else {
-            op.args.push_back(slot);
-          }
+          if (!bindStackSlot(op, op.displacement - 8))
+            return;
         } else if (stage) {
           auto frameRegister = [](const Str &v) {
             return v == "esp" || v == "ebp" || v == "rsp" || v == "rbp";
@@ -169,8 +189,8 @@ struct Program {
     for (int i = 0; i < n; i++)
       if (dom.visited[i])
         for (auto &op : blocks[i].ops)
-          hasStack |= op.code == "stack.adjust" || op.code == "store32" ||
-                      op.code == "load32";
+          hasStack |= op.code == "stack.adjust" || stackStore(op.code) ||
+                      stackLoad(op.code);
     if (!hasStack)
       return;
     for (int i = 0; i < n; i++)
@@ -193,17 +213,15 @@ struct Program {
             return;
           }
         }
-        if (op.code == "load32" || op.code == "store32") {
-          int64_t off = int64_t(depth) + op.displacement;
-          if (off < depth || off > -4 || off % 4) {
-            issue(op.address, "Access outside an aligned four-byte local slot");
+        if (stackLoad(op.code) || stackStore(op.code)) {
+          const int bytes = op.valueBits / 8;
+          const int64_t off = int64_t(depth) + op.displacement;
+          if (off < depth || off > -bytes || off % bytes) {
+            issue(op.address, "Access outside an aligned bounded local slot");
             return;
           }
-          Str slot = "stack_" + std::to_string(-off);
-          if (op.code == "load32")
-            op.args = {slot};
-          else
-            op.dest = slot;
+          if (!bindStackSlot(op, static_cast<int>(off)))
+            return;
         }
         if (op.code == "return" && depth != 0) {
           issue(op.address, "Return has unbalanced stack depth");
@@ -751,7 +769,9 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
         @"displacement" : @(o.displacement),
         @"memory" : (o.code == "load32" || o.code == "frame.add32")
             ? @"read four bytes from local stack storage"
+        : o.code == "load64"  ? @"read eight bytes from local stack storage"
         : o.code == "store32" ? @"write four bytes to local stack storage"
+        : o.code == "store64" ? @"write eight bytes to local stack storage"
         : o.code == "opaque"  ? @"unknown"
                               : @"unmodeled ABI return or register-only",
         @"reachable" : @(p.dom.visited.test(i))
@@ -926,7 +946,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     @"lines" : code,
     @"diagnostics" : p.diagnostics,
     @"limitations" : @[
-      @"Source-level types, floating point, memory beyond promoted four-byte stack slots, exceptions and indirect destinations remain unresolved."
+      @"Source-level types, floating point, memory beyond promoted aligned four- and eight-byte stack slots, exceptions and indirect destinations remain unresolved."
     ]
   };
 }

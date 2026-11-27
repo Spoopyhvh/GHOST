@@ -26,7 +26,9 @@ const effects = new Set([
   "frame.establish",
   "frame.restore",
   "load32",
+  "load64",
   "store32",
+  "store64",
   "frame.add32",
   "sxtb",
   "sxth",
@@ -98,7 +100,7 @@ function compute(op, values, width) {
   if (op === "ashr") return BigInt.asIntN(width, a) >> b;
   if (op === "address.low32" || op === "address.u64") return a + b * c + d;
   if (op === "frame.add32") return a + b;
-  if (op === "copy" || op === "load32" || op === "store32") return a;
+  if (["copy", "load32", "load64", "store32", "store64"].includes(op)) return a;
   if (/^[su]xt[bhw]$/.test(op)) {
     const bits = { b: 8, h: 16, w: 32 }[op.at(-1)];
     return op[0] === "u" ? normalize(a, bits) : BigInt.asIntN(bits, a);

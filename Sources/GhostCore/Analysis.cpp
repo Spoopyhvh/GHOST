@@ -245,10 +245,11 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
         d.operands[1].type == ARM64_OP_MEM) {
       auto &mem = d.operands[1].mem;
       const char *reg = cs_reg_name(h, d.operands[0].reg);
-      if (reg && reg[0] == 'w' && mem.base == ARM64_REG_SP &&
-          mem.index == ARM64_REG_INVALID)
+      if (reg && (reg[0] == 'w' || reg[0] == 'x') &&
+          mem.base == ARM64_REG_SP && mem.index == ARM64_REG_INVALID)
         row.stack = Ins::StackAccess{
-            reg, mem.disp, i.id == ARM64_INS_STR || i.id == ARM64_INS_STUR};
+            reg, mem.disp, i.id == ARM64_INS_STR || i.id == ARM64_INS_STUR,
+            reg[0] == 'x' ? 8u : 4u};
     }
   }
   // SysV AMD64 red-zone slots below a conventional saved frame pointer.
@@ -260,13 +261,15 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
       bool store = x.operands[0].type == X86_OP_MEM;
       const auto &mem = x.operands[store ? 0 : 1];
       const auto &reg = x.operands[store ? 1 : 0];
-      if (mem.type == X86_OP_MEM && reg.type == X86_OP_REG && reg.size == 4 &&
-          mem.size == 4 && mem.mem.segment == X86_REG_INVALID &&
+      if (mem.type == X86_OP_MEM && reg.type == X86_OP_REG &&
+          (mem.size == 4 || (mem.size == 8 && i.id == X86_INS_MOV)) &&
+          reg.size == mem.size && mem.mem.segment == X86_REG_INVALID &&
           mem.mem.base == X86_REG_RBP && mem.mem.index == X86_REG_INVALID &&
-          mem.mem.disp >= -128 && mem.mem.disp <= -4 && mem.mem.disp % 4 == 0 &&
-          (!store || i.id == X86_INS_MOV))
+          mem.mem.disp >= -120 && mem.mem.disp <= -int(mem.size) &&
+          mem.mem.disp % mem.size == 0 && (!store || i.id == X86_INS_MOV))
         row.stack = Ins::StackAccess{cs_reg_name(h, reg.reg),
-                                     static_cast<int>(mem.mem.disp), store};
+                                     static_cast<int>(mem.mem.disp), store,
+                                     mem.size};
     }
   }
   auto relocation = image.pendingFixups.lower_bound(off);

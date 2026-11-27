@@ -58,7 +58,7 @@ struct LuaWorkspace: View {
   @ObservedObject var studio: Studio
   let snapshot: LuaSnapshot
   @FieldState private var selected: String?
-  @FieldState private var tab = "Source"
+  @FieldState private var tab = ""
   @FieldState private var line: Int?
   @FieldState private var pc: Int?
   @FieldState private var query = ""
@@ -79,6 +79,8 @@ struct LuaWorkspace: View {
     if current?.pseudocode != nil { return ["Bytecode", "Decompiled"] }
     return ["Bytecode"]
   }
+  private var activeTab: String { tabs.contains(tab) ? tab : tabs[0] }
+
   var body: some View {
     HSplitView {
       VStack(spacing: 8) {
@@ -104,13 +106,13 @@ struct LuaWorkspace: View {
           )
           .foregroundStyle(.secondary)
         }
-        Picker("Lua view", selection: $tab) {
+        Picker("Lua view", selection: Binding(get: { activeTab }, set: { tab = $0 })) {
           ForEach(tabs, id: \.self) { Text($0) }
         }.pickerStyle(.segmented)
         ScrollViewReader { scroll in
           ScrollView([.vertical, .horizontal]) {
             LazyVStack(alignment: .leading, spacing: 4) {
-              if tab == "Control Flow", let graph = current?.cfg {
+              if activeTab == "Control Flow", let graph = current?.cfg {
                 ForEach(graph.nodes) { node in
                   VStack(alignment: .leading, spacing: 3) {
                     Button(node.id + (node.reachable == false ? "   unreachable" : "")) {
@@ -124,9 +126,9 @@ struct LuaWorkspace: View {
                     }
                   }.padding(.bottom, 6)
                 }
-              } else if tab == "Source" || tab == "Simplified" {
+              } else if activeTab == "Source" || activeTab == "Simplified" {
                 let body =
-                  tab == "Source"
+                  activeTab == "Source"
                   ? String(decoding: studio.data, as: UTF8.self) : snapshot.simplifiedSource ?? ""
                 ForEach(
                   Array(
@@ -139,7 +141,7 @@ struct LuaWorkspace: View {
                   Text("\(index + 1)   \(row)").id(index + 1).textSelection(.enabled)
                     .foregroundStyle(line == index + 1 ? Color.accentColor : .primary)
                 }
-              } else if tab == "AST" {
+              } else if activeTab == "AST" {
                 ForEach(snapshot.ast ?? [], id: \.id) { node in
                   Button {
                     line = node.line
@@ -150,7 +152,7 @@ struct LuaWorkspace: View {
                     )
                   }.buttonStyle(.plain).disabled(node.line == nil)
                 }
-              } else if tab == "Transformations" {
+              } else if activeTab == "Transformations" {
                 ForEach(Array((snapshot.transformations ?? []).enumerated()), id: \.offset) {
                   _, edit in
                   Text(
@@ -160,12 +162,12 @@ struct LuaWorkspace: View {
                   )
                   .textSelection(.enabled)
                 }
-              } else if tab == "Bytecode" {
+              } else if activeTab == "Bytecode" {
                 ForEach(current?.instructions ?? [], id: \.pc) { op in
                   Text("\(op.pc)   \(op.opcode ?? "?")   file +\(op.offset ?? 0)").textSelection(
                     .enabled)
                 }
-              } else if tab == "Decompiled" {
+              } else if activeTab == "Decompiled" {
                 ForEach(Array((current?.pseudocode?.lines ?? []).enumerated()), id: \.offset) {
                   _, row in
                   Text(row.text).textSelection(.enabled)
@@ -177,7 +179,7 @@ struct LuaWorkspace: View {
             }.padding(8).font(.system(.body, design: .monospaced))
           }
           .onChange(of: line) { _, value in
-            if let value, tab == "Source" { scroll.scrollTo(value, anchor: .center) }
+            if let value, activeTab == "Source" { scroll.scrollTo(value, anchor: .center) }
           }
           .onChange(of: tab) { _, value in
             if value == "Source", let line { scroll.scrollTo(line, anchor: .center) }

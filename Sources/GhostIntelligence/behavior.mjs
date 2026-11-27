@@ -13,8 +13,10 @@ const arithmetic = new Set([
 ]);
 const memoryOperations = new Map([
   ["load32", "stack-read"],
+  ["load64", "stack-read"],
   ["frame.add32", "stack-read"],
   ["store32", "stack-write"],
+  ["store64", "stack-write"],
   ["frame.save", "frame-save"],
   ["frame.restore", "frame-restore"],
   ["frame.establish", "frame-establishment"],
