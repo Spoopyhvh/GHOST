@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { auditFraming } from "./audit_framing.mjs";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,6 +66,9 @@ async function httpTransport() {
   });
   assert.equal(invalid.status, 401);
   await invalid.arrayBuffer();
+  const privateId = admin("save", file, "auto", "0", "4096");
+  assert.notEqual(privateId, id);
+  await auditFraming(endpoint, token, id, privateId);
   return new StreamableHTTPClientTransport(endpoint, {
     requestInit: { headers: { Authorization: "Bearer " + token } },
   });
