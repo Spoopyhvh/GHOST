@@ -33,3 +33,19 @@ Only the selected GHOST windows were captured. The log omits unrelated entries i
 Build the app and open `fixtures/lua-bytecode/lua-5.4.8-open-tuples.luac` in its native workspace. In a native CUA session, select the target app by its full path. Import `tests/audit_lua_workspace.mjs` from the checkout and pass the app binding to `checkLuaWorkspace(app)`. The helper reads the accessibility tree after each navigation and checks the corresponding function-specific contents. It requires a logged-in macOS desktop and accessibility access from the test client.
 
 [Regression helper](tests/audit_lua_workspace.mjs)
+
+## Native dependency graph latency
+
+Two ad hoc signed copies of the 8.0 and 8.1 packages used separate disposable registries and displayed the same 22-instruction ARM64 object. The fixture SHA-256 was `15270f254a7fe41cfbc931aea858ad4a7d5ade25fd1691eac5190c18eb5dec31`. Each copy received one warmup. Seven measured rounds alternated which build went first. The test checked the graph contents in every trial.
+
+| Native action | 8.0 median (range), ms | 8.1 median (range), ms |
+|---|---:|---:|
+| Click Dependencies until the _stack_wide sheet and input at 0x0 are accessible | 1016.94 (946.92–1309.39) | 941.01 (909.92–1418.65) |
+| Click the load until the graph exposes the input, store and selected load | 893.14 (841.42–914.64) | 880.21 (869.16–901.47) |
+| Read the accessibility tree of the already visible graph | 86.37 (63.24–101.67) | 90.68 (73.17–102.12) |
+
+These durations include action dispatch, possible window activation and macOS accessibility observation. Seven trials and a three-node path do not establish a broad rendering speedup. The p90 nearest-rank estimator selects the sample maximum at this size. The timer started after both apps had launched and analyzed the fixture. Cold application startup remains unmeasured here.
+
+To repeat, open independent copies of both versions on the ARM64 O2 object built from `fixtures/native_stack.c` with `-fomit-frame-pointer -fno-stack-protector`. Select the start of `_stack_wide` in each. Pass their native CUA bindings to `measureGraph(before, after)` in the helper below.
+
+[Per-trial measurements](dist/v81/desktop/graph-times.json) · [Benchmark helper](tests/audit_graph_desktop.mjs)
