@@ -161,20 +161,25 @@ try {
     const db = new DatabaseSync(registry);
     // Simulate a failed audit INSERT in the disposable registry. A reported
     // rejection must leave both the original note and its history untouched.
-    db.exec("CREATE TRIGGER test_audit_failure BEFORE INSERT ON request_audit " +
-      "WHEN NEW.outcome='ok' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END");
     const client = new Client({ name: "audit-atomicity", version: "1" });
     try {
       await client.connect(new StdioClientTransport({
         command: join(checkout, "dist/GhostMCP"), env: { ...env, GHOST_WRITES: "1" },
       }));
-      const reply = await client.callTool({ name: "ghost_add_comment",
-        arguments: { project: id, address, text: "temporary" } });
-      assert.equal(reply.isError, true);
-      assert.match(reply.structuredContent.error, /audit unavailable/);
-      assert.equal(JSON.parse(cmd("inspect", id)).notes[0].text, "original note");
-      assert.equal(db.prepare("SELECT count(*) AS n FROM note_history").get().n, 1);
-      assert.equal(db.prepare("SELECT outcome FROM request_audit ORDER BY sequence DESC LIMIT 1").get().outcome, "rejected");
+      for (const failure of ["ABORT", "ROLLBACK"]) {
+        db.exec("CREATE TRIGGER test_audit_failure BEFORE INSERT ON request_audit " +
+          `WHEN NEW.outcome='ok' BEGIN SELECT RAISE(${failure},'audit unavailable'); END`);
+        const reply = await client.callTool({
+          name: "ghost_add_comment",
+          arguments: { project: id, address, text: "temporary" },
+        });
+        assert.equal(reply.isError, true);
+        assert.match(reply.structuredContent?.error ?? JSON.stringify(reply.content), /audit unavailable/);
+        assert.equal(JSON.parse(cmd("inspect", id)).notes[0].text, "original note");
+        assert.equal(db.prepare("SELECT count(*) AS n FROM note_history").get().n, 1);
+        assert.equal(db.prepare("SELECT outcome FROM request_audit ORDER BY sequence DESC LIMIT 1").get().outcome, "rejected");
+        db.exec("DROP TRIGGER test_audit_failure");
+      }
     } finally { await client.close(); db.close(); }
   });
 

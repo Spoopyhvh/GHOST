@@ -184,7 +184,7 @@ function setup() {
             content: [{ type: "text", text: serialized }],
           };
         } catch (e) {
-          if (writing) db.exec("ROLLBACK");
+          if (writing && db.isTransaction) db.exec("ROLLBACK");
           try {
             recordRequest(db, name, args, "rejected");
           } catch {}
