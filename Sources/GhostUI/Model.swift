@@ -305,14 +305,18 @@ private struct PrivacyState: Decodable { let offline: Bool }
   }
   func fileOffset(_ address: String) -> Int? {
     guard let v = number(address), let r = report else { return nil }
-    for s in r.sections {
-      guard let base = number(s.address), let length = number(s.fileSize),
-        let off = number(s.offset),
-        v >= base, v - base < length
-      else { continue }
-      return Int(exactly: off + (v - base))
+    var match: Section?
+    for section in r.sections {
+      guard let base = number(section.address), let size = number(section.size),
+        v >= base, v - base < size else { continue }
+      if match != nil { return nil }
+      match = section
     }
-    return nil
+    guard let section = match, let base = number(section.address),
+      let length = number(section.fileSize), v - base < length,
+      let offset = number(section.offset) else { return nil }
+    let (result, overflow) = offset.addingReportingOverflow(v - base)
+    return overflow ? nil : Int(exactly: result)
   }
   func reopen(_ project: Project) {
     let token = UUID()

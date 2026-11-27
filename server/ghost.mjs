@@ -71,6 +71,18 @@ function findFunction(r, addr) {
   if (!f) throw Error("Unknown function start");
   return f;
 }
+// Section-relative objects can have several different byte ranges at VA zero.
+function sectionAt(sections, start, length = 1n) {
+  const end = start + length;
+  let match;
+  for (const section of sections) {
+    const base = BigInt(section.address), size = BigInt(section.size);
+    if (size === 0n || base >= end || base + size <= start) continue;
+    if (match) throw Error("Ambiguous address range across sections. Inspect the instruction's recorded file offset.");
+    match = section;
+  }
+  return match && start >= BigInt(match.address) ? match : undefined;
+}
 function summary(r) {
   return {
     info: r.info,
@@ -422,10 +434,7 @@ function setup() {
     { project, address },
     (a, r) => {
       const v = BigInt(a.address),
-        s = r.sections.find(
-          (s) =>
-            v >= BigInt(s.address) && v - BigInt(s.address) < BigInt(s.size),
-        );
+        s = sectionAt(r.sections, v);
       const f = r.functions.find(
         (f) => v >= BigInt(f.address) && v < BigInt(f.end),
       );
@@ -445,18 +454,16 @@ function setup() {
     { project, address, length: z.int().min(1).max(4096) },
     (a, r) => {
       const va = BigInt(a.address),
-        s = r.sections.find(
-          (s) =>
-            va >= BigInt(s.address) &&
-            va - BigInt(s.address) + BigInt(a.length) <= BigInt(s.fileSize),
-        );
-      if (!s) throw Error("Range outside file-backed section");
+        s = sectionAt(r.sections, va, BigInt(a.length));
+      if (!s || va - BigInt(s.address) + BigInt(a.length) > BigInt(s.fileSize))
+        throw Error("Range outside file-backed section");
       const pos = Number(BigInt(s.offset) + va - BigInt(s.address));
       const row = db
         .prepare(
           "SELECT substr(source,?,?) AS bytes FROM projects WHERE approved=1 AND id=?",
         )
         .get(pos + 1, a.length, a.project);
+      if (row?.bytes?.length !== a.length) throw Error("Incomplete stored source range");
       return {
         address: canon(va),
         bytes: Buffer.from(row.bytes).toString("hex"),
