@@ -100,23 +100,33 @@ private struct StackEffectView: View {
 
   var body: some View {
     if let row = semantic.ir?.first(where: { $0.address == instruction }),
-      let slot = (row.operands + row.writes).first(where: { $0.hasPrefix("stack_") }),
       let bits = row.valueBits
     {
-      let writesSlot = row.writes.contains(slot)
-      Label("Local stack", systemImage: "square.stack").font(.caption.weight(.semibold))
-      Text("\(writesSlot ? "Write" : "Read") \(bits / 8) bytes · \(slot)")
-        .font(.caption.monospaced()).textSelection(.enabled)
-      if semantic.status == "modeled" && !writesSlot {
-        let definesResult = semantic.ssa?.filter { $0.address == instruction }.map(\.id) ?? []
-        let sources = Set((semantic.references ?? [])
-          .filter { definesResult.contains($0.user) }.map(\.definition))
-        ForEach((semantic.ssa ?? []).filter {
-          $0.register == slot && sources.contains($0.id)
-        }, id: \.id) { definition in
-          Button("\(definition.op == "phi" ? "Stack join" : "Stack definition") at \(definition.address)") {
-            visit(definition.address)
-          }.buttonStyle(.link).font(.caption.monospaced())
+      let slots = Set((row.operands + row.writes).filter { $0.hasPrefix("stack_") })
+      if !slots.isEmpty {
+        let writesSlot = row.writes.contains { slots.contains($0) }
+        let title = writesSlot ? "Write" : "Read"
+        Label("Local stack", systemImage: "square.stack").font(.caption.weight(.semibold))
+        if let memory = row.memoryAccess {
+          Text("\(title) \(memory.bytes) bytes at entry SP \(memory.entryRelativeOffset) · \(memory.endian) endian")
+            .font(.caption.monospaced()).textSelection(.enabled)
+        } else if let slot = slots.sorted().first {
+          Text("\(title) \(bits / 8) bytes · \(slot)")
+            .font(.caption.monospaced()).textSelection(.enabled)
+        }
+        if semantic.status == "modeled" && !writesSlot {
+          let users = Set(semantic.ssa?.filter { $0.address == instruction }.map(\.id) ?? [])
+          let sources = Set((semantic.references ?? [])
+            .filter { users.contains($0.user) }.map(\.definition))
+          let definitions = (semantic.ssa ?? []).filter {
+            slots.contains($0.register) && sources.contains($0.id)
+          }
+          ForEach(Array(Set(definitions.map(\.address))).sorted(), id: \.self) { address in
+            let join = definitions.contains { $0.address == address && $0.op == "phi" }
+            Button("\(join ? "Stack join" : "Stack definition") at \(address)") {
+              visit(address)
+            }.buttonStyle(.link).font(.caption.monospaced())
+          }
         }
       }
     }
@@ -246,7 +256,7 @@ struct Workbench: View {
               Text(r.info.architecture).font(.caption.monospaced()).foregroundStyle(violet)
             }.padding(12)
             Picker("View", selection: $studio.tab) {
-              ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA"], id: \.self) { Text($0) }
+              ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA", "Coverage"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented).padding(.horizontal, 10)
             if let f = studio.current {
               Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
@@ -254,7 +264,17 @@ struct Workbench: View {
             }
             if studio.tab == "Hex" {
               HexView(studio: studio)
+            } else if studio.tab == "Coverage" {
+              CoverageView(function: studio.current, architecture: r.info.architecture) { address in
+                studio.tab = "Assembly"
+                studio.go(address)
+              }
             } else {
+              if studio.tab == "Pseudocode", let function = studio.current,
+                 function.semantic?.status != "modeled" {
+                Text("Partial analysis · block-local expressions")
+                  .font(.caption).foregroundStyle(.orange).padding(.horizontal, 12)
+              }
               ScrollViewReader { proxy in
                 ScrollView([.vertical, .horizontal]) {
                   LazyVStack(alignment: .leading, spacing: 1) {

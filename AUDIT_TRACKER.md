@@ -36,3 +36,14 @@ Additional coverage gaps, their impact and operating boundaries are listed in [R
 | ID | Subsystem and severity | Evidence and reproduction | Root cause | Remediation and status | Regression and verification |
 |---|---|---|---|---|---|
 | GI-12 | Lua source simplification · High | Removing an unreachable expression changed a later reciprocal from positive to negative infinity on PUC Lua 5.1.5. Run GHOST_LUA_COMPILERS pointing at the six runtimes with node tests/audit_lua_values.mjs. | The 5.1 compiler can intern numerically equal signed zeros together. Removing earlier constants or introducing new constant folds can change the retained sign. | Repaired in 9a395c2. Check the complete original and edited chunks for signed-zero risk and withhold affected transformations for explicit 5.1 and automatic mode. | 16 wrong results on 8.0 and zero on the candidate across 96 comparisons. Ordinary value, effect and return-arity cases contributed a separate 108 checked observations. |
+
+## Operation Ascension follow-up findings
+
+| ID | Severity | Evidence | Repair and verification |
+|---|---|---|---|
+| ASC-01 | Critical | A coherently modified IR and SSA in a disposable saved report passed the narrower 8.1 proof-consistency check and produced false equivalence. | Bind the proof to an approved digest and re-lift the actual capture before comparing ordered evidence and translating the return. The new wire test rejects the modified report. |
+| ASC-02 | High | Historical positive flags lacked grant provenance. The intermediate 9.0 review inventoried them while leaving access effective. | Pause effective access atomically at migration and block older regrant paths until an explicit local decision. Actual 8.1 upgrades, existing snapshot reads and paused permissions passed. |
+| ASC-03 | High | Two malformed Lua 5.4 shapes could retain modeled effects at a damaged return frame or missing auxiliary word. | Version-specific extraction now preserves unresolved semantics. Both retained tests pass alongside the six reference compilers. |
+| ASC-04 | Medium | An uninitialized stack read diagnostic pointed to the entry block. | Use reaching byte or slot definitions to locate the actual read. The held-out regression and native Coverage jump select the LDR. |
+
+[Native proofs](FORMAL_PROOF_SOUNDNESS.md) · [Lua](LUA_SEMANTIC_REPORT.md) · [Historical grants](LEGACY_GRANT_REVIEW.md) · [Native verification](DESKTOP_ASCENSION.md)

@@ -124,6 +124,14 @@ try {
   bundled("ghost-project", "grant", project);
   const functions = await call("ghost_list_functions", { project });
   assert(functions.items.some(({ name }) => name === "_tally"));
+  const answer = functions.items.find(({ name }) => name === "_answer");
+  assert(answer, "The owned native fixture must contain _answer");
+  const nativeProof = await call("ghost_proof_compare_functions", {
+    project, address: answer.address, other: project, otherAddress: answer.address,
+    leftCarriers: [], rightCarriers: [],
+  });
+  assert.equal(nativeProof.status, "proven-equivalent", JSON.stringify(nativeProof));
+  assert.match(nativeProof.provenanceVerification, /Re-lifted approved source/);
   const luaInfo = await call("ghost_lua_get_info", { project: luaProject });
   assert.equal(luaInfo.info.version, "5.4");
   bundled("ghost-project", "revoke", project);

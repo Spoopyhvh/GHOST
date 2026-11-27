@@ -1,3 +1,11 @@
+# Operation Ascension packaging
+
+GHOST.app 9.0.0 includes the ARM64 SwiftUI executable, GhostCLI, Capstone 5.0.6, GhostMCP and bundled Node 26.13.1. The clean-environment test uses a relocated symlink alias, spaces, an accented parent path and a Japanese app name. It supplies a failing external Node stand-in and a forbidden inherited preload. The bundle's CLI, local runtime, Z3, MCP and permission checks operate from the copied bundle with a minimal PATH. The native app sources and diagnostic snapshots are separately covered by the desktop verification. The optional Unicorn Python lab and Apple LLDB fixture remain development workflows outside the bundle.
+
+Recreate the bundle with scripts/build.sh on Apple Silicon, then run codesign --verify --deep --strict dist/GHOST.app. With the tagged sources and verification evidence available, scripts/package-integrity.sh ascension rebuilds in a fresh physical directory, compares the sorted payload manifest, checks the extracted ZIP and verifies the complete Git history and checksums. The build cache carries pinned dependencies. Same-host bitwise bundle reproducibility does not establish universal build reproducibility across compiler or OS versions. [Rerun commands](RELEASE_READINESS.md) · [Inspection](dist/v90/packaging-inspection.log)
+
+Signing is ad hoc. The bundle lacks the operator's Developer ID identity and Apple notarization. This host ran macOS 27.2.1 on an Apple M4. The declared minimum is macOS 14.0. Actual runtime on macOS 14 and Gatekeeper behavior after transferring the app to a different machine remain unverified. [Clean portable run](dist/v90/packaged-headless.log) · [Bundle inventory](dist/v90/bundle-manifest.json)
+
 # Apple Silicon packaging verification
 
 The candidate is GHOST.app 8.1.0, bundle build 81. Its app executable, CLI, Capstone and embedded Node are ARM64. The declared deployment target is macOS 14.0. Actual launch, inspection, proof and MCP tests ran on an M4 with macOS 27.2.1. The release is ad hoc signed with no Team Identifier. Developer ID signing, Apple notarization, Gatekeeper distribution on another Mac and execution on macOS 14 are open gates.

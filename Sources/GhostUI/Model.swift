@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import Darwin
 import SwiftUI
 
 struct Instruction: Decodable, Identifiable {
@@ -29,15 +30,23 @@ struct Definition: Decodable {
   }
 }
 struct AnalysisDiagnostic: Decodable { let address, reason: String }
+struct LocalMemoryAccess: Decodable {
+  let object, access, endian, representation: String
+  let entryRelativeOffset, bytes: Int
+}
 struct IRLine: Decodable {
   let address, op: String
   let operands, writes: [String]
   let valueBits: Int?
+  let reachable: Bool?
+  let memoryAccess: LocalMemoryAccess?
 }
 struct UseSite: Decodable { let definition, user, address: String }
 struct SemanticView: Decodable {
   let status: String
-  let style: String?
+  let style, scope, memoryModel, controlModel: String?
+  let valueBits: Int?
+  let inputs, limitations: [String]?
   let lines: [Statement]?
   let ir: [IRLine]?
   let diagnostics: [AnalysisDiagnostic]?
@@ -46,6 +55,7 @@ struct SemanticView: Decodable {
 }
 struct Routine: Decodable, Identifiable {
   let address, end, name, provenance: String
+  let confidence: String?
   let cfg: Graph
   let pseudocode: [Statement]
   let semantic: SemanticView?
@@ -163,7 +173,21 @@ private struct PrivacyState: Decodable { let offline: Bool }
       return n >= start && n < end
     }
   }
-  var instruction: Instruction? { report?.instructions.first { $0.address == active } }
+  var instruction: Instruction? { decodedInstruction(at: active) }
+  private func decodedInstruction(at address: String) -> Instruction? {
+    guard let addressValue = number(address), let instructions = report?.instructions else { return nil }
+    var lower = 0, upper = instructions.count
+    while lower < upper {
+      let midpoint = lower + (upper - lower) / 2
+      if (number(instructions[midpoint].address) ?? UInt64.max) < addressValue {
+        lower = midpoint + 1
+      } else {
+        upper = midpoint
+      }
+    }
+    return lower < instructions.count && instructions[lower].address == address
+      ? instructions[lower] : nil
+  }
   func log(_ text: String) {
     logs.append(text)
     if logs.count > 100 { logs.removeFirst() }
@@ -197,14 +221,23 @@ private struct PrivacyState: Decodable { let offline: Bool }
       do {
         // Parse an immutable copy. Approval must match this exact content hash.
         let (r, digest, bytes) = try await Task.detached {
-          let resource = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-          guard resource.isRegularFile == true, (resource.fileSize ?? Int.max) <= 32 * 1024 * 1024
-          else { throw Failure(message: "Choose a regular file up to 32 MiB") }
-          let handle = try FileHandle(forReadingFrom: url)
+          let fd = url.withUnsafeFileSystemRepresentation { path in
+            path.map { Darwin.open($0, O_RDONLY | O_NONBLOCK | O_CLOEXEC) } ?? -1
+          }
+          guard fd >= 0 else { throw Failure(message: "Unable to open the selected file") }
+          let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
           defer { try? handle.close() }
-          let bytes = try handle.read(upToCount: 32 * 1024 * 1024 + 1) ?? Data()
-          guard bytes.count <= 32 * 1024 * 1024 else {
-            throw Failure(message: "Input exceeds size limit")
+          var status = stat()
+          let maximum = 32 * 1024 * 1024
+          guard fstat(fd, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
+            status.st_size <= Int64(maximum) else {
+            throw Failure(message: "Choose a regular file up to 32 MiB")
+          }
+          var bytes = Data()
+          while let chunk = try handle.read(upToCount: min(65536, maximum + 1 - bytes.count)),
+            !chunk.isEmpty {
+            bytes.append(chunk)
+            guard bytes.count <= maximum else { throw Failure(message: "Input exceeds size limit") }
           }
           let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
           try FileManager.default.createDirectory(
@@ -262,9 +295,11 @@ private struct PrivacyState: Decodable { let offline: Bool }
       return
     }
     let va = "0x" + String(n, radix: 16)
-    if !r.instructions.contains(where: { $0.address == va }), fileOffset(va) != nil { tab = "Hex" }
+    let decoded = decodedInstruction(at: va) != nil
+    let mapped = decoded ? false : fileOffset(va) != nil
+    if mapped { tab = "Hex" }
     guard
-      fileOffset(va) != nil || r.instructions.contains(where: { $0.address == va })
+      mapped || decoded
         || r.sections.contains(where: { $0.address == va })
         || r.strings.contains(where: { $0.address == va })
     else {
@@ -319,6 +354,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
     return overflow ? nil : Int(exactly: result)
   }
   func reopen(_ project: Project) {
+    parser?.cancel()
     let token = UUID()
     generation = token
     busy = true

@@ -1,3 +1,17 @@
+# Operation Ascension engineering tracker
+
+The development checkpoint `ghost-9.0-development-base` points to the audited 8.1 release at `53e327c`. Historical reports are preserved below. Launch and network checks use disposable fixtures and registries.
+
+| Checkpoint | Acceptance measure | Verified result and open work |
+|---|---|---|
+| 8.2 Native decompiler | Re-execute the unchanged 30 builds and rank every partial result. Compile new held-out reconstructions against native and independent references. | 20 of 30 modeled, all 1,280 comparisons matched. Separate C holdout 11 of 42. External aliases, repeated calls and SIMD remain partial. |
+| 8.3 Lua | Preserve signed-zero and dialect guards and compare six independent reference tools. | All 12 instruction listings matched. Fully modeled prototype listings increased from 50 to 66 of 72 debug prototypes. Dynamic cleanup, full loop reconstruction and runnable source recovery remain incomplete. |
+| 8.4 Execution and proof | Verify isolated capture-based calls, runtime replay, proof provenance and native arithmetic on both ISAs. | 144 new Unicorn comparisons and 2,662 scalar comparisons. Both ISAs replayed a distinct native byte-proof witness. Only restricted leaf invocation and straight-line native proof are covered. |
+| 8.5 MCP | Preserve default 88/5 schemas and verify isolated stdio and authenticated HTTP with actual Codex. Default-deny ambiguous approvals. | Passed local compatibility, verification, migration and opt-in compound reads. Live ChatGPT requires workspace authorization and a private tunnel. |
+| 9.0 Workstation | Exercise actual desktop changes, preserve records and archive a matching fresh build with checked hashes. | Coverage, Lua, legacy grants and local backup verified in the signed desktop build. Broader windows and live debugger UI remain open. Checkpoints and documentation are in the release archive. |
+
+[Detailed results](IMPLEMENTATION_REPORT.md) · [Release gates](RELEASE_READINESS.md)
+
 # Operation Integrity checkpoint
 
 | Workstream | Dependency | Acceptance and current record |

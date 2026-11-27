@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct Preferences: View {
@@ -8,6 +9,9 @@ struct Preferences: View {
   @FieldState private var transport = "HTTP"
   @FieldState private var port = 47831
   @FieldState private var requests = 600
+  @FieldState private var grantReview = false
+  @FieldState private var backingUp = false
+  @FieldState private var backupStatus = ""
   var body: some View {
     Form {
       SwiftUI.Section("Workspace") {
@@ -76,9 +80,12 @@ struct Preferences: View {
             }
           }.disabled(!studio.serverRunning && (!studio.permission || token.count < 32))
         }
+        Button("Review legacy grants…") { grantReview = true }
         Button("Emergency disconnect", role: .destructive, action: studio.disconnect)
       }
       SwiftUI.Section("Saved projects") {
+        Button("Back up workspace…", action: backUp).disabled(backingUp || studio.projects.isEmpty)
+        if !backupStatus.isEmpty { Text(backupStatus).font(.caption).textSelection(.enabled) }
         if studio.projects.isEmpty { Text("No saved projects").foregroundStyle(.secondary) }
         ForEach(studio.projects) { p in
           HStack {
@@ -90,7 +97,28 @@ struct Preferences: View {
           }
         }
       }
-    }.formStyle(.grouped).frame(width: 540, height: 550).task { await studio.refresh() }
+    }.formStyle(.grouped).frame(width: 570, height: 590).task { await studio.refresh() }
+      .sheet(isPresented: $grantReview) { GrantReviewView(studio: studio) }
+  }
+  private func backUp() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.prompt = "Save Backup"
+    panel.message = "Choose a local folder for the SQLite backup. It contains private projects and records."
+    guard panel.runModal() == .OK, let folder = panel.url else { return }
+    let timestamp = Date().formatted(.iso8601.year().month().day().dateSeparator(.dash))
+    let suffix = String(UUID().uuidString.prefix(8)).lowercased()
+    let destination = folder.appendingPathComponent("GHOST-" + timestamp + "-" + suffix + ".sqlite3")
+    backingUp = true
+    backupStatus = "Verifying workspace backup…"
+    Task {
+      defer { backingUp = false }
+      do {
+        _ = try await run("ghost-project", ["backup", destination.path])
+        backupStatus = "Verified backup · " + destination.lastPathComponent
+      } catch { backupStatus = error.localizedDescription }
+    }
   }
 }
 

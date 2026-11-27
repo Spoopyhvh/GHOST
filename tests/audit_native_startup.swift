@@ -86,12 +86,13 @@ struct Results: Encodable {
   let trials: [Trial]
 }
 
-if CommandLine.arguments.count != 3 {
-  FileHandle.standardError.write(Data("Pass two dedicated GHOST benchmark .app paths\n".utf8))
+if ![3, 5].contains(CommandLine.arguments.count) {
+  FileHandle.standardError.write(Data("Pass two dedicated GHOST benchmark .app paths and optional before/after version labels\n".utf8))
   exit(2)
 }
-let inputs = [("8.0", "studio.ghost.integrity81.graphbefore", CommandLine.arguments[1]),
-              ("8.1", "studio.ghost.integrity81.graphafter", CommandLine.arguments[2])]
+let labels = CommandLine.arguments.count == 5 ? Array(CommandLine.arguments.suffix(2)) : ["8.0", "8.1"]
+let inputs = [(labels[0], "studio.ghost.integrity81.graphbefore", CommandLine.arguments[1]),
+              (labels[1], "studio.ghost.integrity81.graphafter", CommandLine.arguments[2])]
 let root = FileManager.default.temporaryDirectory.appendingPathComponent("ghost-launch-" + UUID().uuidString)
 do {
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

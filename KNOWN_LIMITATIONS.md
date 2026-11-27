@@ -1,3 +1,12 @@
+# 9.0 operating limits
+
+- Native analysis did not fully model ten of the original thirty builds. The successes project returns and confined frame effects. External aliasing, globals, FP/SIMD, arbitrary calls, recursion and jump tables can remain partial. Structured flow may fall back to labels. Integer carriers and type or signature notes do not establish original source declarations. [Native coverage](DECOMPILER_COVERAGE_REPORT.md)
+- Native byte SSA admits initialized, nonescaped local frames. The Z3 native translator supports bounded straight-line return projections. Conditional stack storage was checked independently against machine code and the scalar interpreter. Arbitrary symbolic pointers, external side effects and native path-sensitive certificates remain unresolved. [Formal proof scope](FORMAL_PROOF_SOUNDNESS.md)
+- Lua displays reconstructed register and lifetime semantics for supported prototypes. Dynamic cleanup, general table effects and full runnable source reconstruction remain incomplete. Luau decoding remains unsupported. [Lua verification](LUA_SEMANTIC_REPORT.md)
+- The optional Unicorn dependency executes narrowly verified freestanding arithmetic leaves with a typed read-only array and one scalar. It remains separate from the self-contained app. The local LLDB command covers one owned launch. General debugger session UI and broad guest loaders remain deferred. [Execution and debugger](EXECUTION_VERIFICATION.md)
+- Existing grant origin remains unknown for earlier registries. Effective permissions pause until individual review. Private evidence and investigations retain separate sharing decisions. SQLite backups include private data and require a destination that supports hard links. [Grant review](LEGACY_GRANT_REVIEW.md) · [Backup](STORAGE_AUDIT.md)
+- Developer ID, notarization, other macOS versions and live ChatGPT connection remain unverified. The audited macOS build was ad hoc signed. The local loopback bearer does not implement server OAuth or identify individual holders of the same credential. [Packaging](PACKAGING_VERIFICATION.md) · [Account checklist](MCP_VERIFICATION_REPORT.md)
+
 # 8.1 operating limits
 
 - Workspaces migrated by older versions may carry approvals whose origin cannot be reconstructed. Review existing grants in private offline mode before remote access. Prior research records retain their historical analysis. Reanalyze older snapshots from intact originals for native proof use. [Recovery](STORAGE_AUDIT.md)

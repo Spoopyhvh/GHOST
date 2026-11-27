@@ -1,3 +1,25 @@
+# Operation Ascension paired performance
+
+Both checkout builds used an Apple M4 with macOS 27.2.1. The benchmark alternated fresh processes across the same fixture. One warmup preceded eleven measured trials for each engine. Wall time includes launch, analysis and serialization. Darwin wait4 measures direct-child RSS. System page caches and concurrent activity were uncontrolled.
+
+| Operation | 8.1 median / MAD / p95 ms | 9.0 median / MAD / p95 ms | Median direct-child MiB, 8.1 / 9.0 |
+|---|---:|---:|---:|
+| native 4 functions | 9.53 / 0.25 / 10.25 | 9.47 / 0.24 / 10.21 | 8.64 / 8.64 |
+| native 64 functions | 24.19 / 1.33 / 28.04 | 23.96 / 0.53 / 27.78 | 10.92 / 10.89 |
+| native 256 functions | 77.55 / 6.20 / 96.15 | 75.80 / 7.91 / 85.95 | 15.00 / 15.11 |
+| lua source | 122.98 / 3.00 / 144.39 | 119.24 / 8.25 / 139.88 | 60.83 / 60.88 |
+| z3 memory | 370.95 / 7.63 / 424.16 | 367.16 / 3.20 / 430.98 | 194.31 / 194.47 |
+| repeat private save 64 | 72.00 / 2.62 / 79.28 | 71.51 / 2.14 / 76.69 | 59.95 / 59.84 |
+| library query | 72.28 / 2.93 / 81.47 | 69.61 / 1.28 / 73.96 | 59.25 / 59.11 |
+
+These whole-process measurements cannot isolate startup, disassembly or CFG layout. At eleven samples the reported p95 is the largest observation. The observed native differences are within trial variability. No speedup claim is derived from this table. [Recorded samples](dist/v90/paired-performance.json)
+
+The same four-block CFG returned over a persistent stdio session in a median of 0.897 ms on 8.1 and 0.931 ms on 9.0 across 41 paired requests. In a separate 15-pair test, six established reads took a median of 2.952 ms to retrieve matching fixture fields. One opt-in function context call took 0.838 ms. These measurements apply to local SDK calls and one fixture. [CFG latency](dist/v90/paired-mcp.json) · [Compound read timings](dist/v90/permissions/context-latency.json)
+
+Guest timing used the same arithmetic Mach-O input bytes per architecture in both builds. It measured execution, instrumentation and register collection with warm guest state. Building, mapping, startup and restoration were excluded. The archived paired data records fixture digests and points used. The new guest contract separately measures correctness over six distinct machine images. [Paired guest timing](dist/v90/execution/paired-guest.json) · [Guest verification](EXECUTION_VERIFICATION.md)
+
+Native startup and accessibility timings isolate an observation from each launched process on one desktop. A window-ready measurement includes AppKit and accessibility scheduling. Agent context, cold disk I/O, independent pass timings, Z3 replay for large reports and rendering at workstation scale still require a representative corpus. Read [Desktop verification](DESKTOP_ASCENSION.md) for the desktop measurements.
+
 # Paired performance audit
 
 An Apple M4 running macOS 27.2.1 built and ran both checkouts. The native inputs are compiler-generated objects containing 4, 64 or 256 owned functions. Each pair alternates run order. One warmup precedes 11 measured fresh processes per build. Wall time includes dispatch, binary loading, analysis and output serialization. Peak RSS uses Darwin wait4 for the direct child. Shared OS caches and machine load were uncontrolled. Nearest-rank p95 at this sample size is the largest observation.

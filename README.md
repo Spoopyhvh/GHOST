@@ -1,3 +1,9 @@
+# GHOST 9.0 Operation Ascension
+
+Engineering Preview for Apple Silicon. Choose **Coverage** in a native workspace to inspect reachable IR, modeled memory and address-linked diagnostics. Use **Settings → Review legacy grants…** to review paused historical approvals and **Back up workspace…** to publish a verified local SQLite backup.
+
+[Release evaluation](DECOMPILER_COVERAGE_REPORT.md) · [Native proof soundness](FORMAL_PROOF_SOUNDNESS.md) · [Lua verification](LUA_SEMANTIC_REPORT.md) · [MCP connection and migration](MCP_SETUP.md) · [Release readiness](RELEASE_READINESS.md)
+
 # GHOST engineering preview
 
 **8.1 Operation Integrity · Engineering Preview.** The [independent audit](INDEPENDENT_AUDIT_REPORT.md) and [release decision](RELEASE_READINESS.md) document the verified scope. Review inherited grants in older migrated registries using [the operator recovery instructions](STORAGE_AUDIT.md).

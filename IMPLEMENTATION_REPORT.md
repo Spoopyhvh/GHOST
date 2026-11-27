@@ -1,3 +1,21 @@
+# GHOST 9.0 Operation Ascension
+
+The engineering preview continues the 8.1 history. The development tag and original signed archives remain recoverable. Source migrations use copies in tests. Saved project IDs continue to identify original bytes and analysis settings. The local review preserves affirmative historical records and pauses their effective sharing until reviewed.
+
+| Area | GHOST 8.1 | GHOST 9.0 |
+|---|---|---|
+| Unchanged native evaluation | 5 modeled of 30 and 320 matching inputs | 20 modeled of 30 and 1,280 matching inputs |
+| Separate native C holdout | 2 modeled of 42 | 11 modeled of 42 and 3,179 matching comparisons |
+| Local memory | Disjoint naturally aligned frame slots | Overlapping initialized bytes and joins in confined leaf frames, with endianness and instruction provenance |
+| Native proofs | Reaching-definition, width and producer checks on cached analysis | Same checks plus a fresh, scoped source lift and byte-level Z3 return analysis |
+| Lua debug prototype coverage | 50 of 72 fully modeled register listings in the new corpus | 66 of 72, with captured-cell close effects, typed result lists and name provenance |
+| Guest execution | Owned fixed fixtures | Digest-approved local ARM64/x86-64 freestanding arithmetic leaves, with bounded typed register and memory surfaces |
+| Debugger | Authorized fixed LLDB script | Reverified source-pinned fixture, breakpoint and watchpoint with the supported macOS workflow |
+| MCP | 88 default reads and five opt-in edits | Same defaults and schemas, plus one separately enabled paginated function investigation read |
+| Registry and native UI | Local database and per-project flags | Default-deny historical review, verified SQLite backup, Coverage tab with diagnostic navigation |
+
+User-defined signatures remain attributed declarations. General function types, external aliasing, arbitrary native or Lua source regeneration, broad guest loading, persistent debugger sessions and multi-project window state remain incomplete. The optional guest and LLDB workflows remain local. [Measured semantics](DECOMPILER_COVERAGE_REPORT.md) · [Lua results](LUA_SEMANTIC_REPORT.md) · [Execution verification](EXECUTION_VERIFICATION.md) · [Release gate](RELEASE_READINESS.md)
+
 # GHOST 8.1 Operation Integrity
 
 This engineering preview stabilizes existing code paths. It repairs proof certification, grant migration and atomic delivery, source and evidence integrity, instruction and language semantics, snapshot replay, solver relocation and a blank native workspace. The earlier release records below describe their historical checkpoints. For current scope and measurements consult the [independent audit](INDEPENDENT_AUDIT_REPORT.md), [remediation record](AUDIT_TRACKER.md) and [release decision](RELEASE_READINESS.md).

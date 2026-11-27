@@ -1,3 +1,30 @@
+# Operation Ascension release gate
+
+**Engineering Preview on Apple Silicon.** The candidate met the 20-of-30 native coverage target with zero mismatches on the modeled test inputs. The independent C corpus, Lua compiler listings, native byte proof, optional guest leaves, local LLDB run, default-deny migration, both MCP transports and packaged Codex calls provide separate verification. Broader program semantics, deployment platforms, developer distribution credentials and live ChatGPT access remain pending.
+
+| Release gate | Evidence |
+|---|---|
+| Original 8.1 identity and checks | Detached same-source build, matched release checksums and original regression and transport logs under dist/v90/baseline. |
+| Semantic coverage | Unchanged 30-build runner, additional 42 compiled variants, targeted ARM64/x86-64 assembly, SSA/CFG and scalar runtime regressions. |
+| Security and privacy | Stored-evidence rejection, legacy grants paused until confirmed, opt-in research sharing, interrupted-save recovery, authenticated transport tests and immutable original fixtures. |
+| Native memory and guest execution | Local byte SSA and Z3 cross-ISA witness replay through native code. Unicorn verified typed standalone leaves and prior fixtures. User-facing documentation names the isolated scope. |
+| Desktop workflows | Actual packaged-app interactions with owned test files and a disposable migration registry. See screenshots and remaining UI coverage. |
+| Packaging | Portable Unicode path, minimal environment, fixture proof and SDK results, same-host clean rebuild and extracted-payload signature checks. |
+
+```sh
+scripts/build.sh
+scripts/test.sh
+scripts/guard.sh
+scripts/audit-threads.sh
+python3 tests/audit_offline.py
+python3 tests/ascension_holdout_c.py
+.deps/bin/python -I tests/guest_leaf_execution.py
+python3 -I Sources/GhostTrace/fixture.py --launch-fixture
+scripts/package-integrity.sh ascension
+```
+
+Use logged-in macOS accessibility access for the desktop workflow. The optional Unicorn and LLDB checks require ordinary local JIT and debugger permission for the owned fixtures. HTTP tests use temporary authenticated loopback ports. Set GHOST_LUA_COMPILERS for the six reference compilers and interpreters. Report results, unsupported cases and host assumptions separately. [Audit tracker](MASTER_ROADMAP.md) · [Packaging](PACKAGING_VERIFICATION.md) · [Native coverage](DECOMPILER_COVERAGE_REPORT.md) · [Desktop](DESKTOP_ASCENSION.md)
+
 # Operation Integrity release gate
 
 **Retain Engineering Preview for local research on Apple Silicon.** The repaired candidate meets the scoped baseline regression, preservation, reproducible same-host payload and authenticated local MCP requirements. It does not meet the evidentiary threshold for a general production or externally distributed release.
