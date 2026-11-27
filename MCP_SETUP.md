@@ -30,7 +30,7 @@ The included Codex discovery test uses a temporary CODEX_HOME and the installed 
 
 ## Lua and offline mode
 
-The same endpoint advertises 80 read-only tools. Save a .lua or .luac with mode lua. Approve it explicitly, then use ghost_lua_get_info, ghost_lua_list_functions and the corresponding source or bytecode tools. Correlation requires approval of both snapshots.
+The same endpoint advertises 88 read-only tools. Save a .lua or .luac with mode lua. Approve it explicitly, then use ghost_lua_get_info, ghost_lua_list_functions and the corresponding source or bytecode tools. Correlation requires approval of both snapshots.
 
 Private offline mode blocks both transports in its selected workspace. The MCP Activity panel shows local request names, project IDs and outcomes and exports JSON. Remote clients can receive approved results outside the Mac. [Privacy behavior](PRIVACY.md)
 
@@ -76,6 +76,8 @@ The current OpenAI tunnel setup and custom MCP server instructions were reviewed
 
 ## Research tools and connection verification
 
+The connection test also covers the eight new read-only tools. Use ghost_get_engine_capabilities to check supported ISA and language coverage. Approve a Python or JVM snapshot and query the existing language tools. For indexed relationships run \`dist/ghost-project knowledge-index ID\` locally, then use ghost_knowledge_query and ghost_knowledge_get_relationships. Revoking the project immediately removes those results.
+
 A small function investigation can start with ghost_analyze_function_behavior and move to ghost_get_dependency_graph or a directional ghost_trace_dataflow call. Save investigations and set record sharing locally before calling ghost_list_evidence or ghost_get_investigation_report. Atlas requires explicit local indexing of an approved project. Runtime and debugger sessions are local or unfinished and have no MCP tools.
 
-Current official custom server and Secure MCP Tunnel setup were reviewed for this release. Remote connection requires a tunnel provisioned for the correct workspace, a scoped runtime credential, a healthy tunnel client, and authorization to add the private MCP server. No new account or tunnel was connected in this cycle. Local Codex and SDK evidence is in the implementation report. [OpenAI custom MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+Current official custom server and Secure MCP Tunnel setup were reviewed for this release. Remote connection requires a tunnel provisioned for the correct workspace, a scoped runtime credential, a healthy tunnel client, and authorization to add the private MCP server. The next manual step is for the authorized workspace operator to create or select a tunnel associated with the workspace, provide its scoped runtime credential to the local tunnel service, and finish plugin discovery in ChatGPT. This build was verified over local stdio and authenticated Streamable HTTP. The account-side workflow remains pending. Local Codex and SDK evidence is in the implementation report. [OpenAI custom MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)

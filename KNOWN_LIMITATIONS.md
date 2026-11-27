@@ -1,27 +1,15 @@
 # Known limitations
 
-## GHOST 5.0 Preview
+## GHOST 7.0 Preview
 
-- GhostEMU's Unicorn lab accepts only the two checked-in arithmetic fixtures. General executable loading, guest OS models, device I/O, arbitrary dynamic memory and remote emulation sessions remain open.
-- GhostProof supports bounded pure expressions and straight-line scalar return projections with explicit carrier matching. GhostSYM explores authored decision trees. General loop and symbolic memory reasoning, state merging and unrestricted interprocedural proof remain open.
-- GhostFlow reports observed SSA value dependencies and possible control influence. Memory evidence is bounded to promoted slots and observed address references. General alias and interprocedural taint analysis remain open.
-- GhostEvidence and GhostInvestigation accept local, attributed changes. MCP readers require approved projects and individually shared records. Remote writes, authentication of human attribution labels and multi-client identity management remain open.
-- Atlas searches indexed native names and exact or modeled fingerprints. It does not infer an exact compiler from symbol patterns. Generic semantics, compiler-family matching, library signature data and language evidence expansion remain open.
-- JavaScript and WebAssembly support is experimental. JavaScript resolves selected lexical declarations and folds pure literals. Wasm supports a documented static subset. Python, managed bytecode, Luau and authorized live debugging remain open.
-- Dependency navigation and a private save passed desktop smoke. The evidence sheet compiled and its local and MCP interfaces passed, while the UI automation timed out during its interaction check. A live ChatGPT connection remains unverified.
-
-
-
-## GHOST 3.0 coverage
-
-- GhostLua parses common Lua 5.1–5.4 and LuaJIT source syntax. Lua 5.4 cleanup flow, Luau, dynamic metatable behavior, general label resolution and runtime dispatch targets remain outside the model. The simplifier folds proven pure expressions and records conservative edits. It does not model allocation timing or debug hooks.
-- Stock Lua 5.1–5.4 and LuaJIT 2.0–2.1 bytecode are decoded. Register pseudocode is partial and retains unresolved instructions. Correlation needs usable debug lines and reports candidates. It cannot establish that two supplied snapshots share a build.
-- Native full-width lifting covers supported scalar arithmetic, moves, shifts, sign and zero extension and comparisons. General pointer and floating-point or SIMD reconstruction, heap and object inference, indirect jump-table recovery and interprocedural inference remain open. Mac metadata records bounded name pools, section evidence and chained-fixup headers. It does not resolve method ownership or chase fixup chains.
-- GhostEMU is an IR interpreter with limited register and proven stack-slot state on modeled functions. Full ISA emulation, mapped memory, guest faults, OS calls and device models remain open. GhostSYM is finite-domain analysis with expression DAGs and concrete path feasibility. It has no general SMT solver, unconstrained input generation or state merging. Both tools are available via local launchers. Remote sessions and a dedicated native execution workspace remain open.
-- The SDK supports declarative report profiles. Executable extension interfaces and arbitrary external loaders remain open. The native Lua workspace provides source, AST, transformations, bytecode, partial decompile and navigable CFG views. Unified interactive graph diffs, persistent layouts, global command palette and full type-analysis workspace remain open.
-- Audit timestamps and request order reflect real operations. Offline mode is an MCP access gate and Lua subprocess permission profile. A configured remote client can retain previously returned approved results.
-
-## Carried-forward native and deployment limits
+- GhostVM provides static image plans and file-address translations. General guest loading and invocation, relocation application, system and import models, caller-defined guest heaps and live debug sessions remain open. The separate Unicorn lab runs its two fixed local arithmetic fixtures.
+- GhostProof compares bounded scalar expressions, compatible straight-line native projections and finite authored arrays. It checks the stated assumptions, bounds and counterexamples. Native Memory SSA, symbolic native loads and stores, pointer alias discovery, loop invariants and interprocedural summaries remain open.
+- A32, Thumb and RISC-V coverage is decode plus selected direct control flow. A32 and Thumb support raw mode. RV32 supports raw mode and RV64 supports raw and ELF64. Semantic lifting and extra architectures are open.
+- Lua tail-call reconstruction covers fixed arguments and canonical, supported frames. Open counts, close-sensitive frames, coroutine behavior, dynamic metatables and Luau remain partial or unsupported. Lua source and chunk correlations still require usable matching debug evidence.
+- CPython bytecode supports exactly the listed stable 3.9 and 3.11 formats and bounded static reconstruction. JVM class reading covers 52.0 and 61.0. JVM semantic verification, decompilation, JAR, CIL and DEX remain open. Existing Wasm and JavaScript readers cover documented subsets.
+- Knowledge records observed native relationships, graph neighborhoods and literal prefixes. It requires a local index per approved report revision and does not infer runtime targets or identities. Compiler signatures, cross-architecture similarity, remote collaborative writes and larger relationship vocabularies remain open.
+- GhostScript v2 accepts explicit declarative projections and aggregates. Executable extensions, external adapters and automatic script discovery remain open. GhostBridge exchanges annotations for exactly matching Ghost snapshots. GhostLab emits diagnostics for a fixed fixture catalog.
+- Research Records and Memory Proof passed native automation. Desktop coverage remains limited. Private workspaces, proof results, and the approved snapshot registry retain the existing trust model. ChatGPT account-side validation requires an authorized tunnel provisioned for the workspace.
 
 ## Binary and instruction coverage
 
@@ -29,7 +17,7 @@
 - Mach-O supports 64-bit thin images and common big-endian FAT/FAT64 directories. Symbol tables, LC_FUNCTION_STARTS, LC_MAIN, dylib commands and section relocation records are decoded. Dyld chained imports, export tries, full DWARF type and location expression coverage, legacy thread entry commands and every dylib command variant remain incomplete. A stripped executable can have an incomplete symbol inventory.
 - ELF64 supports ordinary section and program tables, symbol and dynamic entries, and raw REL/RELA relocation metadata. Extended section numbering, sectionless executables and relocation application remain open. Relocatable objects can have ambiguous section-relative addresses. The current engine rejects overlapping decoded code ranges.
 - PE32/PE32+ cover basic headers, sections, conventional import tables, named exports and base relocation blocks. Delay imports, forwarded-export interpretation, ordinal-only exports, COFF/PDB debugging information and exceptional control flow need more work. PE testing uses small generated images. Real-world Windows coverage is less established than Mach-O coverage.
-- Raw mode requires an explicit architecture and assumes a zero load address. ARM64, x86-64 and x86-32 use Capstone. The independent x86-64 decoder recognizes five fixed encodings covering nop, ret, push rbp, pop rbp and mov rbp,rsp. Other encodings return unsupported.
+- Raw mode requires an explicit architecture and assumes a zero load address. ARM64, x86-64, x86-32, A32, Thumb and RISC-V use Capstone. The independent x86-64 decoder recognizes five fixed encodings covering nop, ret, push rbp, pop rbp and mov rbp,rsp. Other encodings return unsupported.
 - Strings are printable, NUL-terminated ASCII literals in selected constant sections. Display text is limited to 512 characters and extraction stops at 4,096 strings. Indirect pointer chains, most ARM page-plus-offset sequences, Unicode strings and arbitrary embedded data need further analysis.
 
 ## Analysis and presentation

@@ -13,6 +13,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_assign_type` | project, address, variable, type | Annotate one modeled scalar register or stack slot. |
 | `ghost_atlas_find_similar_functions` | project, address, offset?, limit? | Find indexed byte or modeled scalar fingerprints within the same architecture |
 | `ghost_atlas_search` | prefix, offset?, limit? | Search indexed native function names by prefix across approved projects |
+| `ghost_atlas_search_literals` | project?, kind, prefix, offset?, limit? | Search indexed decoded strings or modeled constants in currently approved native snapshots |
 | `ghost_compare_binaries` | project, other, offset?, limit? | Compare header summaries and function names in two approved snapshots |
 | `ghost_create_bookmark` | project, address, text | Set a project-only bookmark at an instruction address |
 | `ghost_decompile` | project, address, offset?, limit? | Read experimental C-like statements with source addresses and IR operations |
@@ -29,6 +30,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_decompilation_diagnostics` | project, address, offset?, limit? | Page reasons the whole-function model is incomplete. |
 | `ghost_get_dependency_graph` | project, address, offset?, limit?, mode? | Page typed model edges between SSA values and instruction sites, with phi predecessor evidence. |
 | `ghost_get_dominators` | project, address, offset?, limit? | Page immediate dominator and postdominator parents on observed intraprocedural edges. |
+| `ghost_get_engine_capabilities` | None | Inspect supported formats and separate decoding, lifting and execution coverage |
 | `ghost_get_evidence` | project, evidenceId | Read a shared observation and its separately attributed current annotation. |
 | `ghost_get_evidence_history` | project, evidenceId, offset?, limit? | Page the local revision history of a currently shared evidence record. |
 | `ghost_get_extension_info` | None | Describe the local declarative report extension API |
@@ -50,9 +52,12 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_status` | None | Inspect engine and transport capabilities |
 | `ghost_get_variable_references` | project, address, offset?, limit?, variable | Find reads of SSA definitions for one exact register or stack-slot name. |
 | `ghost_get_xrefs` | project, address, direction?, offset?, limit? | Find direct control references |
-| `ghost_language_get_info` | project, offset?, limit? | Inspect JavaScript or WebAssembly reader metadata and diagnostics |
+| `ghost_knowledge_get_relationships` | project, node, relation?, direction?, offset?, limit? | Read indexed relationships with static evidence addresses |
+| `ghost_knowledge_query` | project, kind?, address?, prefix?, offset?, limit? | Page observed nodes in an approved native project knowledge index |
+| `ghost_knowledge_trace_dependencies` | project, node, relation?, direction?, depth?, maxNodes?, offset?, limit? | Traverse bounded observed relationships within one approved snapshot |
+| `ghost_language_get_info` | project, offset?, limit? | Inspect JavaScript, Python, JVM or WebAssembly reader metadata and diagnostics |
 | `ghost_language_get_records` | project, offset?, limit?, view, functionId? | Page supported static language evidence with source or module offsets |
-| `ghost_language_list_functions` | project, offset?, limit? | Page static JavaScript functions or WebAssembly function declarations |
+| `ghost_language_list_functions` | project, offset?, limit? | Page static language functions and code object declarations |
 | `ghost_list_architectures` | project, offset?, limit? | List architectures in the selected snapshot |
 | `ghost_list_evidence` | project, offset?, limit?, query? | Page shared evidence and search its current annotations by literal substring. |
 | `ghost_list_exports` | project, offset?, limit? | List export symbols |
@@ -82,6 +87,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_open_project` | project | Validate access and obtain snapshot summary |
 | `ghost_proof_compare_expressions` | width, inputs, assume?, left, right | Compare pure fixed-width arithmetic expressions using Z3 |
 | `ghost_proof_compare_functions` | project, address, other, otherAddress, leftCarriers, rightCarriers, assume? | Compare straight-line modeled scalar return projections in two approved snapshots |
+| `ghost_proof_compare_memory_effects` | spec | Compare pure finite-array transformations and replay any counterexample |
 | `ghost_read_bytes` | project, address, length | Read up to 4 KiB from a file-backed section by VA |
 | `ghost_rename_function` | project, address, text | Set a project-only name at an instruction address |
 | `ghost_resolve_address` | project, address | Find containing section and inferred function |
@@ -93,31 +99,8 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_trace_dataflow_backward` | project, address, offset?, limit?, anchor, mode? | Page the modeled backward slice of an instruction or an SSA definition. Optional control edges describe possible influence. |
 | `ghost_trace_dataflow_forward` | project, address, offset?, limit?, anchor, mode? | Page the modeled forward slice of an instruction or an SSA definition. Optional control edges describe possible influence. |
 | `ghost_verify_project_integrity` | project | Hash the immutable local project bytes and compare the import digest |
-
-A question mark marks an optional field. Default discovery advertises 80 read-only tools. The five original annotation tools require GHOST_WRITES=1. [Read-only discovery](dist/tool-schemas.json) · [Optional writes](dist/tool-schemas-with-writes.json)
-
-### Research workflow
-
-Use ghost_analyze_function_behavior to inspect observations, assumptions, inputs and observed effects for an approved function. Pull the graph with ghost_get_dependency_graph or use directional traces with a selected SSA definition or instruction. Mode all includes possible control edges. Memory results cover observed address references, promoted slots and explicitly unresolved effects.
-
-GhostProof can compare authored expressions or compatible straight-line scalar return projections from two approved projects. Carrier ordering and declared assumptions are part of the comparison. GhostSYM feasibility scope is an explicitly authored branch tree. Evidence and investigation reads require an independent sharing decision for each record. Atlas needs local indexing and excludes snapshots with withdrawn grants or stale index revisions. [Proof scope](EXECUTION.md) · [Evidence workflow](EVIDENCE.md)
-
-### Lua analysis
-
-Start with ghost_lua_get_info. Source projects have AST, lexical references, source CFG and transformation logs. Bytecode projects have prototypes, instructions, constant pools, captures, CFG and partial reconstruction. The bytecode prototype IDs are local to a snapshot. Use functionId for operations on one prototype. A Lua source parser profile is a grammar selection. The exact bytecode dialect comes from the chunk header.
-
-Use ghost_lua_correlate_source with project set to the source ID and other set to the bytecode ID. Both require approval. The response supplies candidate debug-line matches and diagnostics for missing or ambiguous lines. Paths stored in the debug chunk are never opened.
-
-Use ghost_get_native_metadata for bounded section or load-command observations, ghost_verify_project_integrity for the retained-byte digest, and ghost_get_extension_info for local report descriptor capabilities. GhostEMU and GhostSYM ship as local tools. For their current scope, see the limitations.
-
-### Interpreting whole-function results
-
-- Start with `ghost_get_analysis_confidence` and `ghost_get_decompilation_diagnostics`. A modeled function has a low-word scalar model on the observed direct edges. A partial function can still provide IR, reachability, observed loops and diagnostics. A budget result identifies the function-sized limit. A legacy snapshot needs a local reimport to acquire new evidence.
-- For a join, find a phi in `ghost_get_ssa`. Pair each operand with the predecessor at the same index. Follow its definition ID through `ghost_get_dataflow` with view `def_use`. A constant at a join requires agreement across incoming definitions. Use `ghost_get_loop_analysis` with view `components` for strongly connected components and `loops` for dominance backedges.
-- For source mapping, attach a matching dSYM locally, then pass a code address to `ghost_get_source_mapping`. Use `ghost_get_debug_info` with view `locals` or `functions` for declarations. A source basename and line identify the mapping. Call `ghost_list_structures` with the returned structureId to retrieve member offsets.
-- `ghost_get_indirect_branches` returns observed register or memory transfers with unresolved destinations. No jump-table reconstruction tool is advertised.
-- `ghost_match_functions` ranks equal bytes, matching modeled scalar operations and shared names. Retain ambiguous matches. Use `ghost_get_function_diff` with `view` set to `assembly` or `pseudocode` for a bounded comparison at explicit function starts on each side.
-- `ghost_assign_type` accepts int32_t or uint32_t for an existing modeled variable. `ghost_set_function_signature` stores a user declaration. `ghost_decompile` returns user declarations separately from emitted statements. Local undo and redo are available from the Project menu or project manager.
+| `ghost_vm_get_memory_map` | project, pageSize?, offset?, limit? | Page static planned image regions with W^X and range diagnostics |
+| `ghost_vm_translate_image_address` | project, pageSize?, address, length? | Resolve a bounded image virtual range to its captured file backing or zero fill |
 
 ## Resources
 
@@ -143,3 +126,10 @@ Use the corresponding list tool for subsequent pages. Project resources recheck 
 8. **Correlate pseudocode.** Call decompile for _answer. Read the original instructions at the addresses attached to the lifted statements. Retain opaque operations and unresolved predicates when explaining more complex functions.
 
 In these workflow descriptions, tool names without a prefix refer to the corresponding ghost_ tool.
+
+## 7.0 analysis workflows
+
+- Use ghost_get_engine_capabilities to select modeled architecture and format coverage. After approval and local knowledge indexing, query graph nodes, page incident relationships and trace bounded observed dependencies. The edge's evidence address leads back to ghost_get_instruction. Atlas literal search spans approved indexed snapshots.
+- Page ghost_vm_get_memory_map and use ghost_vm_translate_image_address to locate file backing or zero fill. Both are static and reflect the captured project's bytes and current approval.
+- Pass the finite-array specification in fixtures/proof/memory-disjoint.json as the spec object to ghost_proof_compare_memory_effects. Inspect assumptions, classification, solver budgets and replayed counterexamples. [Model and schema](SYMBOLIC_MEMORY.md)
+- Approve .pyc and .class using their explicit modes. The language tools return provenance, function and instruction information, and paginated flow edges. Each instruction retains a file offset. JVM pseudocode requests return an explicit unsupported error.

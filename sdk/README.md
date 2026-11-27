@@ -54,3 +54,7 @@ dist/ghost-project script-run "$project" sdk/examples/ssa-values.json
 ```
 
 Run the program tests with node tests/program.mjs. The local CLI authorization test is node tests/program-cli.mjs.
+
+## Local annotation interchange
+
+Export a snapshot with `dist/ghost-project bridge-export ID` and explicitly redirect its output to a file. Inspect a transfer with `dist/ghost-project bridge-import ID annotations.json`. To insert compatible annotations transactionally run the same command with `--apply`. The ghost-annotations/v1 envelope contains the snapshot ID, source SHA-256, architecture and address/kind/text rows. The same project ID can exist in another local registry if imported from the same bytes, mode, slice and budget. Existing conflicting values prevent any insertion. Original binaries remain immutable, and annotations retain undo and redo history.

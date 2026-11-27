@@ -1,4 +1,34 @@
-# GHOST 4.0 and 5.0 master roadmap
+# GHOST 6.0 and 7.0 master roadmap
+
+The 5.0 Preview input is tagged **ghost-5.0-audited-input**. The 6.0 analysis checkpoint and 7.0 Preview are recoverable through **ghost-6.0-analysis-checkpoint** and **ghost-7.0.0-preview**. The test host was Apple M4 with macOS 27.2.1. See the [implementation report](IMPLEMENTATION_REPORT.md) and machine-readable release logs under dist/v67.
+
+| # | Milestone | Depends on | Acceptance and observed status | Remaining work |
+|---|---|---|---|---|
+| 1 | Independent baseline | 5.0 source and toolchain | Rebuilt original source and verified 1,800 scalar comparisons, 80 read tools, five annotations and 50 Unicorn fixtures. Reproduced and repaired the native Evidence timeout. | Repeat extended desktop workflows on a second macOS version. |
+| 2 | GhostVM | 1 | Static image planning and address translation verified on real FAT slices and controlled ELF layout cases, including page conflicts, file bounds and W^X. | General guest execution, relocations, virtual environment, heap and guest snapshots. Unicorn execution remains available for lab fixtures. |
+| 3 | GhostSYM | 1 | Z3 finite arrays, symbolic indices, read-over-write, conditional updates, bounds and alias classifications tested. | Native-memory lifting, state merging across native paths, interprocedural summaries. |
+| 4 | GhostProof | 3 | Memory effects compared under explicit alias assumptions, with exact counterexamples replayed independently. CLI, MCP and compiled native inspector. | Native memory equivalence, loop invariants, and proof-to-assembly navigation for general inputs. |
+| 5 | Native decompiler | 1 | Existing SSA and scalar semantic corpus verified. Unsupported operations remain visible. | General Memory SSA, object and type conflict recovery, FP/SIMD, indirect targets and exception reconstruction. |
+| 6 | GhostLua | 1 | Fixed-argument tail calls forward all return values in Lua 5.1–5.4. Verified with four compiler/runtime oracles and existing chunk regressions. | Broad multireturn and coroutine reconstruction, metatable semantics and Luau. |
+| 7 | GhostTrace | 2 | Deferred. | Authorized launch/attach workflow and debugger workspace with independently tested permissions. |
+| 8 | GhostUniversal | 1 | CPython 3.9/3.11 and JVM class versions 52.0/61.0 statically decoded and checked against independent tooling. CLI, project grants, MCP and instruction UI wired. | Python other versions, JAR, .NET, DEX, full Wasm validation and JavaScript control-flow lifting. |
+| 9 | Other processor architectures | 1 | A32 and Thumb raw modes plus RV32 and RV64 raw, RV64 ELF64, with tested direct branches. | ABI and semantic lifts, additional containers, MIPS and PowerPC. |
+| 10 | GhostKnowledge | 1 | Indexed direct calls, references, containment, symbols and known literals, with bounded traversal, report-revision binding and live ACL. | Larger relation vocabulary, inference over stored types and cross-project graph visualization. |
+| 11 | GhostAtlas | 10 | Approved-index literal search and existing function fingerprints covered by tests and scoped benchmark. | Compiler/library corpus, similarity precision and recall, cross-optimization and cross-architecture matching quality. |
+| 12 | GhostScript | 1 | Local explicit JSON pipelines with typed projections, filters, sorting and counts tested on actual ARM64 analysis. v1 reports preserved. | Additional declared analysis operations and isolated executable extensions. |
+| 13 | GhostBridge | 1 | Versioned same-snapshot annotation interchange with local preview and transactional apply. | External tool adapters and interchange for structures, CFGs and evidence. |
+| 14 | GhostLab | 1–9 | Fixed-catalog regression runner emitted JSON results with measured durations, test paths and transcript digests. | Multi-compiler matrix orchestration and richer expected/actual semantic outcome capture. |
+| 15 | Feedback loop | 14 | Nonzero test exits produce bounded machine-readable diagnostics linked to suite and fixture paths. | Automatic reduction and persistent catalog of confirmed discrepancies. |
+| 16 | Native workspace | 1, 4, 8 | Separate Research Records window tested through capture and persisted history; proof inspector showed its verified result in the native UI, and packaged language views compiled. | Docking, advanced type and VM panes, rich job management and more desktop automation. |
+| 17 | MCP | 2–4, 8, 10 | 88 read tools plus the original five optional annotations. SDK transport tests cover new tools, bounds and live ACLs. | Remote investigation writes, authenticated collaborators and generalized batch workflows. |
+| 18 | ChatGPT | 17 | Verified local Codex and authenticated HTTP protocol path. Setup documented from official requirements. | Account operator must provision an authorized private tunnel and complete plugin creation and live verification. |
+| 19 | Privacy and isolation | 1, 2, 10–13 | Negative grants, revocation, no network for static workers, source hashes, private indexing denial and annotation conflicts tested. | Encrypted storage, retention policies and broader per-client ACLs. |
+| 20 | Performance | 1, 10 | Paired native CLI/save workload and indexed versus scan query measurements recorded. | Large executable and RSS profiling, incremental analysis and native launch profiling. |
+| 21 | Release verification | All delivered work | Reproducible build and suites for scalar semantics, malformed inputs, sanitizers, transports, migration, desktop evidence and signed package smoke. | Longer fuzz campaigns, complete desktop coverage and notarization. |
+
+## Historical 4.0 and 5.0 audit
+
+The previous roadmap below records each of the 32 original milestones and its outstanding scope at the 5.0 checkpoint. The current table above supersedes its status claims for this release.
 
 The verified GHOST 3.0 checkpoint is tagged **ghost-3.0-audited-input**. New work preserves the snapshot format and existing MCP approvals. GHOST 4.0 tracks execution and formal-analysis foundations. GHOST 5.0 tracks evidence-centered analysis on those foundations. Status reflects observed implementation and validation.
 
@@ -39,6 +69,6 @@ The verified GHOST 3.0 checkpoint is tagged **ghost-3.0-audited-input**. New wor
 
 Baseline host is Apple M4 on macOS 27.2.1, with Node 26.13.0. The baseline test run is recorded in dist/v45/baseline/checks.txt. Re-run performance measurements on the same fixture before attributing changes to the release.
 
-## Recoverable milestones
+### Historical checkpoints
 
 The 3.0 input is tagged ghost-3.0-audited-input. Independent implementation checkpoints cover dependencies and behavior (937196c), project cache (3dcb510), native serialization (15a465b), evidence (923e3c5), Wasm (34d77b9), Lua fidelity (29c28e1) and the native dependency graph (343512e). The 4.0 engine checkpoint and 5.0 preview are retained in the release Git bundle. [Implementation report](IMPLEMENTATION_REPORT.md)

@@ -33,3 +33,21 @@ clang++ -std=c++23 -fobjc-arc -framework Foundation -I Sources/GhostCore tests/s
 ~~~
 
 Each checkout needs its own dist/GhostCLI, libcapstone and server modules. Measurement logs for this revision are under dist/v45/performance.
+
+## 7.0 Preview measurements
+
+Paired measurements on Apple M4 and macOS 27.2.1 used the retained 5.0 Preview package and the 7.0 binaries. The benchmark alternates builds, creates fresh CLI processes and isolated SQLite stores, and asserts that the analysis reports are equivalent after excluding the engine revision. Times include CLI startup and serialized output.
+
+| Workload | 5.0 median | 7.0 median | Samples per version |
+|---|---:|---:|---:|
+| Small Mach-O CLI | 19.24 ms | 18.82 ms | 20 |
+| ARM64 raw, 8,192 instructions | 205.79 ms | 202.06 ms | 5 |
+| ARM64 raw, 32,768 instructions | 782.29 ms | 774.62 ms | 5 |
+| Repeat save, 8,192 instructions | 100.51 ms | 102.12 ms | 12 |
+| First save, 8,192 instructions | 370.25 ms | 352.91 ms | 1 |
+
+An initial, busier run measured 829.30 ms on the larger 7.0 CLI input. The final build selects architecture flags once per decoder and loads optional local analysis modules only when invoked. Variation between the runs makes these small timing differences unsuitable as a general throughput claim. The paired data includes ranges and sample counts. [Final native measurements](dist/v67/release-native-performance.json) · [First run](dist/v67/native-performance.json)
+
+At 32,768 synthetic native references, the indexed relationship page reached a 0.111 ms median, compared with 0.529 ms for a scan of the cached snapshot. Building that in-memory index took 869 ms. At 1,024 references the index was slower, 0.107 ms versus 0.018 ms. These measurements cover the two query paths over the same synthetic data, excluding MCP serialization and persistent disk costs. [Raw index samples](dist/v67/knowledge-benchmark.json)
+
+The authored finite-array example took 261.75 ms for the first solve and 68.25 ms median over 20 subsequent solves in the same Node process. This measures a new capability and has no equivalent 5.0 operation for comparison. [Proof latency](dist/v67/memory-proof-benchmark.json)

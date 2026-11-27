@@ -47,3 +47,7 @@ The five research tools are read-only. Editing, sharing and unsharing are local 
 - ghost_get_evidence_history pages a shared record's note revisions.
 - ghost_list_investigations pages shared investigations.
 - ghost_get_investigation_report reads hypotheses, progress, checkpoint labels and visible links.
+
+## Native Research Records window
+
+Save a local project, select the relevant instruction, and click **Evidence**. GHOST opens Research Records in a separate window with the selected anchor. Enter the author and analyst note, capture the observation, then open **History** to view its persisted revision. Records are private until explicitly shared.

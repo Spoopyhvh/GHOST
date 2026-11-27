@@ -25,3 +25,9 @@ dist/GhostSYM --smt fixtures/proof/signedness.json
 GhostSYM explores explicitly authored decision trees by depth or breadth. It checks path constraints incrementally and reports feasible leaves, pruned branches, solver unknowns and unexplored roots. Search limits apply to expression size, query count and each solver check. Completion concerns only that decision tree and its stated assumptions.
 
 GhostMCP exposes those pure computations plus a straight-line native proof adapter. The latter compares modeled return values from two approved snapshots, with the caller supplying the input carriers in positional order. Proof evidence includes the contributing SSA definition addresses. Calls, pointer effects and general control flow are outside the native translation subset. [Z3 maintained bindings](https://github.com/Z3Prover/z3/blob/master/src/api/js/PUBLISHED_README.md)
+
+## Static guest image plans
+
+GhostVM previews virtual layout from the captured snapshot's Mach-O segments, ELF PT_LOAD program headers, and PE or raw sections. It checks file and address bounds, alignment, page conflicts, and write/execute overlap. A range may translate to file bytes, zero fill, mixed backing, a blocked region, or outside the image. Fat file offsets refer to the full captured object. Plans record counts of imports and relocations requiring additional work. They do not allocate guest memory or apply relocations. Local commands are GhostVM map PROJECT and GhostVM address PROJECT VA LENGTH. Both corresponding MCP reads require the current project grant.
+
+GhostProof compare-memory and the native Memory Proof inspector compare explicit finite-array models with Z3 and independently replay concrete witnesses in the supported expression model. See [symbolic memory schema and bounds](SYMBOLIC_MEMORY.md).

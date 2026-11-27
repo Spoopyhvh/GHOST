@@ -11,3 +11,11 @@ GHOST 5.0 reads earlier native snapshots and preserves the existing content ID, 
 The verified GHOST 2.0 source is available at the local Git tag ghost-2.0-baseline. Restore a pre-upgrade registry from your backup when rolling back the application. [Connection setup](MCP_SETUP.md)
 
 Evidence, investigations and Atlas indexing are opt-in. A saved observation records its original report revision and byte digest. Reanalysis does not rewrite historical observations. Atlas excludes stale indexes until locally refreshed with the atlas-index command. [Guide to research records](EVIDENCE.md)
+
+## From 5.0 Preview to 7.0 Preview
+
+Existing snapshots, approvals, annotation history, evidence and investigations remain readable. Importing the original bytes with the original mode, slice and budget refreshes the report and preserves its ID when source identity matches. Keep the original workspace and a database backup before upgrading. New optional Knowledge tables bind indexed data to the snapshot revision. Run ghost-project knowledge-index after refreshing a report to index that revision.
+
+The local GhostBridge exporter emits ghost-annotations/v1 JSON for a content-addressed snapshot. Import previews by default. An explicit --apply imports only after exact project, SHA-256, architecture, location and conflict checks. Existing disagreements abort the transaction. Keep shared evidence separate from exported project annotations.
+
+The packaged CLI and MCP launcher are in GHOST.app/Contents/Resources. Install a compatible Node 26 runtime on the destination Mac. The launchers check GHOST_NODE, the build-time installation path, and the standard Homebrew and /usr/local paths. Repoint local MCP configurations if the install path changed.

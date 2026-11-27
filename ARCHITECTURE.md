@@ -80,3 +80,27 @@ Local dSYM attachment checks the Mach-O UUID in the selected architecture using 
 ## Dependencies
 
 Capstone 5.0.6 supplies the reference decoder. Foundation supplies JSON serialization. SwiftUI and Canvas draw the desktop workspace. Node's SQLite binding supplies transactional persistence. npm pins the MCP SDK and its transitive packages in package-lock.json. Code in binaries is never launched by the analysis path.
+
+## 6.0 and 7.0 additions
+
+~~~mermaid
+flowchart LR
+  Capture[Captured read-only bytes] --> Core[GhostCore and Capstone]
+  Capture --> Languages[GhostLua and static language readers]
+  Core --> Store[(SQLite snapshots and annotations)]
+  Languages --> Store
+  Store --> Plan[GhostVM static image plans]
+  Store --> Index[(GhostKnowledge and Atlas)]
+  Store --> Local[GhostScript and GhostBridge]
+  Spec[Explicit finite-array specification] --> Proof[GhostProof and Z3]
+  Proof --> Replay[Independent concrete witness replay]
+  Store --> Grants[Live project grants]
+  Plan --> Grants
+  Index --> Grants
+  Grants --> MCP[GhostMCP]
+  Proof --> MCP
+  Store --> App[Native workspace]
+  Proof --> App
+~~~
+
+GhostCore selects decoder mode and instruction alignment once per input, with A32, Thumb and RISC-V decoding kept separate from native semantic lifting. GhostVM consumes normalized segment or section data and captured file length. GhostKnowledge materializes bounded native observations in SQLite with revision and approval checks. GhostBridge uses content-addressed project identities and preserves the existing transactional annotation history. The standalone fixture emulation lab has no connection to image-plan execution.

@@ -21,3 +21,9 @@ Local SQLite and the running OS account are trusted. Hash verification detects m
 The HTTP binding caps bodies at 64 KiB through both the MCP handler and Node adapter. GhostMCP also uses the original loopback, token, request-budget and live revocation checks. Evidence and investigation data require explicit record sharing as well as project approval. A shared observation retains the analyst's unverified attribution separately from the engine observation. Atlas outputs are checked for live project approvals before delivery.
 
 The program lab uses fixed guest code and bounded mappings. General guest execution, debugging and runtime sessions are outside the MCP surface. Formal inputs describe pure mathematical operations or straight-line scalar models from approved snapshots. There is no imported scripting runtime. Software inventory ships in GHOST-SBOM.cdx.json.
+
+## 7.0 parser, image and proof boundaries
+
+Python and JVM readers operate on bounded buffers under the existing permission-limited static helper launcher. They never load input into the associated interpreter or class loader. Image planning checks capture lengths and address arithmetic using exact integers. Unsafe mappings report blockers. The Unicorn engine remains in the separate fixture library. GhostProof solves bounded, declarative bit-vector and array specs. Its counterexamples must agree with the independent replay implementation before being reported.
+
+Knowledge joins against current project grants and report revisions on query. The local GhostScript evaluator consumes a bounded declarative document and approved native report data. GhostBridge previews imports before its explicit write mode, validates snapshot identity, and blocks conflicts transactionally. No new remote write capabilities are enabled.

@@ -1,4 +1,4 @@
-# GHOST 5.0 Preview
+# GHOST 7.0 Preview
 
 GHOST is a native macOS workspace for native executables, Lua source and Lua bytecode. Open a compiled program, select a function, and follow its instructions, direct references and control flow. A headless MCP server presents the same analysis to external clients.
 
@@ -50,9 +50,26 @@ dist/ghost-project approve fixtures/branches-arm64
 dist/ghost-project list
 ~~~
 
-GhostCLI emits a JSON snapshot. Its first argument is a path or a hyphen for stdin. The optional second argument is auto, arm64, x86_64 or x86. The third is a zero-based slice index. An optional fourth argument sets the per-traversal instruction budget from 1 to 65,536. The default remains 32,768.
+GhostCLI emits a JSON snapshot. Its first argument is a path or a hyphen for stdin. The optional second argument selects a format or raw instruction set. Native modes include auto, arm64, x86_64, x86, arm, thumb, riscv32 and riscv64. The third is a zero-based slice index. An optional fourth argument sets the per-traversal instruction budget from 1 to 65,536. The default remains 32,768.
 
-Version 5 reads existing saved snapshots directly. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
+This release reads existing saved snapshots directly. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
+
+## Bytecode, mapped images, and proof inspection
+
+Open a supported .pyc or .class file to inspect methods and instructions at captured file offsets. Use **Memory Proof** to run the bundled finite-array proof or open a local specification. The inspector distinguishes solver conclusions, explicit assumptions and replayed counterexamples.
+
+~~~sh
+dist/GhostCLI fixtures/python/scope311.pyc python
+dist/GhostCLI fixtures/jvm/scope17.class jvm
+dist/GhostProof compare-memory fixtures/proof/memory-disjoint.json
+project=$(dist/ghost-project approve fixtures/branches-arm64)
+dist/GhostVM map "$project"
+dist/ghost-project knowledge-index "$project"
+dist/ghost-project script-run "$project" sdk/examples/instruction-counts.json
+dist/GhostLab
+~~~
+
+Guest image planning describes proposed mappings and diagnostics. Executing guest instructions remains limited to the separate fixed-fixture laboratory. The signed app includes its CLI and MCP launchers under Contents/Resources and requires a compatible Node runtime for the analysis helpers. See the [roadmap](MASTER_ROADMAP.md), [language coverage](LANGUAGES.md), [proof model](SYMBOLIC_MEMORY.md) and [SDK](sdk/README.md).
 
 ## Build and verify
 
