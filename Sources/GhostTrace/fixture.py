@@ -1,6 +1,7 @@
 """Run a fixed LLDB workflow against a locally built, self-authored fixture."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -8,15 +9,22 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "fixtures/debug_lab.c"
+SOURCE_SHA256 = "7d3158dfba4d55cfd972d8e8b091ade3fecc5143d76a13b41a2c7405dbe45b81"
 
 
 def verify_fixture():
     with tempfile.TemporaryDirectory(prefix="ghost-debug-") as directory:
         environment = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(Path(directory).resolve())}
+        with SOURCE.open("rb") as original:
+            captured = original.read(4097)
+        if len(captured) > 4096 or sha256(captured).hexdigest() != SOURCE_SHA256:
+            raise ValueError("Owned debugger fixture no longer matches the approved source")
+        source = Path(directory) / "debug_lab.c"
+        source.write_bytes(captured)
         binary = Path(directory) / "trace-fixture"
         subprocess.run(
             ["/usr/bin/clang", "-g", "-O0", "-fno-omit-frame-pointer",
-             str(SOURCE), "-o", str(binary)],
+             str(source), "-o", str(binary)],
             cwd=directory, env=environment, capture_output=True, check=True, timeout=20,
         )
         actions = [
@@ -56,6 +64,7 @@ def verify_fixture():
         }
         return {
             "scope": "locally compiled Ghost-owned fixture",
+            "sourceSHA256": SOURCE_SHA256,
             "backend": "Apple LLDB", "exitCode": transcript.returncode,
             "checks": checks,
             "timeline": [
@@ -75,7 +84,7 @@ def main():
         parser.error("--launch-fixture is required")
     try:
         report = verify_fixture()
-    except (OSError, subprocess.SubprocessError) as exception:
+    except (OSError, ValueError, subprocess.SubprocessError) as exception:
         detail = getattr(exception, "stderr", "") or ""
         if isinstance(detail, bytes):
             detail = detail.decode("utf-8", errors="replace")

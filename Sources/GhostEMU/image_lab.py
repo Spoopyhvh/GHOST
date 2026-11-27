@@ -10,6 +10,7 @@ from struct import pack, unpack, unpack_from
 import subprocess
 import sys
 import tempfile
+from threading import Event
 from time import monotonic
 
 # The launcher isolates Python from ambient paths. Import only our trusted sibling.
@@ -168,13 +169,17 @@ class ImageGuest:
     def __init__(self, arch, left, right, scale, *, optimization="O2"):
         if any(type(value) is not int or not 0 <= value < 1 << 64 for value in (left, right, scale)):
             raise ValueError("Fixture inputs must be unsigned 64-bit integers")
-        self.image = load_fixture(arch, optimization)
+        self._configure(arch, load_fixture(arch, optimization), pack("<QQQ", left, right, 0), scale)
+
+    def _configure(self, arch, image, heap_data, scalar, *, leaf_kind=None):
+        self.image = image
         self.arch = arch
         self.ids, carriers, self.return_reg = registers(arch)
         target = (uc.UC_ARCH_ARM64, uc.UC_MODE_ARM) if arch == "arm64" else (uc.UC_ARCH_X86, uc.UC_MODE_64)
         self.engine = uc.Uc(*target)
-        self.regions = (*self.image.regions, Mapping("stack", STACK, PAGE, "rw-"),
-                        Mapping("heap", HEAP, PAGE, "rw-"))
+        self.regions = (*self.image.regions, Mapping("stack", STACK, PAGE, "r--" if leaf_kind else "rw-"),
+                        Mapping("heap", HEAP, len(heap_data) if leaf_kind else PAGE,
+                                "r--" if leaf_kind else "rw-"))
         self.writable = tuple(row for row in self.regions if row.permissions == "rw-")
         for row in self.regions:
             bottom = row.start // PAGE * PAGE
@@ -184,14 +189,20 @@ class ImageGuest:
                 self.engine.mem_write(row.start, self.image.bytes[row.offset:row.offset + row.backed])
             self.engine.mem_protect(bottom, size, PERMISSIONS[row.permissions])
 
-        self.engine.mem_write(HEAP, pack("<QQQ", left, right, 0))
+        self.engine.mem_write(HEAP, heap_data)
         sp = STACK + PAGE
         if arch == "arm64":
             self.engine.reg_write(self.ids["x30"], RETURN)
         else:
             sp -= 8
             self.engine.mem_write(sp, pack("<Q", RETURN))
-        for name, value in zip((*carriers[:2], "pc", "sp"), (HEAP, scale, self.image.entry, sp)):
+        if leaf_kind == "f64":
+            scalar_reg = "q0" if arch == "arm64" else "xmm0"
+            self.return_reg = scalar_reg
+            self.engine.reg_write(self.ids["fp_control"], 0 if arch == "arm64" else 0x1f80)
+        else:
+            scalar_reg = carriers[1]
+        for name, value in zip((carriers[0], scalar_reg, "pc", "sp"), (HEAP, scalar, self.image.entry, sp)):
             self.engine.reg_write(self.ids[name], value)
 
         self.executed = 0
@@ -200,6 +211,10 @@ class ImageGuest:
         self.fault = None
         self._owner = object()
         self._instructions = dict(self.image.instructions)
+        self._leaf_next = None
+        if leaf_kind:
+            addresses = tuple(self._instructions)
+            self._leaf_next = dict(zip(addresses, (*addresses[1:], RETURN)))
         self.engine.hook_add(uc.UC_HOOK_MEM_READ | uc.UC_HOOK_MEM_WRITE, self._memory)
         self.engine.hook_add(uc.UC_HOOK_MEM_INVALID, self._invalid_memory)
         self.engine.hook_add(uc.UC_HOOK_INTR, self._interrupt)
@@ -253,7 +268,10 @@ class ImageGuest:
                       "address": hex(address), "size": size}
         return False
 
-    def run(self, steps=64, *, breakpoint=None, watch=None, trace_limit=64, timeout_ms=250):
+    def run(self, steps=64, *, breakpoint=None, watch=None, trace_limit=64, timeout_ms=250,
+            cancel_event=None):
+        if cancel_event is not None and not isinstance(cancel_event, Event):
+            raise ValueError("Cancellation requires a threading.Event")
         if (type(steps) is not int or not 1 <= steps <= MAX_STEPS or
                 type(trace_limit) is not int or not 0 <= trace_limit <= MAX_TRACE or
                 type(timeout_ms) is not int or not 1 <= timeout_ms <= 500):
@@ -272,6 +290,9 @@ class ImageGuest:
             pc = int(before["pc"], 16)
             if self.fault or pc == RETURN:
                 status = "fault" if self.fault else "returned"
+                break
+            if cancel_event is not None and cancel_event.is_set():
+                status = "cancelled"
                 break
             if self._charged_steps >= MAX_STEPS * 2:
                 status = "lifetime-instruction-budget"
@@ -302,6 +323,10 @@ class ImageGuest:
                 break
             self.executed += 1
             after = self.registers()
+            if self._leaf_next is not None and int(after["pc"], 16) != self._leaf_next[pc]:
+                self.fault = {"code": "unexpected-leaf-transfer", "address": before["pc"], "next": after["pc"]}
+                status = "fault"
+                break
             if len(trace) < trace_limit:
                 trace.append({
                     "pc": before["pc"],
@@ -321,17 +346,22 @@ class ImageGuest:
                 break
         state = self.registers()
         return {
-            "fixture": "sample-adjustment/v1", "backend": "Unicorn " + uc.__version__,
+            **self._result_fields(state, status), "backend": "Unicorn " + uc.__version__,
             "format": "Mach-O 64", "fileSHA256": sha256(self.image.bytes).hexdigest(),
-            "sourceSHA256": SOURCE_HASH, "entry": hex(self.image.entry), "architecture": self.arch,
+            "entry": hex(self.image.entry), "architecture": self.arch,
             "status": status, "instructionCount": self.executed, "registers": state,
             "trace": trace, "traceTruncated": truncated, "fault": dict(self.fault) if self.fault else None,
-            "result": state[self.return_reg] if status == "returned" else None,
-            "sample": [hex(value) for value in unpack("<QQQ", self.read_memory("heap", 0, 24))],
             "mappings": [{"name": row.name, "address": hex(row.start), "size": row.size,
                           "permissions": row.permissions, "fileBackedBytes": row.backed}
                          for row in self.regions],
             "bounds": {"stepLimit": steps, "traceLimit": trace_limit, "timeoutMs": timeout_ms},
+        }
+
+    def _result_fields(self, state, status):
+        return {
+            "fixture": "sample-adjustment/v1", "sourceSHA256": SOURCE_HASH,
+            "result": state[self.return_reg] if status == "returned" else None,
+            "sample": [hex(value) for value in unpack("<QQQ", self.read_memory("heap", 0, 24))],
             "scope": "Pinned freestanding fixture image with no relocations, imports or guest OS",
         }
 
