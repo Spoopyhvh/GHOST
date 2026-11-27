@@ -8,6 +8,61 @@ const stackOps = new Set([
 const identityOps = new Set(["copy", "load32", "load64", "store32", "store64"]);
 const accepted = new Set([...ops, ...stackOps, "copy", "return", "nop"]);
 
+// Cached SSA is evidence for a proof. Verify its producer's instruction
+// widths, uses and return link before translating it into mathematical terms.
+function validateStraightLineSSA(semantic, instructions, width) {
+  const fail = () => {
+    throw Error("Saved SSA disagrees with the native instruction IR. Reanalyze the input.");
+  };
+  const reaching = new Map();
+  const definitions = new Map();
+  const ids = new Set();
+  for (const def of semantic.ssa) {
+    if (typeof def.id !== "string" || def.id.startsWith("#") || ids.has(def.id)) fail();
+    ids.add(def.id);
+    if (def.op === "input") {
+      if (!semantic.inputs.includes(def.register) || reaching.has(def.register) ||
+          def.operands.length !== 0 || def.width !== width || def.operationBits !== width) fail();
+      reaching.set(def.register, def.id);
+    } else {
+      if (definitions.has(def.address)) fail();
+      definitions.set(def.address, def);
+    }
+  }
+  if (reaching.size !== semantic.inputs.length) fail();
+  let previous = -1n;
+  const returns = semantic.references.filter((link) => link.user === "return");
+  for (const row of instructions) {
+    if (!/^0x[0-9a-f]{1,16}$/.test(row.address) ||
+        BigInt(row.address) <= previous || ![32, 64].includes(row.valueBits) ||
+        row.valueBits > width) fail();
+    previous = BigInt(row.address);
+    const assigns = identityOps.has(row.op) || ops.has(row.op) || row.op === "frame.add32";
+    const count = ops.has(row.op) || row.op === "frame.add32" ? 2
+      : identityOps.has(row.op) || row.op === "return" ? 1 : 0;
+    if (row.writes.length !== Number(assigns) || row.operands.length !== count) fail();
+    const args = row.operands.map((operand) =>
+      /^#\d+$/.test(operand) ? operand : reaching.get(operand));
+    if (args.includes(undefined)) fail();
+    if (row.op === "return") {
+      if (row !== instructions.at(-1) || args.length !== 1 || returns.length !== 1 ||
+          returns[0].address !== row.address || returns[0].definition !== args[0]) fail();
+    }
+    const def = definitions.get(row.address);
+    if (!row.writes.length) {
+      if (def) fail();
+      continue;
+    }
+    if (row.writes.length !== 1 || !def || def.op !== row.op ||
+        def.operationBits !== row.valueBits || def.register !== row.writes[0] ||
+        def.operands.length !== args.length || args.some((arg, i) => def.operands[i] !== arg)) fail();
+    reaching.set(def.register, def.id);
+    definitions.delete(row.address);
+  }
+  if (definitions.size) fail();
+  return returns[0];
+}
+
 export function scalarExpression(fn, carriers) {
   const semantic = fn.semantic;
   const instructions = semantic?.ir?.filter((row) => row.reachable);
@@ -28,15 +83,12 @@ export function scalarExpression(fn, carriers) {
     carriers.some((name) => !inputs.has(name))
   )
     throw Error("Provide each observed entry carrier in positional order");
-  const width = semantic.valueBits ?? 32;
+  const width = semantic.valueBits;
   if (![32, 64].includes(width)) throw Error("Unsupported scalar width");
+  const root = validateStraightLineSSA(semantic, instructions, width);
   const positional = carriers.map((_, index) => "arg" + index);
   const values = new Map(semantic.ssa.map((row) => [row.id, row]));
-  const root = semantic.references.find(
-    (row) => row.user === "return" && row.address === returns[0].address,
-  );
-  if (!root) throw Error("Missing scalar return definition");
-  const trace = new Set();
+  const trace = new Set([returns[0].address]);
   const stackAccesses = instructions.flatMap((row) => {
     const slot = [...row.operands, ...row.writes].find((name) => name.startsWith("stack_"));
     if (!slot) return [];
@@ -72,6 +124,8 @@ export function scalarExpression(fn, carriers) {
   }
 
   return {
+    address: fn.address,
+    carriers: [...carriers],
     width,
     inputs: positional,
     term: expression(root.definition, 0),
@@ -112,7 +166,7 @@ export async function compareNativeProjections(
   });
   return {
     ...result,
-    scope,
+    scope: scope + " at " + a.width + " bits",
     memoryAssumptions: a.stackAccesses.length || b.stackAccesses.length
       ? [
           "Aligned frame slots are initialized before each read.",
@@ -121,16 +175,16 @@ export async function compareNativeProjections(
         ]
       : [],
     left: {
-      address: left.address,
+      address: a.address,
       evidence: a.addresses,
       stackAccesses: a.stackAccesses,
-      carriers: leftCarriers,
+      carriers: a.carriers,
     },
     right: {
-      address: right.address,
+      address: b.address,
       evidence: b.addresses,
       stackAccesses: b.stackAccesses,
-      carriers: rightCarriers,
+      carriers: b.carriers,
     },
   };
 }

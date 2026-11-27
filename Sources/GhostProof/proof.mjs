@@ -33,7 +33,12 @@ const limits = {
   queryTimeoutMs: 150,
 };
 
-function domain(z3, specification) {
+function domain(z3, specification, operationFields) {
+  const allowed = ["width", "inputs", "assume", ...operationFields];
+  if (!specification || typeof specification !== "object" || Array.isArray(specification) ||
+      Object.keys(specification).some((field) => !allowed.includes(field))) {
+    throw Error("Scalar specification contains an unsupported field or is not an object");
+  }
   const { width, inputs, assume = [] } = specification;
   if (
     ![8, 16, 32, 64].includes(width) ||
@@ -115,13 +120,13 @@ function domain(z3, specification) {
     if (Array.isArray(term) && term[0] === "branch" && term.length === 4) {
       return {
         condition: condition(term[1], depth + 1),
-        predicate: term[1],
+        predicate: structuredClone(term[1]),
         taken: program(term[2], depth + 1),
         other: program(term[3], depth + 1),
       };
     }
     if (Array.isArray(term) && term[0] === "return" && term.length === 2)
-      return { result: bits(term[1], depth + 1), expression: term[1] };
+      return { result: bits(term[1], depth + 1), expression: structuredClone(term[1]) };
     throw Error("Expected a branch or return in the decision tree");
   }
 
@@ -136,7 +141,8 @@ function domain(z3, specification) {
         hex(model.eval(variable, true).value()),
       ]),
     );
-  return { bits, program, solver, assertions, assume, witness };
+  // Capture the bounded, validated evidence before yielding to the solver.
+  return { bits, program, solver, assertions, assume: structuredClone(assume), width, witness };
 }
 
 const scope =
@@ -144,13 +150,13 @@ const scope =
 
 export async function compareExpressions(specification) {
   const z3 = await context();
-  const d = domain(z3, specification);
+  const d = domain(z3, specification, ["left", "right"]);
   const left = d.bits(specification.left);
   const right = d.bits(specification.right);
   const report = {
     solver: "Z3",
     scope,
-    width: specification.width,
+    width: d.width,
     assumptions: d.assume,
     status: "inconclusive",
     diagnostics: [],
@@ -184,7 +190,7 @@ export async function compareExpressions(specification) {
 
 export async function exploreDecisionTree(specification) {
   const z3 = await context();
-  const d = domain(z3, specification);
+  const d = domain(z3, specification, ["program", "strategy", "queryBudget"]);
   const root = d.program(specification.program);
   const strategy = specification.strategy ?? "depth-first";
   const queryBudget = specification.queryBudget ?? limits.queries;
@@ -232,14 +238,15 @@ export async function exploreDecisionTree(specification) {
     }));
     pending.push(...(strategy === "depth-first" ? routes.reverse() : routes));
   }
+  const emptyDomain = queries === 1 && pruned === 1;
   return {
     solver: "Z3",
-    scope,
-    width: specification.width,
+    scope: emptyDomain ? scope + " Assumptions admit no inputs." : scope,
+    width: d.width,
     assumptions: d.assume,
     strategy,
     status:
-      pending.length || unknown ? "inconclusive" : "complete-for-decision-tree",
+      pending.length || unknown || emptyDomain ? "inconclusive" : "complete-for-decision-tree",
     queries,
     unexploredRoots: pending.length,
     unknown,

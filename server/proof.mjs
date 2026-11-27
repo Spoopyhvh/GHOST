@@ -55,14 +55,25 @@ export function registerProofTools(
       rightCarriers: carrierList,
       assume: shared.assume,
     },
-    (a, r) =>
-      compareNativeProjections(
+    (a, r) => {
+      const otherReport = load(a.other);
+      // Older saved projects remain readable. Only lifts from the audited
+      // producer can serve as premises for a new machine-code proof.
+      if ([r, otherReport].some((report) => report.info?.engineRevision !== "8.1.0"))
+        return {
+          status: "unsupported",
+          scope: "Native scalar return projection",
+          diagnostics: ["Reanalyze and save both inputs with the current native engine before comparing their return values."],
+          counterexample: null,
+        };
+      return compareNativeProjections(
         findFunction(r, a.address),
-        findFunction(load(a.other), a.otherAddress),
+        findFunction(otherReport, a.otherAddress),
         a.leftCarriers,
         a.rightCarriers,
         a.assume,
-      ),
+      );
+    },
   );
 }
 
