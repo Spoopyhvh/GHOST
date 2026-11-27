@@ -1,3 +1,9 @@
+# GHOST 9.0 grants and saved evidence
+
+The first 9.0 open records preexisting affirmative grants of unknown origin and pauses effective access, keeping project identity and the original stored research. Use Settings → Review legacy grants… to review and explicitly reinstate individual projects. New explicit grants follow the usual controls. Evidence and investigation share flags remain independent. A registry with no approval field stays private.
+
+Save the same original bytes using their previous mode, slice and instruction budget before requesting a new native proof. The existing project ID and saved evidence remain associated with that capture. Back up a workspace with its owner-only SQLite backup command. Verify recovery using a separate GHOST_STORE directory. [Grant review](LEGACY_GRANT_REVIEW.md) · [Proof integrity](FORMAL_PROOF_SOUNDNESS.md) · [Backup instructions](STORAGE_AUDIT.md)
+
 # Upgrade a GHOST workspace to 5.0 Preview
 
 For the 8.1 upgrade, review previously migrated approvals while offline and refresh native proof inputs from the original binary. Detailed SQLite backup, verified restoration and recovery steps are in [Storage audit](STORAGE_AUDIT.md).

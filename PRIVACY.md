@@ -1,3 +1,11 @@
+# Operation Ascension privacy architecture
+
+The local registry retains projects, original captures, private evidence and operator decisions. On upgrade, GHOST inventories historical affirmative approvals with unknown origin and pauses their effective access. Confirm each grant locally before clients can read it. Explicitly shared evidence keeps its own approval state. A restored project may make its previously shared records available again. [Review workflow](LEGACY_GRANT_REVIEW.md)
+
+The opt-in function context includes only project-authorized results and independently shared research records. The same live visibility revision governs release of a complete response. Remote clients can retain previously delivered information. The local workspace backup includes private source, annotations, evidence and audit history. It uses a local user-selected destination and SQLite verification, with no MCP backup tool. Backups remain unencrypted and owner-readable. [Backup and recovery](STORAGE_AUDIT.md)
+
+The tested packaged static readers operated with macOS network access denied and retained fixture hashes. Local analysis remains deterministic. Private offline mode and Emergency disconnect still apply to all project access. [Security evidence](SECURITY_AUDIT.md)
+
 # Privacy and offline work
 
 GHOST processes selected files locally. Analysis has no telemetry or automatic upload path. Original files are opened for reading. Saving writes a content-addressed snapshot to a local SQLite registry, normally under Library/Application Support/GHOST. Each new snapshot records the SHA-256 of its original bytes.

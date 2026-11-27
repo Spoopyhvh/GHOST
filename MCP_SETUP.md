@@ -1,6 +1,12 @@
 # Connect GhostMCP
 
-For the 8.1 transport results, per-tool matrix and outstanding private ChatGPT connection steps, see [MCP verification](MCP_VERIFICATION_REPORT.md).
+For the 9.0 transport results, packaged launcher and the remaining private ChatGPT connection steps, see [MCP verification](MCP_VERIFICATION_REPORT.md).
+
+## GHOST 9.0
+
+On this Mac use /Users/user/Projects/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP. Inside an installed copy use its Contents/Resources/GhostMCP launcher. The archive includes an example Codex configuration for the verified bundle. For one paginated function investigation call, append --function-context after the launcher in your client configuration. Discovery then includes ghost_get_function_context.
+
+**Settings → Review legacy grants…** pauses historical grants with unknown origin at migration. Review them locally and explicitly keep individual entries before offering their projects to a connected client. Separate sharing decisions apply to evidence and investigations. [Grant review](LEGACY_GRANT_REVIEW.md) · [Function context tool](FUNCTION_CONTEXT.md)
 
 ## Approve a project
 
@@ -51,7 +57,7 @@ Private offline mode blocks both transports in its selected workspace. The MCP A
 ~~~sh
 tunnel-client init --sample sample_mcp_stdio_local --profile ghost \
   --tunnel-id "$TUNNEL_ID" \
-  --mcp-command "/Users/user/Projects/GHOST/dist/GhostMCP"
+  --mcp-command "/Users/user/Projects/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP"
 tunnel-client doctor --profile ghost --explain
 tunnel-client run --profile ghost
 ~~~
