@@ -4,7 +4,8 @@ cd "$(dirname "$0")/.."
 test -x .deps/bin/pip || python3 -m venv .deps
 .deps/bin/pip install --disable-pip-version-check capstone==5.0.6 cmake==3.31.6
 cap=$(.deps/bin/python -c 'import pathlib,capstone;print(pathlib.Path(capstone.__file__).parent)')
-.deps/bin/cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCAPSTONE_DIR="$cap"
+.deps/bin/cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DCAPSTONE_DIR="$cap"
 .deps/bin/cmake --build build -j 4
 mkdir -p dist
 cp "$cap/lib/libcapstone.dylib" dist/libcapstone.5.dylib

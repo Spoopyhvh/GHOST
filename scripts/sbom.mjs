@@ -1,11 +1,22 @@
 import { readFileSync } from "node:fs";
 
 const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url)));
+const nodeRuntime = JSON.parse(readFileSync(new URL("./node-runtime.lock.json", import.meta.url)));
 const component = (name, version, kind, license) => ({
   type: kind, name, version,
   ...(license ? { licenses: [{ license: { id: license } }] } : {}),
 });
 const known = [
+  { ...component("Node.js", nodeRuntime.version, "application", "MIT"),
+    purl: `pkg:generic/node@${nodeRuntime.version}?arch=${nodeRuntime.architecture}&os=darwin`,
+    description: "Bundled official Apple Silicon runtime with third-party notices in licenses/Node.js.txt",
+    externalReferences: [
+      { type: "distribution", url: nodeRuntime.source,
+        hashes: [{ alg: "SHA-256", content: nodeRuntime.archiveSha256 }] },
+      { type: "release-notes", url: nodeRuntime.release },
+    ],
+    properties: [{ name: "ghost:upstream-executable-sha256", value: nodeRuntime.executableSha256 }],
+  },
   { ...component("Capstone", "5.0.6", "library", "BSD-3-Clause"),
     purl: "pkg:pypi/capstone@5.0.6" },
   { ...component("CMake", "3.31.6", "application", "BSD-3-Clause"),
@@ -27,6 +38,6 @@ for (const [path, pinned] of Object.entries(lock.packages)) {
 known.sort((a, b) => a.purl < b.purl ? -1 : a.purl > b.purl ? 1 : 0);
 console.log(JSON.stringify({
   bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
-  metadata: { component: component("GHOST", "7.0.0", "application") },
+  metadata: { component: component("GHOST", "8.0.0", "application") },
   components: known,
 }, null, 2));
