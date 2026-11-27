@@ -74,13 +74,15 @@ export function readJit(reader, formatVersion) {
       offset: prototype.offset - 4,
     }));
     fn.upvalues = prototype.array(upvalueCount, (index) => {
+      const descriptorOffset = prototype.offset;
       const packed = Number(prototype.uint(2));
       return {
         index,
         mode: packed & 0x8000 ? "stack" : "upvalue",
-        slot: packed & 0x3fff,
+        slot: packed & 0x8000 ? packed & 0xff : packed,
         immutable: !!(packed & 0x4000),
         name: null,
+        descriptorOffset,
       };
     });
     function tableEntry() {

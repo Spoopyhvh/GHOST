@@ -64,6 +64,11 @@ const reg = (index) => ({ kind: "register", index });
 const range = (index, count) => ({ kind: "register-range", index, count });
 const registers = (index, count) =>
   count === 0 ? [] : [count === 1 ? reg(index) : range(index, count)];
+const openRange = (index, producerPc) => ({
+  kind: "open-range",
+  index,
+  producerPc,
+});
 const imm = (value) => ({ kind: "immediate", value });
 const constant = (index, pool = null) => ({
   kind: "constant",
@@ -72,6 +77,23 @@ const constant = (index, pool = null) => ({
 });
 const uv = (index) => ({ kind: "upvalue", index });
 const rk = (index) => (index >= 256 ? constant(index - 256) : reg(index));
+
+function compatibleReturnFrame(fn, i) {
+  return !i.fields.k && i.fields.c === (fn.variadic ? fn.parameters + 1 : 0);
+}
+
+function compatibleTailFrame(fn, i, instructions, modern) {
+  if (modern) return compatibleReturnFrame(fn, i);
+  // A native callee can continue through the emitted open RETURN.
+  const next = instructions[i.pc + 1];
+  return (
+    i.fields.c === 0 &&
+    next?.opcode === "RETURN" &&
+    next.fields.a === i.fields.a &&
+    next.fields.b === 0 &&
+    next.fields.c === 0
+  );
+}
 
 function decodeStock(fn, functions, version) {
   const modern = version === "5.4";
@@ -122,15 +144,8 @@ function decodeStock(fn, functions, version) {
             : i.opcodeNumber === 4
               ? [uv(b)]
               : [imm(i.opcodeNumber), imm(b)];
-        if (i.opcodeNumber === 0 || i.opcodeNumber === 4) {
-          const child = functions.get(fn.children[previous.fields.bx]);
-          const slot = child.upvalues.length - skip;
-          Object.assign(child.upvalues[slot], {
-            mode: i.opcodeNumber === 0 ? "stack" : "upvalue",
-            slot: b,
-            capturePc: pc,
-          });
-        } else i.semantics = "unresolved";
+        if (i.opcodeNumber !== 0 && i.opcodeNumber !== 4)
+          i.semantics = "unresolved";
       } else {
         i.operands = [imm(before52 ? Number.parseInt(i.raw, 16) : ax)];
         if (!before52 && table[i.opcodeNumber] !== "EXTRAARG")
@@ -305,30 +320,18 @@ function decodeStock(fn, functions, version) {
         fallback.fallbackOf = pc;
       } else set([reg(a), ...inputs]);
     } else if (m === "CALL") {
-      // A zero count uses the runtime stack top. Only model fixed slots.
+      // The tuple pass handles zero counts with explicit producer evidence.
       if (b > 0 && c > 0 && a + Math.max(b, c - 1) <= fn.maxStack) {
         const inputs = [reg(a), ...registers(a + 1, b - 1)];
-        const outputs = registers(a, c - 1);
-        set([...inputs, ...outputs], {
-          operation: "call",
-          inputs,
-          outputs,
-          argumentCount: b - 1,
-          resultCount: c - 1,
-        });
+        const ir = callEffect(i, inputs, b - 1, c - 1);
+        set([...ir.inputs, ...ir.outputs], ir);
       }
     } else if (m === "TAILCALL") {
-      const continuation = instructions[next];
-      // In 5.1–5.3 a native callee may continue through the open RETURN.
-      // Lua 5.4 instead records variadic frame correction in C.
-      const compatibleFrame = modern
-        ? !k && c === (fn.variadic ? fn.parameters + 1 : 0)
-        : c === 0 &&
-          continuation?.opcode === "RETURN" &&
-          continuation.fields.a === a &&
-          continuation.fields.b === 0 &&
-          continuation.fields.c === 0;
-      if (b > 0 && a + b <= fn.maxStack && compatibleFrame) {
+      if (
+        b > 0 &&
+        a + b <= fn.maxStack &&
+        compatibleTailFrame(fn, i, instructions, modern)
+      ) {
         const inputs = [reg(a), ...registers(a + 1, b - 1)];
         set(inputs, {
           operation: "tail-call",
@@ -544,6 +547,114 @@ function decodeJit(fn, formatVersion, flags) {
   });
 }
 
+// Local tables are in compiler order, with the n-th active declaration
+// labeling stack slot n. Sweep both boundaries once per prototype so even
+// large or overlapping debug tables have a bounded analysis cost.
+function activeLocals(locals, maxStack) {
+  if (locals.some((local, i) => i && local.startPc < locals[i - 1].startPc))
+    return () => null;
+  const ends = locals.slice().sort((a, b) => a.endPc - b.endPc);
+  const active = new Set();
+  let start = 0;
+  let end = 0;
+  return (pc) => {
+    while (start < locals.length && locals[start].startPc <= pc)
+      active.add(locals[start++]);
+    while (end < ends.length && ends[end].endPc <= pc)
+      active.delete(ends[end++]);
+    return active.size <= maxStack ? [...active] : null;
+  };
+}
+
+function annotateCaptures(fn, functions, version, budget, diagnostic) {
+  const localsAt = activeLocals(fn.locals, fn.maxStack);
+  for (const i of fn.instructions) {
+    if (i.ir?.operation !== "closure") continue;
+    const child = functions.get(i.ir.inputs[0].id);
+    if (!child || child.parent !== fn.id) {
+      diagnostic(i, "closure references a non-child prototype");
+      i.ir = null;
+      i.semantics = "unresolved";
+      continue;
+    }
+    if (child.upvalues.length > budget.remaining) {
+      diagnostic(i, "closure capture evidence exceeds the analysis budget");
+      i.ir = null;
+      i.semantics = "unresolved";
+      continue;
+    }
+    budget.remaining -= child.upvalues.length;
+    const locals = localsAt(i.pc);
+    const captures = [];
+    for (const descriptor of child.upvalues) {
+      let { mode, slot, descriptorOffset } = descriptor;
+      let descriptorPc = null;
+      if (version === "5.1") {
+        const inline = fn.instructions[i.pc + 1 + descriptor.index];
+        if (inline?.opcode !== "CAPTURE" || inline.semantics !== "data") break;
+        mode = inline.opcodeNumber === 0 ? "stack" : "upvalue";
+        slot = inline.fields.b;
+        descriptorOffset = inline.offset;
+        descriptorPc = inline.pc;
+      }
+      const inFrame = mode === "stack";
+      const limit = inFrame ? fn.maxStack : fn.upvalues.length;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= limit) break;
+      const local = inFrame ? locals?.[slot] : null;
+      captures.push({
+        index: descriptor.index,
+        source: inFrame ? reg(slot) : uv(slot),
+        descriptorPc,
+        descriptorOffset,
+        ...(local
+          ? {
+              local: {
+                name: local.name?.slice(0, 96) ?? null,
+                startPc: local.startPc,
+                endPc: local.endPc,
+                ...(local.name?.length > 96 ? { nameTruncated: true } : {}),
+              },
+            }
+          : {}),
+      });
+    }
+    if (captures.length !== child.upvalues.length) {
+      diagnostic(
+        i,
+        "invalid or missing closure capture descriptor " + captures.length,
+      );
+      i.ir = null;
+      i.semantics = "unresolved";
+      continue;
+    }
+    i.ir.captures = captures;
+    if (version === "5.1") {
+      // Keep the existing prototype projection when every creation site
+      // agrees. The creation instruction retains the exact inline words.
+      for (const capture of captures) {
+        const descriptor = child.upvalues[capture.index];
+        const mode = capture.source.kind === "register" ? "stack" : "upvalue";
+        const slot = capture.source.index;
+        if (descriptor.binding === "site-specific") continue;
+        if (descriptor.mode === undefined) {
+          Object.assign(descriptor, {
+            mode,
+            slot,
+            capturePc: capture.descriptorPc,
+          });
+        } else if (descriptor.mode !== mode || descriptor.slot !== slot) {
+          delete descriptor.mode;
+          delete descriptor.slot;
+          delete descriptor.capturePc;
+          descriptor.binding = "site-specific";
+        } else if (descriptor.capturePc !== capture.descriptorPc) {
+          delete descriptor.capturePc;
+        }
+      }
+    }
+  }
+}
+
 function cfg(instructions, diagnostic) {
   const active = instructions.filter((i) => !i.auxiliary);
   const indexed = new Map(active.map((i) => [i.pc, i]));
@@ -605,10 +716,160 @@ function cfg(instructions, diagnostic) {
   return { entry: nodes[0]?.id ?? null, nodes, edges };
 }
 
+function callEffect(i, inputs, argumentCount, resultCount) {
+  const outputs =
+    resultCount === null
+      ? [openRange(i.fields.a, i.pc)]
+      : registers(i.fields.a, resultCount);
+  return {
+    operation: "call",
+    inputs,
+    outputs,
+    argumentCount,
+    resultCount,
+    ...(resultCount === null ? { resultMode: "all" } : {}),
+  };
+}
+
+function stockTupleEffect(fn, i, incoming, modern) {
+  const { a, b, c } = i.fields;
+  if (
+    i.opcode === "VARARG" &&
+    fn.variadic &&
+    (modern
+      ? c === 0 && fn.instructions[0]?.ir?.operation === "prepare-varargs"
+      : b === 0)
+  ) {
+    return {
+      operation: "read-open-varargs",
+      inputs: [],
+      outputs: [openRange(a, i.pc)],
+    };
+  }
+  if (i.opcode === "CALL" || i.opcode === "TAILCALL") {
+    const tail = i.opcode === "TAILCALL";
+    if (tail && !compatibleTailFrame(fn, i, fn.instructions, modern)) return null;
+    const inputs = [reg(a)];
+    if (b === 0) {
+      if (!incoming || incoming.index <= a) return null;
+      inputs.push(...registers(a + 1, incoming.index - a - 1), incoming);
+    } else {
+      if (a + b > fn.maxStack) return null;
+      inputs.push(...registers(a + 1, b - 1));
+    }
+    const argumentCount = b ? b - 1 : null;
+    if (tail)
+      return {
+        operation: "tail-call",
+        inputs,
+        outputs: [],
+        argumentCount,
+        resultMode: "all",
+      };
+    if (c === 0 || a + c - 1 <= fn.maxStack)
+      return callEffect(i, inputs, argumentCount, c ? c - 1 : null);
+  }
+  if (
+    i.opcode === "RETURN" &&
+    b === 0 &&
+    incoming &&
+    incoming.index >= a &&
+    (!modern || compatibleReturnFrame(fn, i))
+  ) {
+    const inputs = [...registers(a, incoming.index - a), incoming];
+    return { operation: "return", inputs, outputs: [], resultMode: "all" };
+  }
+  return null;
+}
+
+function jitTupleEffect(fn, i, incoming, frameSlots) {
+  const { a, b, c, d } = i.fields;
+  if (i.opcode === "VARG" && fn.variadic && c === fn.parameters) {
+    if (b === 0)
+      return {
+        operation: "read-open-varargs",
+        inputs: [],
+        outputs: [openRange(a, i.pc)],
+      };
+    if (b > 1 && a + b - 1 <= fn.maxStack) {
+      const outputs = registers(a, b - 1);
+      return {
+        operation: "read-varargs",
+        inputs: [],
+        outputs,
+        count: b - 1,
+        missing: "nil",
+      };
+    }
+  }
+  if (i.opcode === "RETM" && incoming && incoming.index === a + d) {
+    const inputs = [...registers(a, d), incoming];
+    return { operation: "return", inputs, outputs: [], resultMode: "all" };
+  }
+  if (["CALL", "CALLM", "CALLT", "CALLMT"].includes(i.opcode)) {
+    const tail = i.opcode.endsWith("T");
+    const multi = i.opcode.includes("M");
+    // LuaJIT stores the first actual argument beyond the call frame header.
+    // FR2 dumps reserve an additional slot. *M instructions encode the
+    // exact fixed prefix before the immediately preceding MULTRES tuple.
+    const start = a + frameSlots;
+    const encoded = tail ? d : c;
+    const count = encoded - (multi ? 0 : 1);
+    if (count < 0 || start + count > fn.maxStack) return null;
+    if (multi && (!incoming || incoming.index !== start + count)) return null;
+    const inputs = [reg(a), ...registers(start, count)];
+    if (multi) inputs.push(incoming);
+    const argumentCount = multi ? null : count;
+    if (tail)
+      return {
+        operation: "tail-call",
+        inputs,
+        outputs: [],
+        argumentCount,
+        resultMode: "all",
+      };
+    if (b === 0 || a + b - 1 <= fn.maxStack)
+      return callEffect(i, inputs, argumentCount, b ? b - 1 : null);
+  }
+  return null;
+}
+
+function liftTuples(fn, effect) {
+  const code = fn.instructions;
+  const predecessors = new Uint32Array(code.length);
+  for (const i of code)
+    for (const { target } of i.successors) predecessors[target]++;
+  let open = null;
+  for (const i of code) {
+    const previous = code[i.pc - 1];
+    // No join, auxiliary-word skip, or branch may reach the consumer with an
+    // unrelated stack top. This models observable tuples, not stack capacity.
+    const incoming =
+      open &&
+      open.producerPc === i.pc - 1 &&
+      previous.successors.length === 1 &&
+      previous.successors[0].kind === "next" &&
+      previous.successors[0].target === i.pc &&
+      predecessors[i.pc] === 1
+        ? open
+        : null;
+    open = null;
+    if (i.auxiliary || i.ir || i.fields.a >= fn.maxStack) continue;
+    const ir = effect(i, incoming);
+    if (!ir) continue;
+    i.ir = ir;
+    i.operands = [...ir.inputs, ...ir.outputs];
+    i.semantics = "modeled";
+    if (ir.outputs[0]?.kind === "open-range") open = ir.outputs[0];
+  }
+}
+
 const fmt = (x) => {
   if (x.kind === "register") return "R" + x.index;
   if (x.kind === "register-range")
     return "R" + x.index + "..R" + (x.index + x.count - 1);
+  if (x.kind === "open-range")
+    return "R" + x.index + "..top(L" + x.producerPc + ")";
   if (x.kind === "environment") return "ENV";
   if (x.kind === "upvalue") return "U" + x.index;
   if (x.kind === "constant")
@@ -655,6 +916,8 @@ function listing(instructions) {
           ir.resultCount === 0
             ? call + " [discard results]"
             : output + " = " + call;
+      } else if (ir.operation === "read-open-varargs") {
+        text = output + " = ... [all varargs]";
       } else if (ir.operation === "read-varargs") {
         text =
           ir.count === 0
@@ -677,8 +940,18 @@ function listing(instructions) {
         text = output + " = " + input[0] + "[" + input[1] + "]";
       else if (ir.operation === "set-index")
         text = input[0] + "[" + input[1] + "] = " + input[2];
-      else if (ir.operation === "closure")
-        text = output + " = closure(" + input[0] + ")";
+      else if (ir.operation === "closure") {
+        const cells = ir.captures.map((capture) => {
+          const name = capture.local?.name;
+          return (
+            "U" + capture.index + " <- " + fmt(capture.source) +
+            (name ? " (" + JSON.stringify(name) + ")" : "")
+          );
+        });
+        text =
+          output + " = closure(" + input[0] +
+          (cells.length ? ", " + cells.join(", ") : "") + ")";
+      }
       else if (ir.operation === "nil")
         text =
           output +
@@ -760,6 +1033,7 @@ export function analyzeBytecode(bytes) {
   const diagnostics = [];
   const xrefs = [];
   const callGraph = [];
+  const captureBudget = { remaining: 16384 };
   for (const fn of result.functions) {
     const diagnostic = (i, message) => {
       if (diagnostics.length < 128)
@@ -839,6 +1113,11 @@ export function analyzeBytecode(bytes) {
       i.ir = null;
       i.semantics = "unresolved";
     });
+    annotateCaptures(fn, functions, version, captureBudget, diagnostic);
+    const tupleEffect = stock
+      ? (i, incoming) => stockTupleEffect(fn, i, incoming, version === "5.4")
+      : (i, incoming) => jitTupleEffect(fn, i, incoming, result.flags & 8 ? 2 : 1);
+    liftTuples(fn, tupleEffect);
     fn.pseudocode = listing(fn.instructions);
     const known = new Map();
     let activeBlock = null;

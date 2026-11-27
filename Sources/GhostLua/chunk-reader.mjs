@@ -262,7 +262,10 @@ export function readStock(reader, version) {
     const readUpvalues = () => {
       if (nups !== null)
         return reader.array(nups, (index) => ({ index, name: null }));
-      return reader.array(int(), (index) => {
+      const count = int();
+      reader.check(count <= 255, "upvalue index exceeds byte operand range");
+      return reader.array(count, (index) => {
+        const descriptorOffset = reader.offset;
         const mode = reader.byte();
         const slot = reader.byte();
         reader.check(mode <= 1, "invalid capture mode");
@@ -271,6 +274,7 @@ export function readStock(reader, version) {
           mode: mode ? "stack" : "upvalue",
           slot,
           name: null,
+          descriptorOffset,
         };
         if (modern) capture.kind = reader.byte();
         return capture;

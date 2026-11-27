@@ -239,12 +239,12 @@ for (const [name, version] of dialects.filter(([name]) =>
   );
   assert(
     pass.instructions.some(
-      (i) => i.opcode === "VARARG" && i.semantics === "unresolved",
+      (i) => i.opcode === "VARARG" && i.ir?.operation === "read-open-varargs",
     ),
   );
   assert(
     pass.pseudocode.lines.some((line) =>
-      line.text.includes("[unresolved VARARG"),
+      line.text.includes("[all varargs]"),
     ),
   );
   if (version === "5.4") {
@@ -297,7 +297,9 @@ for (const [name, version] of dialects.filter(([name]) =>
   }
   const openTail = pass.instructions.find((i) => i.opcode === "TAILCALL");
   assert.equal(openTail.fields.b, 0);
-  assert.equal(openTail.semantics, "unresolved");
+  assert.equal(openTail.ir.operation, "tail-call");
+  assert.equal(openTail.ir.argumentCount, null);
+  assert.equal(openTail.ir.inputs.at(-1).kind, "open-range");
   // Set a fixed count in the existing stock encoding. This modified fixture
   // checks the decoder only and is never loaded by a Lua runtime.
   const fixedBytes = Buffer.from(bytes);
@@ -381,5 +383,5 @@ for (const [name, version] of dialects.filter(([name]) =>
   }
 }
 console.log(
-  "GhostLua: fixed calls and tail calls, variadic slots, open-count fallback and 5.4 table stores verified",
+  "GhostLua: fixed calls and tail calls, open tuples, variadic slots and 5.4 table stores verified",
 );
