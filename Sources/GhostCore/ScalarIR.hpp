@@ -10,9 +10,61 @@ struct Op {
   bool flagsClobbered = false;
   int displacement = 0;
   Str relation, reason = "instruction outside the integer model";
+  unsigned valueBits = 32;
 };
 inline bool immediate(const Str &s) { return !s.empty() && s.front() == '#'; }
-inline Str operand(Str s, bool arm) {
+inline Str register64(const Str &s, bool arm) {
+  if (arm && (s == "wzr" || s == "xzr"))
+    return "#0";
+  if (arm && s.size() > 1 && (s[0] == 'x' || s[0] == 'w')) {
+    unsigned number;
+    auto [end, error] =
+        std::from_chars(s.data() + 1, s.data() + s.size(), number);
+    if (error == std::errc{} && end == s.data() + s.size() && number < 31 &&
+        s.substr(1) == std::to_string(number))
+      return "x" + std::to_string(number);
+    return {};
+  }
+  if (arm)
+    return {};
+  static const std::map<Str, Str> aliases = {
+      {"eax", "rax"}, {"ebx", "rbx"}, {"ecx", "rcx"}, {"edx", "rdx"},
+      {"esi", "rsi"}, {"edi", "rdi"}, {"ebp", "rbp"}, {"esp", "rsp"}};
+  if (auto match = aliases.find(s); match != aliases.end())
+    return match->second;
+  for (const auto &[low, full] : aliases)
+    if (s == full)
+      return full;
+  for (unsigned r = 8; r <= 15; r++) {
+    auto full = "r" + std::to_string(r);
+    if (s == full || s == full + "d")
+      return full;
+  }
+  return {};
+}
+inline U truncate(U value, unsigned bits) {
+  return bits == 32 ? static_cast<uint32_t>(value) : value;
+}
+inline bool isWideRegister(const Str &name, bool arm) {
+  return (arm && name == "xzr") ||
+         register64(name, arm) == name && !name.empty();
+}
+inline unsigned extensionBits(const Str &op) {
+  return op.ends_with("b") ? 8 : op.ends_with("h") ? 16 : 32;
+}
+inline bool extension(const Str &op) {
+  return op.starts_with("sxt") || op.starts_with("uxt");
+}
+inline U signBit(unsigned bits) { return U{1} << (bits - 1); }
+inline Str cLiteral(U value, unsigned bits) {
+  return std::to_string(value) + (bits == 64 ? "ull" : "u");
+}
+inline Str operand(Str s, bool arm, bool wide = false) {
+  if (wide) {
+    auto reg = register64(s, arm);
+    if (!reg.empty())
+      return reg;
+  }
   if (arm && s == "wzr")
     return "#0";
   if (arm && s.size() > 1 && s[0] == 'w') {
@@ -35,13 +87,15 @@ inline Str operand(Str s, bool arm) {
   int base = s.starts_with("0x") ? 16 : 10;
   if (base == 16)
     s.erase(0, 2);
-  uint32_t n;
+  U n;
   auto [end, err] = std::from_chars(s.data(), s.data() + s.size(), n, base);
-  if (err != std::errc{} || end != s.data() + s.size())
+  if (err != std::errc{} || end != s.data() + s.size() ||
+      (!wide && n > UINT32_MAX))
     return {};
-  return "#" + std::to_string(negative ? 0u - n : n);
+  return "#" +
+         std::to_string(truncate(negative ? U{0} - n : n, wide ? 64 : 32));
 }
-inline Op decode(const Ins &i, bool arm) {
+inline Op decode(const Ins &i, bool arm, bool wide = false) {
   Op op{i.va};
   if (i.needsRelocation) {
     op.reason = "pending object-file relocation";
@@ -54,18 +108,24 @@ inline Op decode(const Ins &i, bool arm) {
     op.reason.clear();
     return op;
   };
+  Vec<Str> raw;
   Vec<Str> args;
   for (size_t p = 0; p < i.operands.size();) {
     auto end = i.operands.find(", ", p);
-    args.push_back(operand(i.operands.substr(p, end - p), arm));
+    raw.push_back(i.operands.substr(p, end - p));
+    args.push_back(operand(raw.back(), arm, wide));
     if (end == Str::npos)
       break;
     p = end + 2;
   }
+  if (wide && !raw.empty() && isWideRegister(raw[0], arm))
+    op.valueBits = 64;
   const auto &m = i.mnemonic;
-  if (arm && std::any_of(i.writes.begin(), i.writes.end(), [](const Str &r) {
-        return r == "lr" || r == "x30" || r == "w30";
-      })) {
+  auto linkRegister = [](const Str &r) {
+    return r == "lr" || r == "x30" || r == "w30";
+  };
+  if (arm && (std::any_of(i.writes.begin(), i.writes.end(), linkRegister) ||
+              (!raw.empty() && linkRegister(raw.front())))) {
     op.reason = "link register may change the return destination";
     return op;
   }
@@ -79,27 +139,32 @@ inline Op decode(const Ins &i, bool arm) {
     static const std::map<Str, Str> low = {
         {"rax", "eax"}, {"rbx", "ebx"}, {"rcx", "ecx"}, {"rdx", "edx"},
         {"rdi", "edi"}, {"rsi", "esi"}, {"rsp", "esp"}, {"rbp", "ebp"}};
+    auto &e = *i.lea;
     auto project = [&](Str r) {
       if (r.empty())
         return Str("#0");
+      if (wide)
+        return register64(r, false);
       if (low.contains(r))
         r = low.at(r);
       else if (r.size() > 1 && r[0] == 'r' && isdigit(r[1]) && r.back() != 'd')
         r += "d";
       return operand(r, false);
     };
-    auto &e = *i.lea;
     auto base = project(e.base), index = project(e.index);
-    if (!base.empty() && !index.empty() && e.dest != "esp" &&
-        !operand(e.dest, false).empty() &&
-        (e.scale == 1 || e.scale == 2 || e.scale == 4 || e.scale == 8))
-      return set("address.low32", e.dest,
+    auto dest = operand(e.dest, false, wide);
+    if (!base.empty() && !index.empty() && dest != "esp" && dest != "rsp" &&
+        !dest.empty() &&
+        (e.scale == 1 || e.scale == 2 || e.scale == 4 || e.scale == 8)) {
+      op.valueBits = wide && isWideRegister(e.dest, false) ? 64 : 32;
+      return set(op.valueBits == 64 ? "address.u64" : "address.low32", dest,
                  {base, index, "#" + std::to_string(e.scale),
-                  "#" + std::to_string(uint32_t(e.disp))});
+                  "#" + std::to_string(truncate(U(e.disp), op.valueBits))});
+    }
   }
   if (i.stack) {
-    auto reg = operand(i.stack->reg, arm);
-    if (!arm && (reg == "esp" || reg == "ebp"))
+    auto reg = operand(i.stack->reg, arm, wide);
+    if (!arm && (reg == "esp" || reg == "ebp" || reg == "rsp" || reg == "rbp"))
       return op;
     op.displacement = i.stack->offset;
     if (!arm && !reg.empty() && m == "add") {
@@ -119,10 +184,13 @@ inline Op decode(const Ins &i, bool arm) {
       return set("stack.adjust", "", {});
     }
   }
-  if (!arm && !args.empty() && args[0] == "esp" && m == "mov")
+  if (!arm && !args.empty() && (args[0] == "esp" || args[0] == "rsp"))
     return op;
-  if (i.flow == "return" && m == "ret" && i.operands.empty())
-    return set("return", "", {arm ? "w0" : "eax"});
+  if (i.flow == "return" && m == "ret" && i.operands.empty()) {
+    op.valueBits = wide ? 64 : 32;
+    return set("return", "",
+               {arm ? (wide ? "x0" : "w0") : (wide ? "rax" : "eax")});
+  }
   if (i.flow == "jump" && i.direct)
     return set("jump", "", {});
   if (i.flow == "conditional" && i.direct) {
@@ -144,7 +212,7 @@ inline Op decode(const Ins &i, bool arm) {
       return set("branch", "", {"cmp_l", "cmp_r"});
     }
   }
-  if (arm && m == "mov" && i.operands.starts_with("x")) {
+  if (!wide && arm && m == "mov" && i.operands.starts_with("x")) {
     auto split = i.operands.find(", x");
     if (split != Str::npos) {
       auto dst = operand("w" + i.operands.substr(1, split - 1), true);
@@ -155,13 +223,49 @@ inline Op decode(const Ins &i, bool arm) {
   }
   if (m == "nop")
     return set("nop", "", {});
+  if (arm && wide && m == "movk" && (args.size() == 2 || args.size() == 3) &&
+      !args[0].empty() && !immediate(args[0]) && immediate(args[1])) {
+    U lane = std::stoull(args[1].substr(1));
+    U shift = 0;
+    if (args.size() == 3) {
+      if (!raw[2].starts_with("lsl #"))
+        return op;
+      auto count = operand(raw[2].substr(4), arm, wide);
+      if (!immediate(count))
+        return op;
+      shift = std::stoull(count.substr(1));
+    }
+    if (lane <= 0xffff && shift % 16 == 0 && shift < op.valueBits)
+      return set("insert16", args[0],
+                 {args[0], args[1], "#" + std::to_string(shift)});
+  }
   if (std::any_of(args.begin(), args.end(),
                   [](const Str &a) { return a.empty(); }))
     return op;
   if (arm && args.size() == 2 && !immediate(args[0]) &&
-      (m == "sxtb" || m == "sxth" || m == "uxtb" || m == "uxth"))
+      (m == "sxtb" || m == "sxth" || m == "uxtb" || m == "uxth" ||
+       (wide && (m == "sxtw" || m == "uxtw"))))
     return set(m, args[0], {args[1]});
-  if (!arm && args.size() == 2 && !immediate(args[0]) && args[0] != "esp") {
+  if (!arm && wide && m == "movsxd" && args.size() == 2 && op.valueBits == 64 &&
+      !immediate(args[0]) && !immediate(args[1]))
+    return set("sxtw", args[0], {args[1]});
+  if (wide && !args.empty() && !immediate(args[0])) {
+    static const std::map<Str, Str> shifts = {
+        {"lsl", "shl"}, {"lsr", "shr"}, {"asr", "ashr"}, {"shl", "shl"},
+        {"sal", "shl"}, {"shr", "shr"}, {"sar", "ashr"}};
+    auto shift = shifts.find(m);
+    if (shift != shifts.end() && args.size() == (arm ? 3u : 2u) &&
+        immediate(args.back())) {
+      U count = std::stoull(args.back().substr(1));
+      if (!arm || count < op.valueBits) {
+        op.flagsClobbered = !arm;
+        return set(shift->second, args[0],
+                   {arm ? args[1] : args[0],
+                    "#" + std::to_string(count % op.valueBits)});
+      }
+    }
+  }
+  if (!arm && args.size() == 2 && !immediate(args[0])) {
     static const std::map<Str, Str> ops = {{"add", "add"},  {"sub", "sub"},
                                            {"imul", "mul"}, {"xor", "xor"},
                                            {"or", "or"},    {"and", "and"}};
@@ -181,7 +285,8 @@ inline Op decode(const Ins &i, bool arm) {
     return set("compare", "", {args[0], "#0"});
   if (m == "cmp" && args.size() == 2)
     return set("compare", "", args);
-  if (m == "mov" && args.size() == 2 && !immediate(args[0]))
+  if ((m == "mov" || (!arm && wide && m == "movabs")) && args.size() == 2 &&
+      !immediate(args[0]))
     return set("copy", args[0], {args[1]});
   static const std::map<Str, Str> arithmetic = {{"add", "add"}, {"sub", "sub"},
                                                 {"mul", "mul"}, {"eor", "xor"},
@@ -204,17 +309,26 @@ inline Str binary(const Str &op) {
       {"xor", "^"},  {"or", "|"},          {"and", "&"},  {"eq", "=="},
       {"ne", "!="},  {"slt", "<"},         {"sle", "<="}, {"sgt", ">"},
       {"sge", ">="}, {"ult", "<"},         {"ule", "<="}, {"ugt", ">"},
-      {"uge", ">="}};
+      {"uge", ">="}, {"shl", "<<"},        {"shr", ">>"}};
   return symbols.at(op);
 }
-inline Str cValue(const Str &arg) {
-  return immediate(arg) ? arg.substr(1) + "u" : arg;
+inline Str cValue(const Str &arg, unsigned bits = 32) {
+  return immediate(arg)
+             ? cLiteral(truncate(std::stoull(arg.substr(1)), bits), bits)
+             : arg;
 }
-inline Str condition(const Op &op) {
-  Str lhs = cValue(op.args[0]), rhs = cValue(op.args[1]);
+inline Str condition(const Op &op, bool wide) {
+  Str lhs = cValue(op.args[0], op.valueBits),
+      rhs = cValue(op.args[1], op.valueBits);
+  if (wide && op.valueBits == 32) {
+    lhs = "(uint32_t)" + lhs;
+    rhs = "(uint32_t)" + rhs;
+  }
   if (op.relation.starts_with("s")) {
-    lhs = "(" + lhs + " ^ 0x80000000u)";
-    rhs = "(" + rhs + " ^ 0x80000000u)";
+    const auto bit =
+        op.valueBits == 64 ? "0x8000000000000000ull" : "0x80000000u";
+    lhs = "(" + lhs + " ^ " + bit + ")";
+    rhs = "(" + rhs + " ^ " + bit + ")";
   }
   return lhs + " " + binary(op.relation) + " " + rhs;
 }

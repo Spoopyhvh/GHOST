@@ -23,6 +23,7 @@ export function registerAnalysisTools(
         s.status === "modeled"
           ? "modeled integer projection"
           : "partial evidence",
+      valueBits: s.valueBits ?? (s.status === "modeled" ? 32 : null),
       limitations: s.limitations ?? [],
     };
   }
@@ -35,7 +36,7 @@ export function registerAnalysisTools(
     [
       "get_ssa",
       "ssa",
-      "Page versioned scalar definitions, phi inputs and low-32-bit constants.",
+      "Page versioned scalar definitions, phi inputs and exact constants. Full-width constants use hexadecimal strings.",
     ],
     [
       "get_dominators",
@@ -146,10 +147,12 @@ export function registerAnalysisTools(
     );
   }
   function types(f) {
-    const names = new Set((semantic(f).ssa ?? []).map((x) => x.register));
-    return [...names].sort().map((name) => ({
+    const widths = new Map(
+      (semantic(f).ssa ?? []).map((x) => [x.register, x.width]),
+    );
+    return [...widths.keys()].sort().map((name) => ({
       name,
-      bits: 32,
+      bits: widths.get(name),
       signedness: "undetermined",
       storage: name.startsWith("stack_")
         ? "stack"
@@ -189,7 +192,9 @@ export function registerAnalysisTools(
         returnProjection:
           s.status === "modeled" &&
           s.ir?.some((i) => i.op === "return" && i.reachable)
-            ? "low 32 bits"
+            ? s.valueBits === 64
+              ? "64 bits"
+              : "low 32 bits"
             : null,
         userDeclaration: assigned(a.project, f.address, "signature"),
       };
@@ -241,7 +246,7 @@ export function registerAnalysisTools(
         normalized: f.semantic?.normalizedDigest ?? null,
         start: f.address,
         end: f.end,
-        provenance: "GhostCore byte interval and modeled low-32-bit operations",
+        provenance: "GhostCore byte interval and modeled integer operations",
         limitations: [
           "Padding affects the byte digest. The normalized digest describes only the modeled scalar projection.",
         ],
@@ -311,7 +316,7 @@ export function registerAnalysisTools(
   );
   tool(
     "search_functions",
-    "Search original and locally renamed function names by substring.",
+    "Search original, demangled and locally renamed function names by substring.",
     { project, query: text, ...page },
     (a, r) => {
       const names = new Map(
@@ -326,8 +331,8 @@ export function registerAnalysisTools(
       return windowOf(
         r.functions
           .filter((f) =>
-            [f.name, names.get(f.address) ?? ""].some((n) =>
-              n.toLowerCase().includes(query),
+            [f.name, f.demangledName ?? "", names.get(f.address) ?? ""].some(
+              (n) => n.toLowerCase().includes(query),
             ),
           )
           .map((f) => ({ ...small(f), name: names.get(f.address) ?? f.name })),

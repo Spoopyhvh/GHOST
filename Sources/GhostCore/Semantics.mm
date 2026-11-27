@@ -34,8 +34,9 @@ struct Definition {
   U va;
   Vec<Str> args;
   Vec<Str> incoming;
+  unsigned operationBits;
   enum State { bottom, constant, unknown } state = bottom;
-  uint32_t value = 0;
+  U value = 0;
   bool used = false;
 };
 struct Program {
@@ -47,6 +48,7 @@ struct Program {
   std::map<Str, size_t> index;
   std::map<U, Vec<Str>> uses;
   Names inputs, variables;
+  bool wide = false;
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
   void issue(U va, Str message) {
@@ -54,9 +56,13 @@ struct Program {
     [diagnostics addObject:@{@"address" : addr(va), @"reason" : ns(message)}];
   }
   void definition(Str id, Str op, Str var, U va, Vec<Str> args = {},
-                  Vec<Str> incoming = {}) {
+                  Vec<Str> incoming = {}, unsigned operationBits = 0) {
     index[id] = defs.size();
-    defs.push_back({id, op, var, va, args, incoming});
+    defs.push_back({id, op, var, va, args, incoming,
+                    operationBits ? operationBits : width(var)});
+  }
+  unsigned width(const Str &var) const {
+    return wide && !var.starts_with("stack_") ? 64 : 32;
   }
   Str phi(int b, const Str &v) const { return v + "_phi" + std::to_string(b); }
   bool join(int b) const {
@@ -130,11 +136,13 @@ struct Program {
           else {
             op.args.push_back(slot);
           }
-        } else if (stage && (op.dest == "esp" || op.dest == "ebp" ||
-                             std::any_of(op.args.begin(), op.args.end(),
-                                         [](const Str &v) {
-                                           return v == "esp" || v == "ebp";
-                                         }))) {
+        } else if (stage) {
+          auto frameRegister = [](const Str &v) {
+            return v == "esp" || v == "ebp" || v == "rsp" || v == "rbp";
+          };
+          if (!frameRegister(op.dest) &&
+              !std::any_of(op.args.begin(), op.args.end(), frameRegister))
+            continue;
           fail();
           return;
         }
@@ -287,9 +295,9 @@ struct Program {
           auto &r = out[k];
           Str id = r + "_" + std::to_string(op.address);
           if (op.code == "compare")
-            definition(id, "copy", r, op.address, {args[k]});
+            definition(id, "copy", r, op.address, {args[k]}, {}, op.valueBits);
           else
-            definition(id, op.code, r, op.address, args);
+            definition(id, op.code, r, op.address, args, {}, op.valueBits);
           env[r] = id;
         }
       }
@@ -308,13 +316,13 @@ struct Program {
       queue.pop_back();
       auto &d = defs[i];
       auto state = d.op == "input" ? Definition::unknown : Definition::bottom;
-      uint32_t value = 0;
-      Vec<uint32_t> args;
+      U value = 0;
+      Vec<U> args;
       for (auto &s : d.args) {
         auto st = Definition::constant;
-        uint32_t v = 0;
+        U v = 0;
         if (immediate(s))
-          v = std::stoul(s.substr(1));
+          v = std::stoull(s.substr(1));
         else {
           const auto &operand = defs.at(index.at(s));
           st = operand.state;
@@ -334,8 +342,8 @@ struct Program {
           state = Definition::unknown;
           break;
         }
-        args.push_back(v);
-        value = v;
+        value = truncate(v, d.operationBits);
+        args.push_back(value);
         state = Definition::constant;
       }
       if (state == Definition::constant && args.size() == 2 && d.op != "phi") {
@@ -352,16 +360,27 @@ struct Program {
           value = a | b;
         else if (d.op == "and")
           value = a & b;
+        else if (d.op == "shl")
+          value = a << b;
+        else if (d.op == "shr")
+          value = a >> b;
+        else if (d.op == "ashr") {
+          auto sign = signBit(d.operationBits);
+          value = ((a ^ sign) >> b) - (sign >> b);
+        }
       }
-      if (state == Definition::constant && (d.op == "sxtb" || d.op == "sxth" ||
-                                            d.op == "uxtb" || d.op == "uxth")) {
-        uint32_t sign = d.op.ends_with("b") ? 128u : 32768u;
+      if (state == Definition::constant && extension(d.op)) {
+        auto sign = signBit(extensionBits(d.op));
         value &= sign * 2 - 1;
         if (d.op.starts_with("s"))
           value = (value ^ sign) - sign;
       }
-      if (state == Definition::constant && d.op == "address.low32")
+      if (state == Definition::constant &&
+          (d.op == "address.low32" || d.op == "address.u64"))
         value = args[0] + args[1] * args[2] + args[3];
+      if (state == Definition::constant && d.op == "insert16")
+        value = (args[0] & ~(U{0xffff} << args[2])) | (args[1] << args[2]);
+      value = truncate(value, d.operationBits);
       if (d.state != state ||
           (state == Definition::constant && d.value != value)) {
         d.state = state;
@@ -403,6 +422,9 @@ struct Printer {
   }
   void statements(int i) {
     for (auto &op : p.blocks[i].ops) {
+      const auto bits = op.valueBits;
+      const auto suffix = bits == 64 ? ".u64" : ".u32";
+      auto arg = [&](size_t i) { return cValue(op.args[i], bits); };
       auto out = writes(op);
       if (out.empty()) {
         if (op.code == "return") {
@@ -410,8 +432,8 @@ struct Printer {
           auto &defs = p.uses.at(op.address);
           const auto &d = p.defs.at(p.index.at(defs[0]));
           if (d.state == Definition::constant)
-            v = std::to_string(d.value);
-          line(op.address, "return " + v + ";", "return.u32");
+            v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
+          line(op.address, "return " + v + ";", Str("return") + suffix);
         }
         continue;
       }
@@ -419,30 +441,44 @@ struct Printer {
         for (int k = 0; k < 2; k++)
           if (p.defs[p.index.at(out[k] + "_" + std::to_string(op.address))]
                   .used)
-            line(op.address, out[k] + " = " + cValue(op.args[k]) + ";",
-                 "copy.u32");
+            line(op.address,
+                 out[k] + " = " + (p.wide && bits == 32 ? "(uint32_t)" : "") +
+                     arg(k) + ";",
+                 Str("copy") + suffix);
       } else {
         auto &d =
             p.defs[p.index.at(op.dest + "_" + std::to_string(op.address))];
         if (!d.used)
           continue;
-        Str expression = cValue(op.args[0]);
+        Str expression = arg(0);
         if (d.state == Definition::constant)
-          expression = std::to_string(d.value) + "u";
-        else if (op.code == "sxtb" || op.code == "sxth" || op.code == "uxtb" ||
-                 op.code == "uxth") {
-          unsigned sign = op.code.ends_with("b") ? 128 : 32768;
+          expression = cLiteral(d.value, bits);
+        else if (extension(op.code)) {
+          auto sign = signBit(extensionBits(op.code));
           expression =
-              "(" + expression + " & " + std::to_string(sign * 2 - 1) + "u)";
+              "(" + expression + " & " + cLiteral(sign * 2 - 1, bits) + ")";
           if (op.code.starts_with("s"))
-            expression = "((" + expression + " ^ " + std::to_string(sign) +
-                         "u) - " + std::to_string(sign) + "u)";
-        } else if (op.code == "address.low32")
-          expression = cValue(op.args[0]) + " + " + cValue(op.args[1]) + " * " +
-                       cValue(op.args[2]) + " + " + cValue(op.args[3]);
-        else if (op.args.size() == 2)
-          expression += " " + binary(op.code) + " " + cValue(op.args[1]);
-        line(op.address, op.dest + " = " + expression + ";", op.code + ".u32");
+            expression = "((" + expression + " ^ " + cLiteral(sign, bits) +
+                         ") - " + cLiteral(sign, bits) + ")";
+        } else if (op.code == "address.low32" || op.code == "address.u64")
+          expression =
+              arg(0) + " + " + arg(1) + " * " + arg(2) + " + " + arg(3);
+        else if (op.code == "insert16")
+          expression = "(" + arg(0) + " & ~(" + cLiteral(0xffff, bits) +
+                       " << " + arg(2) + ")) | (" + arg(1) + " << " + arg(2) +
+                       ")";
+        else if (op.code == "ashr") {
+          auto sign = cLiteral(signBit(bits), bits);
+          auto source = bits == 32 && p.wide ? "(uint32_t)" + arg(0) : arg(0);
+          expression = "((" + source + " ^ " + sign + ") >> " + arg(1) +
+                       ") - (" + sign + " >> " + arg(1) + ")";
+        } else if (op.args.size() == 2)
+          expression =
+              (p.wide && bits == 32 && op.code == "shr" ? "(uint32_t)" : "") +
+              expression + " " + binary(op.code) + " " + arg(1);
+        if (p.wide && bits == 32)
+          expression = "(uint32_t)(" + expression + ")";
+        line(op.address, op.dest + " = " + expression + ";", op.code + suffix);
       }
     }
   }
@@ -461,7 +497,7 @@ struct Printer {
         if (taken == fall)
           return false;
         int body = taken ? b.taken : b.fall, exit = taken ? b.fall : b.taken;
-        auto pred = condition(op);
+        auto pred = condition(op, p.wide);
         if (body == i) {
           line(b.va, "do {", "loop");
           indent++;
@@ -495,7 +531,7 @@ struct Printer {
         int merge = p.post.parent[i];
         if (merge < 0)
           return false;
-        line(op.address, "if (" + condition(op) + ") {", "branch");
+        line(op.address, "if (" + condition(op, p.wide) + ") {", "branch");
         indent++;
         if (!region(b.taken, merge))
           return false;
@@ -524,7 +560,7 @@ struct Printer {
         statements(i);
         if (op.code == "branch")
           line(op.address,
-               "if (" + condition(op) + ") goto block_" +
+               "if (" + condition(op, p.wide) + ") goto block_" +
                    std::to_string(b.taken) + ";",
                "branch");
         if (op.code != "return")
@@ -537,7 +573,8 @@ struct Printer {
   void prologue() {
     for (auto &r : p.variables)
       line(p.blocks[0].va,
-           "uint32_t " + r + (p.inputs.contains(r) ? " = in_" + r : "") + ";",
+           "uint" + std::to_string(p.width(r)) + "_t " + r +
+               (p.inputs.contains(r) ? " = in_" + r : "") + ";",
            "variable");
   }
 };
@@ -600,46 +637,76 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
   }
   p.dom = dominators(p.succ, p.pred, 0);
   p.post = dominators(p.pred, p.succ, n);
+  if (arm || m.arch == "x86_64") {
+    // Keep the established low-word projection for functions whose reachable
+    // instructions were already covered. Widen when an operation needs it.
+    auto it = first;
+    for (int block = 0; block < n && !p.wide; block++) {
+      for (const auto &op : p.blocks[block].ops) {
+        if (p.dom.visited[block] && op.code == "opaque") {
+          auto candidate = decode(*it, arm, true);
+          p.wide |= candidate.code != "opaque" && candidate.valueBits == 64;
+        }
+        ++it;
+      }
+    }
+    if (p.wide) {
+      for (auto &block : p.blocks)
+        block.ops.clear();
+      b = 0;
+      for (auto it = first; it != end; ++it) {
+        if (b + 1 < n && it->va == f.blocks[b + 1])
+          b++;
+        p.blocks[b].ops.push_back(decode(*it, arm, true));
+      }
+    }
+  }
   if ((p.dom.visited & ~p.post.visited).any())
     p.closed = false;
-  // A condition derived from flags needs a modeled comparison on every incoming
-  // path.
-  Vec<bool> flagsOut(n, true);
+  // A condition derived from flags needs a comparison of the same width on
+  // every incoming path. Track possible reaching flag widths to a fixed point.
+  constexpr unsigned unresolvedFlags = 1, narrowFlags = 2, wideFlags = 4;
+  Vec<unsigned> flagsOut(n, 0);
+  auto incomingFlags = [&](int block) {
+    unsigned flags = block == 0 ? unresolvedFlags : 0;
+    for (int from : p.pred[block])
+      if (p.dom.visited[from])
+        flags |= flagsOut[from];
+    return flags;
+  };
+  auto updateFlags = [&](const Op &op, unsigned flags) {
+    if (op.code == "compare")
+      return op.valueBits == 64 ? wideFlags : narrowFlags;
+    if (op.flagsClobbered || op.code == "opaque")
+      return unresolvedFlags;
+    return flags;
+  };
   bool flagsChanged = true;
   while (flagsChanged) {
     flagsChanged = false;
     for (int i = 0; i < n; i++)
       if (p.dom.visited[i]) {
-        bool valid = i != 0;
-        for (int from : p.pred[i])
-          if (p.dom.visited[from])
-            valid = valid && flagsOut[from];
-        for (auto &op : p.blocks[i].ops) {
-          if (op.code == "compare")
-            valid = true;
-          if (op.flagsClobbered || op.code == "opaque")
-            valid = false;
-        }
-        if (flagsOut[i] != valid) {
-          flagsOut[i] = valid;
+        auto flags = incomingFlags(i);
+        for (auto &op : p.blocks[i].ops)
+          flags = updateFlags(op, flags);
+        if (flagsOut[i] != flags) {
+          flagsOut[i] = flags;
           flagsChanged = true;
         }
       }
   }
   for (int i = 0; i < n; i++)
     if (p.dom.visited[i]) {
-      bool valid = i != 0;
-      for (int from : p.pred[i])
-        if (p.dom.visited[from])
-          valid = valid && flagsOut[from];
+      auto flags = incomingFlags(i);
       for (auto &op : p.blocks[i].ops) {
-        if (op.code == "branch" && op.args[0] == "cmp_l" && !valid)
-          p.issue(op.address,
-                  "Condition uses flags without a modeled comparison");
-        if (op.code == "compare")
-          valid = true;
-        if (op.flagsClobbered || op.code == "opaque")
-          valid = false;
+        if (op.code == "branch" && op.args[0] == "cmp_l") {
+          if (flags == wideFlags || flags == narrowFlags)
+            op.valueBits = flags == wideFlags ? 64 : 32;
+          else
+            p.issue(op.address,
+                    "Reaching flags lack a modeled comparison of one width");
+        }
+        flags = updateFlags(op, flags);
       }
     }
   if (arm)
@@ -680,7 +747,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
         @"flags" : o.flagsClobbered ? @"unresolved arithmetic flags"
         : o.code == "compare"       ? @"comparison operands"
                                     : @"unchanged or outside model",
-        @"valueBits" : o.code == "opaque" ? NSNull.null : @32,
+        @"valueBits" : o.code == "opaque" ? NSNull.null : @(o.valueBits),
         @"displacement" : @(o.displacement),
         @"memory" : (o.code == "load32" || o.code == "frame.add32")
             ? @"read four bytes from local stack storage"
@@ -733,9 +800,11 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
         @"register" : ns(d.var),
         @"operands" : strings(d.args),
         @"predecessors" : strings(d.incoming),
-        @"width" : @32,
-        @"constant" : d.state == Definition::constant ? @(d.value)
-                                                      : NSNull.null,
+        @"width" : @(p.width(d.var)),
+        @"operationBits" : @(d.operationBits),
+        @"constant" : d.state != Definition::constant ? NSNull.null
+        : p.width(d.var) == 64                        ? addr(d.value)
+                                                      : @(d.value),
         @"live" : @(d.used)
       }];
       for (auto &arg : d.args)
@@ -808,7 +877,8 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     // Keep register identities, constants, predicates and successor direction.
     // Only compare this projection within one ISA. Addresses are deliberately
     // absent.
-    Str encoding = "scalar-cfg-v1/" + m.arch + "\n";
+    Str encoding =
+        (p.wide ? "scalar-cfg-v2/" : "scalar-cfg-v1/") + m.arch + "\n";
     for (int i = 0; i < n; i++) {
       if (!p.dom.visited[i])
         continue;
@@ -819,6 +889,8 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
           continue;
         encoding += op.code + " " + op.dest + " " + op.relation + " " +
                     std::to_string(op.displacement);
+        if (p.wide)
+          encoding += " " + std::to_string(op.valueBits);
         for (const auto &operand : op.args)
           encoding += " " + operand;
         encoding += "\n";
@@ -838,8 +910,11 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     @"components" : components,
     @"normalizedDigest" : digest,
     @"status" : p.complete ? @"modeled" : @"partial",
-    @"scope" :
-        @"low 32-bit integer return and register flow on observed direct edges",
+    @"valueBits" : @(p.wide ? 64 : 32),
+    @"scope" : p.wide
+        ? @"64-bit integer return and register flow on observed direct edges"
+        : @"low 32-bit integer return and register flow on observed direct "
+          @"edges",
     @"style" : ns(style),
     @"inputs" : strings(p.inputs),
     @"ir" : ir,
@@ -851,7 +926,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     @"lines" : code,
     @"diagnostics" : p.diagnostics,
     @"limitations" : @[
-      @"Register widths describe the modeled low bits. Source types, memory beyond promoted four-byte stack slots, exceptions and indirect destinations remain unresolved."
+      @"Source-level types, floating point, memory beyond promoted four-byte stack slots, exceptions and indirect destinations remain unresolved."
     ]
   };
 }

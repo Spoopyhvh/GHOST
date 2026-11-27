@@ -19,6 +19,10 @@ const result = {
       op: z.string(),
       operands: strings,
       writes: strings,
+      valueBits: z
+        .union([z.literal(32), z.literal(64)])
+        .nullable()
+        .optional(),
     }),
   ),
   get_ssa: page(
@@ -28,6 +32,11 @@ const result = {
       op: z.string(),
       register: z.string(),
       width: z.int(),
+      operationBits: z.union([z.literal(32), z.literal(64)]).optional(),
+      constant: z
+        .union([z.int().min(0).max(4294967295), addr])
+        .nullable()
+        .optional(),
       operands: strings,
     }),
   ),
@@ -60,6 +69,7 @@ const result = {
   get_function_signature: object({
     inputs: strings,
     abi: z.string(),
+    returnProjection: z.enum(["low 32 bits", "64 bits"]).nullable().optional(),
     userDeclaration: z.string().nullable(),
   }),
   get_inferred_types: page(
@@ -108,13 +118,66 @@ const result = {
     kind: z.string(),
   }),
 };
+const luaMeta = {
+  version: z.string().nullable(),
+  kind: z.string(),
+  provenance: z.string(),
+};
+const luaPage = page(object({})).extend(luaMeta);
+const luaOutputs = {
+  get_info: object({
+    ...luaMeta,
+    info: object({}),
+    diagnostics: page(object({})),
+  }),
+  get_function: object({ ...luaMeta, function: object({ id: z.string() }) }),
+};
+for (const name of [
+  "get_ast",
+  "disassemble",
+  "list_functions",
+  "decompile",
+  "get_constants",
+  "get_upvalues",
+  "get_cfg",
+  "get_call_graph",
+  "get_xrefs",
+  "get_simplified_source",
+  "get_transformation_log",
+])
+  luaOutputs[name] = luaPage;
+result.get_privacy_status = object({
+  telemetry: z.literal(false),
+  networkByAnalysisWorkers: z.literal(false),
+  offline: z.boolean(),
+  exports: z.string(),
+});
+result.verify_project_integrity = object({
+  sha256: z.string().length(64),
+  bytes: z.int(),
+  recorded: z.string().nullable(),
+  status: z.enum(["verified", "mismatch", "legacy"]),
+});
+result.get_extension_info = object({
+  apiVersion: z.literal(1),
+  kinds: strings,
+  groups: strings,
+  fields: strings,
+  provenance: z.string(),
+});
+
 export function outputSchema(name) {
-  return result[name]
+  const schema = name.startsWith("lua_")
+    ? luaOutputs[name.slice(4)]
+    : result[name];
+  return schema
     ? {
         outputSchema: object({
           provenance: z.literal("GHOST"),
-          project: z.string(),
-          data: result[name],
+          project: ["get_privacy_status", "get_extension_info"].includes(name)
+            ? z.string().optional()
+            : z.string(),
+          data: schema,
         }),
       }
     : {};

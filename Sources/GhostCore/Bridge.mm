@@ -3,6 +3,9 @@
 #include "Semantics.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #import <Foundation/Foundation.h>
+#include <cstdlib>
+#include <cxxabi.h>
+#include <memory>
 using namespace ghost;
 static NSString *str(const Str &s) {
   return [NSString stringWithUTF8String:s.c_str()];
@@ -12,11 +15,51 @@ static NSString *hex(U v) {
       [NSString stringWithFormat:@"0x%llx", static_cast<unsigned long long>(v)];
 }
 static NSMutableArray *list() { return [NSMutableArray array]; }
+struct SymbolNames {
+  NSMutableDictionary *cache = [NSMutableDictionary dictionary];
+  size_t attempts = 0;
+  bool limited = false;
+  NSString *demangle(const Str &name) {
+    const size_t prefix = name.starts_with("__Z") ? 1 : 0;
+    if (!name.starts_with("_Z") && !prefix)
+      return nil;
+    // Substitution and template references can expand disproportionately.
+    // Allow fixed standard-library substitutions and bounded unsubstituted
+    // names.
+    if (name.size() > 256)
+      return nil;
+    NSString *key = str(name);
+    if (id result = cache[key])
+      return result == NSNull.null ? nil : result;
+    for (size_t i = prefix + 2; i < name.size(); i++) {
+      if (name[i] == 'T' ||
+          (name[i] == 'S' &&
+           (i + 1 == name.size() || !Str("tabsiod").contains(name[i + 1]))))
+        return nil;
+    }
+    if (attempts == 2048) {
+      limited = true;
+      return nil;
+    }
+    attempts++;
+    int status = 0;
+    auto result = std::unique_ptr<char, decltype(&std::free)>(
+        abi::__cxa_demangle(name.c_str() + prefix, nullptr, nullptr, &status),
+        std::free);
+    NSString *decoded =
+        status == 0 && result && std::strlen(result.get()) <= 2048
+            ? [NSString stringWithUTF8String:result.get()]
+            : nil;
+    cache[key] = decoded ?: NSNull.null;
+    return decoded;
+  }
+};
 static NSDictionary *snapshot(const Image &m, const Analysis &a,
                               unsigned budget) {
   auto sections = list(), symbols = list(), ins = list(), functions = list(),
        strings = list(), libs = list(), archs = list(), refs = list();
   std::map<U, const Ins *> byEnd;
+  SymbolNames symbolNames;
   size_t scanBudget = 32 * 1024 * 1024;
   for (auto &s : m.sections) {
     [sections addObject:@{
@@ -47,12 +90,16 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       begin = i + 1;
     }
   }
-  for (auto &s : m.symbols)
-    [symbols addObject:@{
+  for (auto &s : m.symbols) {
+    NSMutableDictionary *row = [@{
       @"name" : str(s.name),
       @"kind" : str(s.kind),
       @"address" : s.kind == "import" ? NSNull.null : hex(s.va)
-    }];
+    } mutableCopy];
+    if (auto readable = symbolNames.demangle(s.name))
+      row[@"demangledName"] = readable;
+    [symbols addObject:row];
+  }
   auto segments = list(), relocations = list();
   for (auto &s : m.segments)
     [segments addObject:@{
@@ -225,7 +272,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     for (auto b : digest)
       [hash appendFormat:@"%02x", b];
     auto semantic = functionSemantics(m, a, f, successors);
-    [functions addObject:@{
+    NSMutableDictionary *row = [@{
       @"semantic" : semantic,
       @"address" : hex(f.start),
       @"end" : hex(f.end),
@@ -239,7 +286,10 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       @"confidence" : f.source == "code symbol" ? @"heuristic" : @"high",
       @"pseudocode" : pseudo,
       @"cfg" : @{@"nodes" : nodes, @"edges" : edges, @"reachable" : reachable}
-    }];
+    } mutableCopy];
+    if (auto readable = symbolNames.demangle(f.name))
+      row[@"demangledName"] = readable;
+    [functions addObject:row];
   }
   return @{
     @"schema" : @2,
@@ -255,8 +305,9 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       @"endianness" : m.file.big ? @"big" : @"little",
       @"entry" : m.hasEntry ? hex(m.entry) : NSNull.null,
       @"sliceOffset" : hex(m.sliceOffset),
-      @"engineRevision" : @"2.0.0",
+      @"engineRevision" : @"3.0.0",
       @"instructionBudget" : @(budget),
+      @"symbolDemangleLimitReached" : @(symbolNames.limited),
       @"decoder" : @"Capstone 5.0.6",
       @"recursiveLimitReached" : @(a.recursiveTruncated),
       @"instructionLimitReached" : @(a.truncated)

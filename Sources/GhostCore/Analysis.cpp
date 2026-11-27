@@ -103,8 +103,10 @@ static Ins normalize(csh h, cs_insn &i, const Image &image, U off) {
   if (!arm && i.id == X86_INS_LEA) {
     auto &x = i.detail->x86;
     if (x.op_count == 2 && x.operands[0].type == X86_OP_REG &&
-        x.operands[0].size == 4 && x.operands[1].type == X86_OP_MEM &&
-        (x.addr_size == 4 || x.addr_size == 8)) {
+        x.operands[1].type == X86_OP_MEM &&
+        ((x.operands[0].size == 4 && (x.addr_size == 4 || x.addr_size == 8)) ||
+         (image.arch == "x86_64" && x.operands[0].size == 8 &&
+          x.addr_size == 8))) {
       auto reg = [&](unsigned id) -> Str {
         return id == X86_REG_INVALID ? "" : cs_reg_name(h, id);
       };
