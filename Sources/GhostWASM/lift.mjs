@@ -37,12 +37,14 @@ export function liftStraightLine(fn) {
       }
       if (
         !validInputs(signature.results) ||
-        stack.length !== signature.results.length
+        (mnemonic === "end" && stack.length !== signature.results.length)
       )
         return empty;
+      // An explicit return discards values beneath its result tuple.
+      const results = stack.slice(stack.length - signature.results.length);
       line(
         "return" +
-          (stack.length ? " " + stack.map((slot) => slot.name).join(", ") : ""),
+          (results.length ? " " + results.map((slot) => slot.name).join(", ") : ""),
       );
       exited = true;
     } else if (exited) return empty;

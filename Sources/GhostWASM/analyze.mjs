@@ -22,6 +22,21 @@ const sectionsById = [
 const order = [1, 2, 3, 4, 5, 13, 6, 7, 8, 9, 12, 10, 11];
 const externalKinds = ["function", "table", "memory", "global", "tag"];
 
+// Tool-conventions relocation kinds 0 through 10. Read the byte ranges only:
+// symbol resolution and relocation application belong to the linker.
+function readCodeRelocations(reader, target, budget) {
+  return reader.vec(budget, r => {
+    const kind = r.byte();
+    if (kind > 10) r.unsupported("unsupported code relocation kind " + kind);
+    const offset = r.u32();
+    r.u32(); // Symbol or type index.
+    if ([3, 4, 5, 8, 9].includes(kind)) r.leb(32, true);
+    const size = [2, 5, 8, 9].includes(kind) ? 4 : 5;
+    if (offset + size > target.size) r.fail("code relocation exceeds its target section");
+    return { start: target.payloadOffset + offset, end: target.payloadOffset + offset + size };
+  });
+}
+
 export function isWasm(bytes) {
   return Buffer.from(
     bytes.buffer,
@@ -214,6 +229,9 @@ export function analyzeWasm(input) {
   let lastOrder = -1;
   let codePresent = false;
   let scanTruncated = false;
+  let linkingObject = false;
+  let unknownCodeRelocations = false;
+  const codeRelocations = [];
   const unavailable = new Set();
   const imported = new Map(externalKinds.map((kind) => [kind, 0]));
   const globalIndex = (kind, local) =>
@@ -251,6 +269,25 @@ export function analyzeWasm(input) {
         case 0:
           description.customName = section.name();
           description.status = "metadata-only";
+          if (description.customName === "linking") linkingObject = true;
+          if (description.customName === "reloc.CODE" && !linkingObject)
+            unknownCodeRelocations = true;
+          if (linkingObject && description.customName.startsWith("reloc.")) {
+            const sectionIndex = section.u32();
+            const target = report.sections[sectionIndex];
+            if (!target || sectionIndex >= report.sections.length - 1)
+              section.fail("invalid relocation target section index");
+            if (target.id === 10) {
+              try {
+                codeRelocations.push(...readCodeRelocations(section, target, 8192 - codeRelocations.length));
+                section.done();
+                description.status = "decoded-ranges";
+              } catch (error) {
+                if (error instanceof UnsupportedWasm) unknownCodeRelocations = true;
+                throw error;
+              }
+            }
+          }
           continue;
         case 1:
           report.types = section.vec(2048, (r, index) => {
@@ -415,25 +452,51 @@ export function analyzeWasm(input) {
       report.start >= functionCount
     )
       reader.fail("invalid start function index");
-    const relocatable = report.sections.some(
-      (row) => row.customName === "reloc.CODE",
-    );
+    codeRelocations.sort((a, b) => a.start - b.start);
+    if (codeRelocations.some((r, i) => i && r.start < codeRelocations[i - 1].end))
+      reader.fail("overlapping code relocations");
+    let relocationIndex = 0;
     for (const fn of report.functions) {
       fn.exportNames = names.get(fn.index) ?? [];
       fn.name ??= fn.exportNames[0] ?? fn.id;
+      if (fn.imported) continue;
+      const uncertain = unknownCodeRelocations || scanTruncated;
+      let affected = uncertain;
       for (const instruction of fn.instructions) {
+        let relocated = false;
+        while (codeRelocations[relocationIndex]?.start < instruction.endOffset) {
+          const r = codeRelocations[relocationIndex++];
+          if (r.start <= instruction.offset || r.end > instruction.endOffset)
+            reader.fail("code relocation outside an instruction immediate", r.start);
+          relocated = true;
+        }
+        if (relocated || (uncertain && instruction.operands.length)) {
+          instruction.targetStatus = "unapplied-relocation-possible";
+          affected = true;
+        }
         if (
           instruction.mnemonic === "call" ||
           instruction.mnemonic === "ref.func"
         ) {
-          if (relocatable)
-            instruction.targetStatus = "unapplied-relocation-possible";
-          else if (instruction.operands[0] >= functionCount)
+          if (!instruction.targetStatus && instruction.operands[0] >= functionCount)
             reader.fail("invalid function index", instruction.offset);
-          else instruction.target = "f" + instruction.operands[0];
+          else if (!instruction.targetStatus) instruction.target = "f" + instruction.operands[0];
         }
-        if (instruction.mnemonic === "call_indirect")
+        if (instruction.mnemonic === "call_indirect" && !instruction.targetStatus)
           instruction.targetStatus = "runtime-table-index";
+      }
+      // A partial decoder may have stopped before reaching later fixups.
+      while (codeRelocations[relocationIndex]?.start < fn.endOffset) {
+        const r = codeRelocations[relocationIndex++];
+        if (fn.status !== "partial" || r.end > fn.endOffset)
+          reader.fail("code relocation outside decoded function", r.start);
+        affected = true;
+      }
+      if (affected) {
+        fn.status = "partial";
+        fn.pseudocode = { status: "unavailable", lines: [] };
+        fn.diagnostics.push({ offset: fn.offset, message: "Code relocation prevents reconstruction of final executable values" });
+        if (uncertain) fn.cfg = { status: "unavailable", nodes: [], edges: [] };
       }
     }
   }

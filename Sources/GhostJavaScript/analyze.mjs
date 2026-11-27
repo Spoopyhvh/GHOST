@@ -15,6 +15,7 @@ const otherScopes = new Set([
   "CatchClause",
   "ClassExpression",
   "ClassDeclaration",
+  "StaticBlock",
 ]);
 
 function parse(text) {
@@ -169,7 +170,7 @@ export function analyzeJavaScript(bytes) {
       node.type === "BlockStatement" ||
       otherScopes.has(node.type);
     const here = createsScope
-      ? scope(inherited, inFunction ? "function" : "block")
+      ? scope(inherited, inFunction ? "function" : node.type === "StaticBlock" ? "static-block" : "block")
       : inherited;
     row.scope = here.id;
 
@@ -204,11 +205,15 @@ export function analyzeJavaScript(bytes) {
     if (node.type === "VariableDeclaration") {
       let home = here;
       if (node.kind === "var")
-        while (home.parent && home.kind !== "function") home = home.parent;
+        while (home.parent && home.kind !== "function" && home.kind !== "static-block")
+          home = home.parent;
       for (const item of node.declarations) bind(item.id, home, node.kind);
     }
     if (node.type === "CatchClause") bind(node.param, here, "catch");
-    if (node.type === "ClassDeclaration") bind(node.id, inherited, "class");
+    if (node.type === "ClassDeclaration") {
+      bind(node.id, inherited, "class");
+      bind(node.id, here, "class-name");
+    }
     if (node.type === "ClassExpression") bind(node.id, here, "class");
     if (node.type === "ImportDeclaration")
       for (const specifier of node.specifiers)
@@ -243,10 +248,12 @@ export function analyzeJavaScript(bytes) {
     }
     for (const [key, child] of Object.entries(node)) {
       if (key === "loc") continue;
-      if (child?.type) walk(child, here, node, id, key, depth + 1);
+      // The switch selector runs before the case declarations enter scope.
+      const childScope = node.type === "SwitchStatement" && key === "discriminant" ? inherited : here;
+      if (child?.type) walk(child, childScope, node, id, key, depth + 1);
       else if (Array.isArray(child))
         for (const item of child)
-          if (item?.type) walk(item, here, node, id, key, depth + 1);
+          if (item?.type) walk(item, childScope, node, id, key, depth + 1);
     }
   }
 
