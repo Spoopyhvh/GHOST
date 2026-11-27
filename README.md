@@ -1,4 +1,4 @@
-# GHOST 7.0 Preview
+# GHOST engineering preview
 
 GHOST is a native macOS workspace for native executables, Lua source and Lua bytecode. Open a compiled program, select a function, and follow its instructions, direct references and control flow. A headless MCP server presents the same analysis to external clients.
 
@@ -69,11 +69,11 @@ dist/ghost-project script-run "$project" sdk/examples/instruction-counts.json
 dist/GhostLab
 ~~~
 
-Guest image planning describes proposed mappings and diagnostics. Executing guest instructions remains limited to the separate fixed-fixture laboratory. The signed app includes its CLI and MCP launchers under Contents/Resources and requires a compatible Node runtime for the analysis helpers. See the [roadmap](MASTER_ROADMAP.md), [language coverage](LANGUAGES.md), [proof model](SYMBOLIC_MEMORY.md) and [SDK](sdk/README.md).
+Guest image planning describes proposed mappings and diagnostics. The separate pinned-fixture lab now executes independently compiled freestanding Mach-O code on both ISAs. Use scripts/run-guest-image-lab.sh with the documented typed inputs. The signed app includes its CLI and MCP launchers under Contents/Resources and includes the pinned Apple Silicon Node runtime for analysis helpers. See the [roadmap](MASTER_ROADMAP.md), [language coverage](LANGUAGES.md), [proof model](SYMBOLIC_MEMORY.md) and [SDK](sdk/README.md).
 
 ## Build and verify
 
-The build requires an Apple Silicon Mac, current Apple Command Line Tools with C++23 and SwiftPM support, Python 3 with venv, Node.js 26 with node:sqlite and permission support (tested on 26.13.0), npm, and an initial dependency download. CMake and Capstone install into a project-local Python environment. The Node dependency tree is locked. No existing reverse-engineering application is required.
+The shipped Apple Silicon app is portable with its bundled runtime. The source build requires an Apple Silicon Mac, current Apple Command Line Tools with C++23 and SwiftPM support, Python 3 with venv, Node.js 26 with node:sqlite and permission support (tested on 26.13.0), npm, and an initial dependency download. CMake and Capstone install into a project-local Python environment. The Node dependency tree is locked. No existing reverse-engineering application is required.
 
 ~~~sh
 scripts/build.sh

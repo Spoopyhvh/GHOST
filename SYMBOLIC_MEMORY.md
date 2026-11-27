@@ -43,3 +43,9 @@ The result concerns only these finite objects and explicit observations. It does
 Run **node tests/memory-proof.mjs**. The tests cover disjoint and overlapping writes, exact 64-bit outcomes, a guard that makes a symbolic access safe, missing bounds, incompatible types and shapes, and contradictory assumptions. The overlapping-write test independently reconstructs the witness using direct array writes. [Disjoint write specimen](fixtures/proof/memory-disjoint.json)
 
 Run **node tests/memory-proof-benchmark.mjs** to measure a cold proof, including solver initialization, and 20 warm calls in the same process. This is a small-fixture latency measurement.
+
+## Native stack projections
+
+ghost_proof_compare_functions reuses the sound subset of the native SSA pipeline. It now follows aligned four- and eight-byte leaf frame loads and stores through their reaching definitions. The returned evidence lists both functions' stack access sites by instruction address. Matching accesses use the same object in each function. Width overlaps and reads without an initialized reaching slot leave the native function partial.
+
+The scalar return proof compares results under explicit positional ABI carrier correspondence and the closed leaf frame model. The finite-array comparison above remains a separate authored specification. The native path does not infer byte-level aliasing, pointer-derived heap arrays or external memory. [Independent native fixture checks](QUALITY_BENCHMARK.md)

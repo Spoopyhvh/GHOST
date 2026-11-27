@@ -27,3 +27,8 @@ The program lab uses fixed guest code and bounded mappings. General guest execut
 Python and JVM readers operate on bounded buffers under the existing permission-limited static helper launcher. They never load input into the associated interpreter or class loader. Image planning checks capture lengths and address arithmetic using exact integers. Unsafe mappings report blockers. The Unicorn engine remains in the separate fixture library. GhostProof solves bounded, declarative bit-vector and array specs. Its counterexamples must agree with the independent replay implementation before being reported.
 
 Knowledge joins against current project grants and report revisions on query. The local GhostScript evaluator consumes a bounded declarative document and approved native report data. GhostBridge previews imports before its explicit write mode, validates snapshot identity, and blocks conflicts transactionally. No new remote write capabilities are enabled.
+
+
+## Engineering review
+
+See the [threat model](THREAT_MODEL.md) and [security verification](SECURITY_AUDIT.md) for the revised runtime, transport, registry, guest and local debugging boundaries.

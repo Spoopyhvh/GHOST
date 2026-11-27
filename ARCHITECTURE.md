@@ -104,3 +104,10 @@ flowchart LR
 ~~~
 
 GhostCore selects decoder mode and instruction alignment once per input, with A32, Thumb and RISC-V decoding kept separate from native semantic lifting. GhostVM consumes normalized segment or section data and captured file length. GhostKnowledge materializes bounded native observations in SQLite with revision and approval checks. GhostBridge uses content-addressed project identities and preserves the existing transactional annotation history. The standalone fixture emulation lab has no connection to image-plan execution.
+
+
+## Engineering checkpoint changes
+
+The native pipeline sends aligned-width memory operations from Capstone through stack promotion, SSA and structured rendering. A proof follows the returning value's SSA def-use chain and includes those load/store addresses. It excludes aliasing and external effects. The app uses the same normalized IR to navigate a slot load back to its reaching store. Overlapping widths are rejected before SSA rather than promoted to unrelated variables.
+
+The pinned guest lab reuses the static image plan, then maps only its reproducibly compiled freestanding fixture with bounded guest permissions. Apple LLDB follows its own authorized local workflow and does not share a guest session. Bundled native helpers and GhostMCP resolve their Node runtime relative to the signed app. [Threat model](THREAT_MODEL.md)

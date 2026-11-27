@@ -86,7 +86,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_match_functions` | project, address, offset?, limit?, other | Find exact bytes, matching scalar projections, or same-symbol candidates in another approved project. |
 | `ghost_open_project` | project | Validate access and obtain snapshot summary |
 | `ghost_proof_compare_expressions` | width, inputs, assume?, left, right | Compare pure fixed-width arithmetic expressions using Z3 |
-| `ghost_proof_compare_functions` | project, address, other, otherAddress, leftCarriers, rightCarriers, assume? | Compare straight-line modeled scalar return projections in two approved snapshots |
+| `ghost_proof_compare_functions` | project, address, other, otherAddress, leftCarriers, rightCarriers, assume? | Compare straight-line scalar returns, including promoted stack slots, in two approved snapshots |
 | `ghost_proof_compare_memory_effects` | spec | Compare pure finite-array transformations and replay any counterexample |
 | `ghost_read_bytes` | project, address, length | Read up to 4 KiB from a file-backed section by VA |
 | `ghost_rename_function` | project, address, text | Set a project-only name at an instruction address |
@@ -133,3 +133,5 @@ In these workflow descriptions, tool names without a prefix refer to the corresp
 - Page ghost_vm_get_memory_map and use ghost_vm_translate_image_address to locate file backing or zero fill. Both are static and reflect the captured project's bytes and current approval.
 - Pass the finite-array specification in fixtures/proof/memory-disjoint.json as the spec object to ghost_proof_compare_memory_effects. Inspect assumptions, classification, solver budgets and replayed counterexamples. [Model and schema](SYMBOLIC_MEMORY.md)
 - Approve .pyc and .class using their explicit modes. The language tools return provenance, function and instruction information, and paginated flow edges. Each instruction retains a file offset. JVM pseudocode requests return an explicit unsupported error.
+
+Existing proof results can include verified aligned leaf-frame accesses, exact widths, and load/store addresses. ghost_get_memory_dependencies identifies reaching definitions for those accesses. Ghost returns an unsupported result for unmodeled memory such as partially overlapping stack slots. Runtime fixture and debugger tools remain local. Tool count and annotations are unchanged.

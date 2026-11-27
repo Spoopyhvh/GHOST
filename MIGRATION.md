@@ -19,3 +19,8 @@ Existing snapshots, approvals, annotation history, evidence and investigations r
 The local GhostBridge exporter emits ghost-annotations/v1 JSON for a content-addressed snapshot. Import previews by default. An explicit --apply imports only after exact project, SHA-256, architecture, location and conflict checks. Existing disagreements abort the transaction. Keep shared evidence separate from exported project annotations.
 
 The packaged CLI and MCP launcher are in GHOST.app/Contents/Resources. Install a compatible Node 26 runtime on the destination Mac. The launchers check GHOST_NODE, the build-time installation path, and the standard Homebrew and /usr/local paths. Repoint local MCP configurations if the install path changed.
+
+
+## From 7.0 Preview
+
+The refreshed engine revision keeps snapshot IDs and compatible SQLite tables. An audit created real 7.0 approved and private snapshots, refreshed them in place, and verified the original grants and annotation. Archive the registry before moving the bundle. Bundle-relative launchers now resolve the signed, pinned Node runtime. If Codex references a different app install path, update that client's registration.

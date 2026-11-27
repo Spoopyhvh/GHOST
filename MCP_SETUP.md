@@ -28,6 +28,12 @@ codex mcp remove ghost
 
 The included Codex discovery test uses a temporary CODEX_HOME and the installed app-server. It requires no model invocation. The test does not install a user-wide registration. After moving the checkout, run the build again and register the new launcher path. [Codex MCP documentation](https://developers.openai.com/codex/mcp)
 
+The installed app can be registered instead. Run the following with the bundle placed at the shown path.
+
+~~~sh
+codex mcp add ghost -- /Applications/GHOST.app/Contents/Resources/GhostMCP
+~~~
+
 ## Lua and offline mode
 
 The same endpoint advertises 88 read-only tools. Save a .lua or .luac with mode lua. Approve it explicitly, then use ghost_lua_get_info, ghost_lua_list_functions and the corresponding source or bytecode tools. Correlation requires approval of both snapshots.
@@ -72,12 +78,20 @@ Configure an HTTP MCP client to send an Authorization header with the Bearer sch
 
 Tool schemas come from live discovery. [Read-only schemas](dist/tool-schemas.json) · [Annotation-enabled schemas](dist/tool-schemas-with-writes.json) · [MCP transport specification](https://modelcontextprotocol.io/specification/latest/basic/transports)
 
-The current OpenAI tunnel setup and custom MCP server instructions were reviewed for this release. Account-side testing requires a provisioned tunnel, workspace association and appropriate account access. Local SDK and Codex verification is recorded in the implementation report. [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
-
 ## Research tools and connection verification
 
 The connection test also covers the eight new read-only tools. Use ghost_get_engine_capabilities to check supported ISA and language coverage. Approve a Python or JVM snapshot and query the existing language tools. For indexed relationships run \`dist/ghost-project knowledge-index ID\` locally, then use ghost_knowledge_query and ghost_knowledge_get_relationships. Revoking the project immediately removes those results.
 
 A small function investigation can start with ghost_analyze_function_behavior and move to ghost_get_dependency_graph or a directional ghost_trace_dataflow call. Save investigations and set record sharing locally before calling ghost_list_evidence or ghost_get_investigation_report. Atlas requires explicit local indexing of an approved project. Runtime and debugger sessions are local or unfinished and have no MCP tools.
 
-Current official custom server and Secure MCP Tunnel setup were reviewed for this release. Remote connection requires a tunnel provisioned for the correct workspace, a scoped runtime credential, a healthy tunnel client, and authorization to add the private MCP server. The next manual step is for the authorized workspace operator to create or select a tunnel associated with the workspace, provide its scoped runtime credential to the local tunnel service, and finish plugin discovery in ChatGPT. This build was verified over local stdio and authenticated Streamable HTTP. The account-side workflow remains pending. Local Codex and SDK evidence is in the implementation report. [OpenAI custom MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+### Current live verification blocker
+
+The local host had no tunnel-client on PATH, TUNNEL_ID or CONTROL_PLANE_API_KEY configured for this task. This check did not inspect saved account credentials or prove anything about eligibility. The release passed SDK discovery and calls over stdio and authenticated loopback HTTP, unauthorized requests, legacy initialization, and a real Codex tool call. The remaining blocker is an authorized tunnel and private plugin in the intended account.
+
+1. The workspace operator must select the ChatGPT workspace and corresponding Platform organization. Enable custom MCP servers for the user. Create or select a tunnel associated with **both** contexts. The provisioning operator needs **Tunnels Read + Manage**.
+2. Provide a scoped **Tunnels Read + Use** runtime key to the locally authorized tunnel service through secure secret input. The user selecting the tunnel in ChatGPT also needs **Read + Use**.
+3. Install the official tunnel client, configure the **stdio** launch profile above for the local checkout or packaged GhostMCP launcher, run doctor, and confirm active polling. The host needs outbound HTTPS to the documented OpenAI endpoint.
+4. In that ChatGPT workspace, select **Plugins → + → Add custom MCP server → Tunnel**, choose the associated tunnel and the authentication allowed by workspace policy, and finish private plugin creation.
+5. Approve only the local fixture snapshot and ask ChatGPT to call ghost_list_projects, ghost_search_functions and ghost_get_cfg. Verify the call in Ghost's request audit. Revoke the fixture and check the same project now returns an access error.
+
+[OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [Custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)

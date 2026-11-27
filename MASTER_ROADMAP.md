@@ -1,4 +1,24 @@
-# GHOST 6.0 and 7.0 master roadmap
+# GHOST 8.0 engineering roadmap
+
+The input was independently audited at **ghost-7.0-audited-input**. GHOST 8.0 is an engineering preview. Each result below records the scope that ran and what still prevents the full acceptance target. [Implementation report](IMPLEMENTATION_REPORT.md)
+
+| Requirement | Acceptance evidence | Remaining engineering or environmental blocker |
+|---|---|---|
+| Independent baseline | Rebuilt 7.0 from its tag and ran the two transports, 1,800 native comparisons, 50 Unicorn fixtures and Guard. The same stored IDs, grants and annotation survived migration. | Full older macOS and multi-host matrix. |
+| Guest loading | Mapped real freestanding ARM64 and x86-64 Mach-O images from one pinned fixture across four compiler builds. Checked ABI setup, W^X, guard pages, traces, stepping, watchpoints and replay in 64 scenarios. | General project intake, validated relocations, controlled dependency models and guest OS services. Local fixture admission is intentionally narrow. |
+| Symbolic native memory | Existing SSA now models four- and eight-byte aligned local frame objects. Cross-ISA return proof consumes slot definitions and identifies actual load/store instructions. Independent compiler confirmed the counterexample. | Current SSA has disjoint slot variables rather than aliasable byte arrays. It does not lift general pointer, external, heap or global memory. |
+| Decompiler | 256 compiled comparisons in the targeted suite and 162 successful held-out x86-64 executions. Width mismatch, overlap and uninitialized state remain partial. | ARM64 shift-decorated operands, byte or mixed-width alias modeling, FP/SIMD, indirect control, external memory and interprocedural modeling. |
+| Lua | 72 supported assertions, 12 partial, one unsupported, zero incorrect on 12 new compiled fixtures and 12 runtime oracles across six compilers. | Ambiguous joins, close actions, open table append and dynamic dispatch, plus Luau. |
+| Debugging | Explicitly launched self-authored fixture with Apple LLDB. Breakpoint resolved to its source line. | macOS debugserver failed to pause the process. Live stepping, watchpoints and crash session workflows unverified. |
+| Portable bundle | Relocated signed app, no Node on PATH, poisoned preload environment, tool calls, deployed minimum and startup checks. | Apple Silicon macOS 27.2.1 verified. macOS 14 running host and distribution notarization unavailable. Optional Unicorn and developer tools remain external. |
+| Independent benchmarks | Four held-out compiler objects compared against LLVM symbols and disassembly and against compiled source. Report includes precision/recall, coverage, peak RSS and time. | Independent external matching corpus, broad and large binaries, and multi-host measurements. |
+| Security | Sanitizers, malformed-input and mutation suites, offline worker test, isolated fixture checks, request bounds, grant rechecks and atomic annotation permissions. | Coverage-guided continuous fuzzing, a hard aggregate memory cap, and tamper-evident local audits. |
+| Native workspace | Signed desktop copy verified an eight-byte load navigating to its reaching store and the Lua 5.4 bytecode view opening directly to decoded instructions. | Production guest, arbitrary memory and debugger workspaces depend on stable engines. |
+| MCP maturity | No additional tools. Existing function proof and memory dependency tools now report native slot data. Both transports, exact schemas, project gates and real Codex call verified. | General guest sessions and memory proofs beyond the stated subset have no MCP exposure. |
+| ChatGPT | Local SDK, Codex and authenticated Streamable HTTP verified. Official requirements and on-host absence of tunnel client and selected credentials checked. | Provision an authorized tunnel and complete private account/workspace plugin discovery. |
+| Release acceptance | Signed bundle, separate source and Git archives, checksums and reproducible verification logs. | Production readiness requires the unresolved execution, debugging, memory and distribution work above. |
+
+## Historical 6.0 and 7.0 checkpoints
 
 The 5.0 Preview input is tagged **ghost-5.0-audited-input**. The 6.0 analysis checkpoint and 7.0 Preview are recoverable through **ghost-6.0-analysis-checkpoint** and **ghost-7.0.0-preview**. The test host was Apple M4 with macOS 27.2.1. See the [implementation report](IMPLEMENTATION_REPORT.md) and machine-readable release logs under dist/v67.
 

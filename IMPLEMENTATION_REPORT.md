@@ -1,31 +1,29 @@
-# GHOST 7.0 Preview implementation report
+# GHOST 8.0 engineering preview
 
-GHOST 7.0 Preview continues the GHOST 5.0 Preview repository through the 6.0 analysis checkpoint. Both release references and the audited 5.0 input are in the Git bundle. The build and tests used Apple M4, macOS 27.2.1 and Node 26.13.0.
+This checkpoint preserves the 7.0 repository and project storage. It improves executable-backed verification, local stack lifting, Lua semantics, packaging and security. The working branch retains the reproducible baseline at ghost-7.0-audited-input. Verified on Apple M4, macOS 27.2.1, Apple Clang 21 and Apple LLDB 2103.
 
-## Independently verified baseline
+## Independent baseline
 
-The 5.0 source rebuilt from the audited checkpoint. Native tests reproduced 1,800 original machine/source/reconstruction comparisons. The SDK and legacy protocol checks exercised 80 read tools, and the annotation suite exercised all five opt-in writes. The existing 50-case ARM64 and x86-64 Unicorn fixture lab, offline gate, migrations, persistent evidence, investigation history, scalar Z3 proofs, and SSA dependency slicing passed. The native Evidence timeout reproduced on a private fixture. A process sample located a SwiftUI accessibility dependency cycle. [Baseline logs](dist/v67/baseline)
+The detached 7.0 build repeated the original 1,800 native semantic comparisons, 50 Unicorn cases, Z3 finite-array proofs, approval and privacy tests, persistent evidence and investigations, language cases and sanitizers. Authenticated HTTP and stdio passed. The first detached run from a lexical /tmp path reproduced a Node permission error. It passed from the physical path without changing the baseline source. The current launchers also pass a clean relocation test through a symlink alias.
 
-## Delivered changes
+A 7.0 registry migrated with its two original project IDs, one explicit approval, one private project and a retained annotation. All 88 read tools and five opt-in writes have identical names, input and output schemas, and annotations. Codex discovered the tools and made an analysis call against an approved fixture.
 
-| Area | Implemented and checked |
-|---|---|
-| Guest image inspection | GhostVM plans captured native image layouts and translates addresses. FAT offsets, ELF segment selection, W^X, overlap, zero fill, capture bounds and live MCP revocation were tested. Execution remains in the independent fixture lab. |
-| Symbolic memory and formal proof | Z3 solves named finite arrays with symbolic indices, conditional stores, alias queries and explicit assumptions. Exact counterexamples must pass independent replay. The bundled native inspector displayed the sample proof with a disjoint alias result and four solver checks. |
-| Architectures | Capstone-based A32 and Thumb raw, RV32 raw and RV64 raw and ELF64. Verified selected encoded control flow and a nonzero ELF image base. Unsupported lift results are explicit. |
-| Lua | Conservative fixed-argument tail-call lifting for Lua 5.1–5.4 forwards all results. Four matched compiler and runtime cases verified behavior. The existing 18-fixture bytecode corpus and 12 live listings passed. |
-| Static languages | CPython 3.9 and 3.11 and JVM 52.0 and 61.0 support packaged instruction analysis and paginated MCP. Live oracle runs checked 2,113 Python records and 3,340 JVM records. The two new readers rejected 7,927 truncated inputs and handled 600 deterministic mutations. |
-| Knowledge and indexing | Native functions, containment, direct transfers, SSA data, symbols and literals use an explicit, revision-bound local index. Tests cover paginated edges and dependencies, private-project exclusion, live revocation and missing-index handling. |
-| GhostScript and GhostBridge | Local declarative v2 queries operate on approved reports. Annotation interchange performs preview and atomic import with hash, type, location, integrity, rollback and undo/redo tests. |
-| Evidence workflow | A separate Research Records window and multiline editors replaced the failing presentation. Native automation saved and captured a private instruction observation, entered attribution and confirmed its first persisted revision. |
-| GhostLab | Nine fixed validation suites produce machine-readable outcomes, measured duration, fixture paths, transcript digests and bounded failure diagnostics. |
+## Scope and results
 
-## Release checks
+| Work area | Implementation and verification | Outstanding acceptance work |
+|---|---|---|
+| Isolated execution | Real freestanding Mach-O segments mapped from the repository-pinned compiled fixture. Two ISAs, two optimization levels and 64 oracle comparisons. W^X, zero fill, ABI frame setup, guards, bounded steps, snapshots and replay tested. | General project intake, relocation application, modeled external dependencies, and other native formats. |
+| Native memory and decompilation | Aligned disjoint four- and eight-byte stack slots in the native IR, SSA, pseudocode, evidence and proof paths. Two ISAs, 256 compiled comparisons, an exact cross-ISA proof and an independently replayed counterexample. | Byte-level aliased memory, arbitrary pointers and heaps, and full indirect, floating-point and interprocedural reconstruction. |
+| Lua | New closure capture identity, provenance and lexical lifetime tracking. Supported open-arity calls, returns, varargs and tail calls use conservative local tuple tracking on stock Lua and LuaJIT. | Model cleanup actions, open table writes, general control-flow joins and Luau. |
+| Authorized debugging | Apple LLDB built and resolved the local fixture's source breakpoint. Both default and explicitly authorized runs captured OS refusal. | debugserver could not pause the process. Source and instruction stepping, watchpoints, memory inspection and crash diagnosis remain unverified. |
+| Portable packaging | Bundled verified Node 26.13.1, full upstream notice, relative runtime resolution and SBOM. App launch, CLI, Lua, Z3 and MCP verified from a relocated and signed app with no global Node on PATH and an inert preload environment. | Test runtime behavior on macOS 14 and other supported releases. Distribution signing and notarization remain open. |
+| Independent evaluation | Four held-out compiler objects, 20/20 function starts, 334/334 instruction boundaries, 72/72 supported direct CFG edges and 162 correct reconstructed execution cases. | External and larger corpora, function matching evaluation and performance across hosts. |
+| Security | Canonical launch paths, bounded stdio, UTF-8 result sizing, live project-list grant rechecks and atomic write permissions. Added targeted negative checks and reran Guard with both sanitizers. | Long-running fuzzing, hard cross-worker memory bounds, distinct client identity and tamper-evident local audit. |
+| Native workspace | The signed desktop copy showed an eight-byte stack read, linked to its reaching store, and opened the Lua 5.4 fixture directly in Bytecode. | Guest and debugger workspaces remain deferred pending stable engine workflows. |
+| MCP and account integration | Existing memory dependency and function proof tools now provide stack slot evidence. Both transports passed and checked cross-project proof revocation. | This environment lacks a configured tunnel client and authorized account connection. The operator must provision the workspace-associated tunnel and finish the private plugin flow. |
 
-- Rebuilt Swift and C++ binaries and verified the Apple Silicon bundle with codesign and plutil. The package includes GhostCLI, GhostMCP and native helper entries. Node 26 is an external dependency.
-- Ran the complete regression suite, separate authenticated Streamable HTTP test, original Unicorn lab and Guard suite with AddressSanitizer and UndefinedBehaviorSanitizer. The packaged CPython and JVM tests used the bundled CLI and MCP server with separate temporary registries.
-- Codex app-server discovered 88 read tools and called ghost_analyze_function_behavior against an approved fixture. All prior 80 reads and five opt-in annotation tools are present. Only the language record selector extended its original accepted input enum. [Schema comparison](dist/v67/schema-compatibility.json)
-- Live ChatGPT verification still requires provisioning a scoped Secure MCP Tunnel in the authorized account workspace and creating the custom server there. [Connection steps](MCP_SETUP.md)
-- Timing data reports separate native, Knowledge and proof measurements. [Performance](PERFORMANCE.md)
+## Reproduce
 
-Verification transcripts and standalone JSON are in the release verification archive. See the [master roadmap](MASTER_ROADMAP.md), [migration guide](MIGRATION.md) and [known limitations](KNOWN_LIMITATIONS.md) for coverage and outstanding work.
+Build with scripts/build.sh. Run the regression suite with scripts/test.sh and the defensive suite with scripts/guard.sh. Run the two optional Unicorn suites under normal local JIT permissions after scripts/install-emulation-lab.sh. The bundled executable path for Codex is GHOST.app/Contents/Resources/GhostMCP. The verification archive contains local and authenticated HTTP logs, migration, tool schema comparison, desktop checks, the paired held-out reports and security negative tests. The app includes the macOS binary and C++ CLI for Apple Silicon, official Node runtime, and headless launchers.
+
+[Roadmap](MASTER_ROADMAP.md) · [Limits](KNOWN_LIMITATIONS.md) · [Benchmarks](QUALITY_BENCHMARK.md) · [Threat model](THREAT_MODEL.md) · [Security verification](SECURITY_AUDIT.md) · [MCP setup](MCP_SETUP.md)
