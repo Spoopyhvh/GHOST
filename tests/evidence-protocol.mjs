@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 export async function exerciseEvidence(client, admin) {
-  const id = admin("save", "fixtures/joins-arm64.o");
+  const id = admin("save", "fixtures/joins-arm64.o", "auto", "0", "4096");
   const { address: anchor } = JSON.parse(admin("inspect", id)).instructions[0];
   const project = { project: id };
   async function request(name, args, allowed = true) {

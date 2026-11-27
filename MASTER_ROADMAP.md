@@ -1,0 +1,44 @@
+# GHOST 4.0 and 5.0 master roadmap
+
+The verified GHOST 3.0 checkpoint is tagged **ghost-3.0-audited-input**. New work preserves the snapshot format and existing MCP approvals. GHOST 4.0 tracks execution and formal-analysis foundations. GHOST 5.0 tracks evidence-centered analysis on those foundations. Status reflects observed implementation and validation.
+
+| # | Milestone | Depends on | Acceptance criterion | Status |
+|---|---|---|---|---|
+| 1 | Independent baseline | 3.0 checkout | Rebuild; run baseline tests and both MCP transports; capture Git checkpoint and timings | Passed rebuild, original suites, 62-tool SDK checks on both transports and recoverable Git tag. |
+| 2 | GhostEMU | 1 | Execute known-safe ARM64 and x86-64 fixtures with protected memory, state changes, resource bounds and deterministic replay | Experimental closed-fixture Unicorn lab. 50 two-ISA comparisons plus JIT, W^X, replay and access checks passed. General loader and guest environment remain open. |
+| 3 | GhostSYM | 1 | Solve bit-vector path feasibility, prune a contradictory branch and disclose budget exhaustion | Experimental Z3 decision-tree solver. Pruning, exploration orders, budgets, unknowns and exact witnesses tested. Arbitrary native paths and symbolic memory remain open. |
+| 4 | GhostProof | 3 | Prove a full-width identity and independently check a counterexample to a false identity | Delivered scalar expressions and compatible straight-line SSA returns. Verified arithmetic, counterexamples and approved cross-ISA comparison. General control flow remains open. |
+| 5 | Native decompiler | 1 | Compare recovered results against native reference code and preserve unresolved instruction diagnostics | Preserved original scalar semantics, 1,800 native cases passed. Full memory IR, FP, SIMD and indirect recovery remain open. |
+| 6 | Lua | 1 | Test stock chunk versions and source transforms against independent runtimes; preserve input | Improved fixed call/return/vararg slots and Lua 5.4 table writes. Six-compiler differential and new arity tests passed. Open counts, complex metatables and Luau remain open. |
+| 7 | GhostTrace | 1 | Explicitly approved local fixture, source breakpoints and stack records | Open. Live debugger launch requires an explicit fixture authorization and a separate workspace. |
+| 8 | GhostIntelligence | 1 | Return proven or observed behavior, evidence addresses and assumptions | Delivered evidence-based behavior and observed effects, all five shared tools verified with SDK. |
+| 9 | GhostFlow | 8 | Verify backward and forward dependence sets on controlled phi/loop fixtures | Delivered SSA slices, possible control influence and promoted-memory evidence. Interprocedural and general alias tracking open. |
+| 10 | GhostEvidence | 1 | Durable IDs, provenance, confidence and revision-safe storage | Delivered hash-linked observations, local snapshots and attribution. Private-by-default sharing and stale revision tests passed. |
+| 11 | GhostInvestigation | 10 | Resume persisted hypotheses and distinguish analyst claims from engine facts | Delivered durable hypotheses, cases, evidence links and checkpoints. Local edits and explicit sharing, with MCP reads. |
+| 12 | GhostAtlas | 10 | Search authorized fingerprints/symbols and exclude private projects | Delivered exact and modeled function fingerprint indexing, prefix queries and live filtering. Library similarity and compiler fingerprinting open. |
+| 13 | Compiler and library recognition | 12 | Verify observed compiler-family and library evidence on known builds | Open. Existing dependency and runtime section observations remain available. |
+| 14 | GhostLens | 8–11 | Display navigable bounded dependence and evidence graphs | Delivered native bounded SSA dependency viewer with filtering, zoom and instruction navigation. Other graph classes open. |
+| 15 | GhostPython | 1 | Verify exact offline .pyc format coverage with native tools | Open. |
+| 16 | GhostWASM | 1 | Validate bounded binary sections and disassemble supported functions | Delivered experimental version-1 static sections, disassembly and CFGs. LLVM comparison, mutation and limits passed. Full validation and decompilation open. |
+| 17 | GhostJavaScript | 1 | Parse source offline using maintained grammar; verify bindings and spans | Delivered experimental Acorn source analysis, lexical observations and source edits. Semantic and mutation checks passed. General scopes and CFG open. |
+| 18 | Managed bytecode | 1 | Validate and decode a named supported bytecode format | Open. |
+| 19 | MCP compatibility | 1 | Existing reads/writes, grants, audits and offline mode pass both transports | Passed original 62 read tools, five annotation tools, legacy negotiation, imports, authorization, offline and HTTP/stdio tests. |
+| 20 | New MCP tools | 3–4, 8–13, 15–18 as available | Schema-backed real data with appropriate ACLs and bounds | Delivered 80 reads and original optional writes. All 80 invoked on both transports, no runtime session or external annotation write tools. |
+| 21 | Agent workflows | 8–11, 20 | Paginated compound evidence package with direct raw references | Delivered a paged function behavior package with separate raw dependency and evidence tools. General multi-function batching open. |
+| 22 | Collaboration | 10–11 | Attributed concurrent writes, isolation and conflict detection | Delivered transaction-safe local revisions, stale-edit tests, attribution and reviewed sharing. Client identities and remote writes open. |
+| 23 | ChatGPT connection | 19–20 | Authenticated SDK end to end and account-side connection if authorized | Codex made a real tool call. Authenticated HTTP and tool discovery passed. Authorized ChatGPT tunnel infrastructure unavailable in this run. |
+| 24 | Native workspace | 8–11 | Browse persisted evidence and synchronize with program locations | Delivered dependency, evidence, investigation, JavaScript and Wasm views. Dependency and private save smoke passed. UI automation timed out during evidence interaction. Broad workspace controls open. |
+| 25 | GhostScript | 1 | Versioned, bounded and explicitly loaded extension runtime | Preserved declarative report SDK. Executable extensions deferred. |
+| 26 | GhostBridge | 10 | Documented round trip preserves addresses and provenance | Open. Existing report exports preserved. |
+| 27 | Private workspace | 10–12, 19 | Offline denies access, private records and binaries stay excluded | Preserved offline denial, hashes and audit; added record privacy and Atlas exclusions. Encrypted storage and retention controls open. |
+| 28 | GhostGuard | 1, new parsers | Sanitizers, defensive mutation tests, SBOM and offline verification | Delivered Guard script, SBOM, controlled mutation tests and patched dependency pins. npm audit reported zero known Node advisories. Continuous fuzz coverage open. |
+| 29 | Performance regressions | 1 | Profile cold CLI/repeat imports and measure before and after | Cold median 13.73 to 9.81 ms; capped 32,768 instructions 672.86 to 549.25 ms. Repeat save comparable, with redundant writes eliminated. |
+| 30 | Large-project scaling | 29 | Measure increasingly large inputs with bounded memory and outputs | Measured small and capped raw workloads. Full incremental engine, scheduling and larger project support remain open. |
+| 31 | GhostLab | 2–6, 15–18 as available | Reproduce native, Lua, symbolic and guest fixtures against independent ground truth | Delivered reproducible Lab script for native, solver, Lua, JavaScript and Wasm fixture comparisons. Fixture-only Unicorn tests run via explicit option. |
+| 32 | Independent validation | All delivered features | Fresh builds, tests, regressions, transport and desktop smoke checks | Release, sanitizer, SDK, Codex, migration and parser tests passed. Partial native desktop smoke. Coverage outside the documented models remains open. |
+
+Baseline host is Apple M4 on macOS 27.2.1, with Node 26.13.0. The baseline test run is recorded in dist/v45/baseline/checks.txt. Re-run performance measurements on the same fixture before attributing changes to the release.
+
+## Recoverable milestones
+
+The 3.0 input is tagged ghost-3.0-audited-input. Independent implementation checkpoints cover dependencies and behavior (937196c), project cache (3dcb510), native serialization (15a465b), evidence (923e3c5), Wasm (34d77b9), Lua fidelity (29c28e1) and the native dependency graph (343512e). The 4.0 engine checkpoint and 5.0 preview are retained in the release Git bundle. [Implementation report](IMPLEMENTATION_REPORT.md)

@@ -192,11 +192,15 @@ struct Workbench: View {
   @ObservedObject var studio: Studio
   @FieldState private var showDiff = false
   @FieldState private var showActivity = false
+  @FieldState private var showEvidence = false
+  @FieldState private var showDependencies = false
   @FieldState private var address = ""
   @AppStorage("appearance") var appearance = "Graphite"
   var body: some View {
     VStack(spacing: 0) {
-      if let lua = studio.report?.lua {
+      if let language = studio.report?.language {
+        LanguageWorkspace(studio: studio, snapshot: language).id(studio.documentName)
+      } else if let lua = studio.report?.lua {
         LuaWorkspace(studio: studio, snapshot: lua).id(studio.documentName)
       } else if let r = studio.report {
         HSplitView {
@@ -333,7 +337,13 @@ struct Workbench: View {
         ).padding(.horizontal, 10).padding(.bottom, 6)
       }
     }.frame(minWidth: 850, minHeight: 530)
+      .sheet(isPresented: $showDependencies) { DependencyView(studio: studio) }
       .sheet(isPresented: $showActivity) { ActivityView() }
+      .sheet(isPresented: $showEvidence) {
+        if let id = studio.savedID {
+          EvidenceView(project: id, documentName: studio.documentName, initialAnchor: studio.active)
+        }
+      }
       .toolbar {
         Button {
           showActivity = true
@@ -342,7 +352,19 @@ struct Workbench: View {
         }
 
         Button(action: studio.pick) { Label("Open", systemImage: "folder") }
-        if studio.report?.lua == nil {
+        Button {
+          showEvidence = true
+        } label: {
+          Label("Evidence", systemImage: "tray.full")
+        }
+        .disabled(studio.savedID == nil || studio.report?.language != nil)
+        if studio.report?.lua == nil && studio.report?.language == nil {
+          Button {
+            showDependencies = true
+          } label: {
+            Label("Dependencies", systemImage: "point.3.connected.trianglepath.dotted")
+          }.disabled(studio.current?.semantic?.ssa?.isEmpty != false)
+
           Button {
             showDiff = true
           } label: {

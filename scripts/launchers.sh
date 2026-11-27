@@ -26,6 +26,24 @@ exec "$node_path" "$root/Sources/GhostExec/main.mjs" $kind "\$@"
 SCRIPT
   chmod +x "dist/$name"
 done
+cat > dist/GhostProof <<SCRIPT
+#!/bin/sh
+exec "$node_path" "$root/Sources/GhostProof/cli.mjs" "\$@"
+SCRIPT
+cat > dist/GhostEMULab <<SCRIPT
+#!/bin/sh
+exec "$root/.deps/bin/python" -I "$root/Sources/GhostEMU/lab.py" "\$@"
+SCRIPT
+chmod +x dist/GhostProof dist/GhostEMULab
+for name in GhostJavaScript GhostWASM; do
+  kind=javascript
+  if [ "$name" = GhostWASM ]; then kind=wasm; fi
+  cat > "dist/$name" <<SCRIPT
+#!/bin/sh
+exec /bin/sh "$root/Sources/GhostLanguage/launch.sh" "$node_path" "$root" $kind "\$1"
+SCRIPT
+  chmod +x "dist/$name"
+done
 cat > dist/codex.toml <<TOML
 [mcp_servers.ghost]
 command = "$root/dist/GhostMCP"

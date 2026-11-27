@@ -1,3 +1,5 @@
+import { indexAtlas } from "./atlas.mjs";
+import { handleEvidenceAdmin } from "./evidence-admin.mjs";
 import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { reportExtension } from "../sdk/report.mjs";
 import { auditLog, offline, projectIntegrity } from "./privacy.mjs";
@@ -7,7 +9,11 @@ import { attachDebug } from "./debug.mjs";
 import { approve, db, listProjects } from "./store.mjs";
 const [action, ...args] = process.argv.slice(2);
 try {
-  if (
+  const evidenceResult = handleEvidenceAdmin(db, action, args);
+  if (evidenceResult !== undefined) console.log(JSON.stringify(evidenceResult));
+  else if (action === "atlas-index" && args.length === 1)
+    console.log(JSON.stringify(indexAtlas(db, args[0])));
+  else if (
     ["save", "approve"].includes(action) &&
     args.length >= 1 &&
     args.length <= 4

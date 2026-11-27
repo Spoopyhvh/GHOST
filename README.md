@@ -1,4 +1,4 @@
-# GHOST 3.0
+# GHOST 5.0 Preview
 
 GHOST is a native macOS workspace for native executables, Lua source and Lua bytecode. Open a compiled program, select a function, and follow its instructions, direct references and control flow. A headless MCP server presents the same analysis to external clients.
 
@@ -13,6 +13,12 @@ Use **⌘S** to save a private project. The inspector then accepts names, commen
 Open **fixtures/joins-arm64.o** and select **_choose**. The two paths assign 7 and 19 to the same register. Select **SSA**. At the join, the phi node lists both reaching definitions and their predecessor blocks. **Pseudocode** reconstructs the conditional and addition. Select a statement to navigate to its machine address. Select **_countsum** to inspect a loop-carried value. The **IR** tab and the inspector show which operations Ghost could model.
 
 Save two projects, select a function, and use **Compare** to see differing assembly or pseudocode lines side by side. Each side retains its own addresses. The Project menu can undo and redo annotation edits.
+
+## Investigate an analyzed function
+
+Open the bundled fixture, switch to a modeled function, then choose **Dependencies** to navigate SSA definitions and uses. Save a project and use **Evidence** to capture a machine observation, record a separate analyst note, or resume an investigation. New records are private until explicitly shared. [Evidence and investigations](EVIDENCE.md)
+
+JavaScript and WebAssembly open in their own source and instruction workspaces. GhostProof and GhostSYM solve bounded bit-vector specifications locally. The optional Unicorn lab runs the checked-in ARM64 and x86-64 arithmetic fixtures. [Language reader guide](LANGUAGES.md) · [Execution and proof guide](EXECUTION.md)
 
 ## Inspect Lua
 
@@ -46,7 +52,7 @@ dist/ghost-project list
 
 GhostCLI emits a JSON snapshot. Its first argument is a path or a hyphen for stdin. The optional second argument is auto, arm64, x86_64 or x86. The third is a zero-based slice index. An optional fourth argument sets the per-traversal instruction budget from 1 to 65,536. The default remains 32,768.
 
-Version 3 reads existing saved snapshots directly. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
+Version 5 reads existing saved snapshots directly. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
 
 ## Build and verify
 
@@ -63,7 +69,7 @@ The build creates the app bundle, headless CLI, server launcher, project manager
 
 - [Architecture](ARCHITECTURE.md)
 - [Privacy](PRIVACY.md) and [security model](SECURITY.md)
-- [Migration](MIGRATION.md) and [roadmap](ROADMAP.md)
+- [Migration](MIGRATION.md) and [master roadmap](MASTER_ROADMAP.md)
 - [Lua source](Sources/GhostLua/README.md) and [bytecode](LUA_BYTECODE.md)
 - [Extension SDK](sdk/README.md)
 - [Codex, ChatGPT and Secure MCP Tunnel setup](MCP_SETUP.md)

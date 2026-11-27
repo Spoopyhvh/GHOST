@@ -15,3 +15,9 @@ GhostMCP binds HTTP to IPv4 loopback, checks Host and Origin, and requires a con
 The original native limits include a 32 MiB input cap and a 65,536-instruction traversal maximum. The Lua launcher caps input at 2 MiB and reports at 32 MiB. Source analysis has a separate 512 KiB budget. MCP uses per-page controls, a response cap, a worker deadline and request throttling. The SDK validates field types before handlers run.
 
 Local SQLite and the running OS account are trusted. Hash verification detects mismatch relative to the stored digest. A party that can rewrite both the database and digest can substitute them. Audit records are for local accountability and are editable by the OS account. Imported source and binaries remain untrusted regardless of digest match. Remote tunnel credentials and account approvals are managed separately. [Privacy](PRIVACY.md) · [MCP deployment](MCP_SETUP.md)
+
+## 5.0 controls
+
+The HTTP binding caps bodies at 64 KiB through both the MCP handler and Node adapter. GhostMCP also uses the original loopback, token, request-budget and live revocation checks. Evidence and investigation data require explicit record sharing as well as project approval. A shared observation retains the analyst's unverified attribution separately from the engine observation. Atlas outputs are checked for live project approvals before delivery.
+
+The program lab uses fixed guest code and bounded mappings. General guest execution, debugging and runtime sessions are outside the MCP surface. Formal inputs describe pure mathematical operations or straight-line scalar models from approved snapshots. There is no imported scripting runtime. Software inventory ships in GHOST-SBOM.cdx.json.

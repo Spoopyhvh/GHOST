@@ -1,3 +1,8 @@
+import { languageOutputSchemas } from "./languages.mjs";
+import { atlasOutputSchemas } from "./atlas.mjs";
+import { proofOutputSchemas } from "./proof.mjs";
+import { intelligenceSchema } from "./intelligence.mjs";
+import { evidenceOutputSchemas } from "./evidence-mcp.mjs";
 import { z } from "zod";
 const addr = z.string().regex(/^0x[0-9a-f]+$/);
 const strings = z.array(z.string());
@@ -186,15 +191,29 @@ result.get_extension_info = object({
   provenance: z.string(),
 });
 
+Object.assign(
+  result,
+  proofOutputSchemas(z),
+  evidenceOutputSchemas(z),
+  atlasOutputSchemas(z),
+  languageOutputSchemas(z),
+);
+
 export function outputSchema(name) {
   const schema = name.startsWith("lua_")
     ? luaOutputs[name.slice(4)]
-    : result[name];
+    : (intelligenceSchema(name) ?? result[name]);
   return schema
     ? {
         outputSchema: object({
           provenance: z.literal("GHOST"),
-          project: ["get_privacy_status", "get_extension_info"].includes(name)
+          project: [
+            "get_privacy_status",
+            "get_extension_info",
+            "atlas_search",
+            "proof_compare_expressions",
+            "sym_explore_decision_tree",
+          ].includes(name)
             ? z.string().optional()
             : z.string(),
           data: schema,

@@ -1,3 +1,4 @@
+import { exerciseV45 } from "./v45-protocol.mjs";
 import { exerciseV3 } from "./v3-protocol.mjs";
 import assert from "node:assert/strict";
 import {
@@ -33,7 +34,7 @@ async function exercise(client) {
     return r.structuredContent.data;
   };
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 62);
+  assert.equal(tools.length, 80);
   assert(
     tools.every(
       (t) => t.annotations.readOnlyHint && t.inputSchema.type === "object",
@@ -297,6 +298,16 @@ try {
         await sleep(100);
       }
     }
+    const oversize = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.GHOST_TOKEN,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ payload: " ".repeat(65536) }),
+    });
+    assert.equal(oversize.status, 413);
     transport = new StreamableHTTPClientTransport(url, {
       requestInit: { headers: { Authorization: "Bearer " + env.GHOST_TOKEN } },
     });
@@ -309,6 +320,7 @@ try {
   await client.connect(transport);
   await exercise(client);
   await exerciseV3(client, run, env.GHOST_STORE);
+  await exerciseV45(client, run, env.GHOST_STORE);
   run("revoke", id);
   assert(
     (

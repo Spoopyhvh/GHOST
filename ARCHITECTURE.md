@@ -19,6 +19,26 @@ JavaScript implements GhostLua and the local scalar tools. GhostCLI keeps the na
 
 The local scalar evaluator consumes address-linked GhostCore IR and follows observed successors. It records before/after register and promoted stack-slot changes, plus in-memory checkpoints and PC breakpoints. Its finite-domain companion builds width-tagged expression DAGs and groups concrete outcomes by branch sequence. Budgets stop exploration, and each result measures completed cases within the explicitly supplied input domain.
 
+## GHOST 5.0 research services
+
+~~~mermaid
+flowchart LR
+  Snapshot[Immutable snapshot] --> IR[Observed instructions and SSA]
+  IR --> Meaning[Behavior and dependence evidence]
+  IR --> Proof[Bounded scalar proof]
+  Snapshot --> Records[Hash-linked observations]
+  Records --> Case[Attributed hypotheses and revisions]
+  Snapshot --> Atlas[Explicitly indexed approved projects]
+  Meaning --> Views[Native views and MCP tools]
+  Proof --> Views
+  Case --> Views
+  Atlas --> Views
+~~~
+
+GhostIntelligence derives bounded function claims from existing CFG and SSA observations. GhostFlow preserves operand and definition provenance and labels modeled control dependence as possible. GhostEvidence stores immutable observations separately from analyst-authored revisions. Cases can link exact evidence revisions as support or contradiction without changing the evidence. Atlas requires local indexing and filters by live grants and snapshot revision at query time.
+
+The new analyzers reuse the existing snapshot, save and MCP authorization pipeline. Compare-functions proofs check both projects and compile only compatible straight-line scalar projections. Pure mathematical proof tools take bounded JSON and no file paths. JS and Wasm helpers process bytes locally under the same Node permission model as Lua. The Unicorn lab is an independent optional local CLI.
+
 ## The analysis boundary
 
 GhostCore is a C++23 static library with a C ABI. Its input is a byte span, an explicit format mode and a slice index. Its output is an owned UTF-8 JSON document. Callers release it with ghost_free. A small Objective-C++ adapter serializes the results using Foundation. The normalized instruction and image types have no Foundation or Capstone dependency.
@@ -51,7 +71,7 @@ The interval digest covers bytes including padding. A second digest exists only 
 
 The default database is projects.sqlite3 in the current user's Library/Application Support/GHOST directory. GHOST_STORE selects an independent local registry. IDs hash the format mode, slice index and original file contents. A nondefault traversal budget adds a namespace to this hash. Imports reuse a matching engine revision. A new revision replaces the report atomically while preserving existing notes and grants. Renaming a function or annotating an address writes only the notes table. Revocation clears a grant and preserves the local snapshot. Approval from the UI rechecks the analyzed content hash before sharing it.
 
-Each server process is one trust domain. Stdio relies on the local user's authority to launch the process. HTTP requires a bearer token and binds to IPv4 loopback. Browser-origin requests are rejected. The SDK validates Host and implements the transport. A separate database and server instance can isolate another trust domain. The default server advertises 62 read-only tools. GHOST_WRITES=1 adds five project-only annotation tools. Settings can store a loopback credential in Keychain on explicit request.
+Each server process is one trust domain. Stdio relies on the local user's authority to launch the process. HTTP requires a bearer token and binds to IPv4 loopback. Browser-origin requests are rejected. The SDK validates Host and implements the transport. A separate database and server instance can isolate another trust domain. The default server advertises 80 read-only tools. GHOST_WRITES=1 adds five project-only annotation tools. Settings can store a loopback credential in Keychain on explicit request.
 
 Read tools run on four worker threads. Each worker keeps one decoded snapshot in memory, checks the grant per request, and can be terminated on cancellation or a ten-second deadline. The main thread checks the grant again before returning a read result. Saturation returns an error so the client can retry. Tool results use structuredContent and a JSON text equivalent. HTTP request bodies are capped at 64 KiB. Tool inventory, local files and shell commands are separate capabilities. The MCP schemas accept project IDs and bounded inspection parameters.
 

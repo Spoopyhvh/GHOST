@@ -22,3 +22,5 @@ Remote MCP clients receive results outside this Mac. Revocation prevents future 
 ## Verified network denial
 
 The Lua launcher uses Node permissions with network, filesystem writes, child processes and worker creation unavailable to the parser. The launcher grants read access to its installed runtime and the selected input. The offline regression confirms that a TCP probe in this permission profile fails with ERR_ACCESS_DENIED while the real parser succeeds. Dashed input uses a pre-opened stdin stream. GhostCore has no network code. The Node permission check covers the Lua process. The user’s browser, connected clients and other installed tools have separate network permissions.
+
+Evidence and investigations have an independent sharing flag in addition to project approval. Editing a shared research record returns it to private. Authorized clients see only currently shared evidence links. The Atlas index excludes projects without a live grant and omits entries from older report revisions. JavaScript and Wasm parsers use the network-denied source helper. [Research storage and sharing](EVIDENCE.md)

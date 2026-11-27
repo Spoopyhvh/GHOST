@@ -1,3 +1,42 @@
+# GHOST 5.0 Preview implementation report
+
+The preview extends the verified 3.0 workspace in place and includes the 4.0 execution and proof checkpoint. Baseline and final tests ran on Apple M4 with macOS 27.2.1 and Node 26.13.0. The original 3.0 source is tagged ghost-3.0-audited-input. Report and project IDs remain compatible. [Baseline tests](dist/v45/baseline/checks.txt)
+
+## Delivered and verified
+
+| Capability | Scope | Verification |
+|---|---|---|
+| GhostEMU | Optional CPU lab with RX text, RW scratch and stack, ARM64 and x86-64 registers, PC breakpoints, memory watchpoints, and snapshot replay | 50 independently assembled arithmetic cases. Checked wraparound, actual register and memory changes, scratch replay and protection against writes to guest code. |
+| GhostSYM and GhostProof | Z3 bit-vector expressions, typed comparisons, assumption checks, bounded decision trees and two-project straight-line scalar proofs | Tested exact 64-bit identities, an independently checked counterexample, signed shifts, infeasible assumptions, two search orders and budget termination. Proved compatible ARM64/x86-64 return-value projections for a compiled fixture. |
+| GhostIntelligence and GhostFlow | Evidence-based behavior reports, SSA slices, observed address effects and possible control dependencies | Positive fixture coverage and unresolved-effects checks. All five tools verified on both transports. |
+| GhostEvidence and GhostInvestigation | Digest-linked observations, separately attributed notes, private-by-default hypotheses, exact revision links and restorable checkpoints | Tested persistent storage, transactional edits, stale revisions, local sharing, record and project revocation, offline mode and five read tools. |
+| GhostAtlas | Locally indexed approved snapshots, prefix search, exact byte or modeled scalar fingerprint evidence | Verified matching across two saved objects, refusal to index a private project and live withdrawal from search. |
+| GhostLens and Workbench | Filterable native SSA dependency graph, zoom and instruction navigation, tabs for language and research records | Compiled and signed final bundle. Verified the native dependency graph, its input anchors and zoom control, and private fixture save. Desktop automation timed out on the evidence dialog and later language window probe. Those interactions remain unverified. |
+| Language expansion | Lua fixed arity and Lua 5.4 array-store refinement, JavaScript lexical evidence and documented Wasm v1 subset | 18 Lua compiler chunks and 12 live listings, four new fixed-arity fixtures, 301-element Lua table, four JavaScript equivalence examples, two LLVM Wasm listing comparisons, truncation, mutation and budget tests. |
+| GhostMCP | **80 read-only tools** and the same five opt-in annotation tools | Successful calls to all 80 over stdio and bearer-authenticated HTTP. Verified HTTP 413 limit, legacy handshake and actual Codex tool invocation against an approved fixture. |
+| GhostGuard and GhostLab | Reproducible fixture and guard commands, native ASan/UBSan and CycloneDX software inventory | All **1,800 native semantic cases** passed. Native parsers and fixture suites ran under sanitizers. The inherited npm audit reported five affected dependency packages. After updating the pinned versions, npm reported zero known advisories for the resolved Node tree. |
+
+[Release regression](dist/v45/regression.txt) · [Authenticated HTTP](dist/v45/http.txt) · [Guest execution](dist/v45/emulation.txt) · [Guard and sanitizers](dist/v45/guard.txt) · [Final npm audit](dist/v45/npm-audit-final.json) · [SBOM](dist/GHOST-SBOM.cdx.json)
+
+## Performance
+
+Paired testing on the same host found Foundation's locale-sensitive ordering during JSON serialization was a measurable bottleneck. The deterministic writer reduces sorting and output allocations. Snapshot bytes matched the previous serializer on paired fixtures before the release revision bump. Existing cache hits now avoid writing unchanged reports or bytes.
+
+| Workload | 3.0 measured baseline | Optimized candidate |
+|---|---:|---:|
+| 35-instruction cold CLI, median of 20 | 13.73 ms | 9.81 ms |
+| 8,192 ARM64 instructions, median of 5 | 179.36 ms | 145.17 ms |
+| 32,768 ARM64 instructions, median of 5 | 672.86 ms | 549.25 ms |
+| Repeated save, median of 12 | 63.19 ms | 63.37 ms |
+
+Repeat-save wall time was comparable. The concurrency test measured an operational difference. A cache-hit save completed while another connection held a write transaction. One capped workload run used 76.9 MB before and 69.8 MB after. This is small-fixture and capped-input evidence. [Performance methodology](PERFORMANCE.md) · [Raw measurements](dist/v45/performance/paired.json)
+
+## Release boundaries
+
+The 5.0 label identifies a preview. The original native and Lua workflows remain supported. General guest executable loading, debugger sessions, symbolic memory and arbitrary native path exploration, full memory-aware decompilation, Python and managed bytecode, compiler signature classification, and remote investigation editing remain open. The declarative SDK is preserved. Account-side ChatGPT verification requires authorized tunnel infrastructure. [Master roadmap](MASTER_ROADMAP.md) · [Known limitations](KNOWN_LIMITATIONS.md) · [Migration](MIGRATION.md)
+
+---
+
 # GHOST 3.0 implementation report
 
 GHOST 3.0 extends the existing native macOS, C++ analyzer, CLI, SQLite and MCP components. The independently checked 2.0 source is recoverable from the gh​ost-2.0-baseline tag. The 3.0 application is ad-hoc signed for this Apple Silicon host. Tests ran on macOS 27.2.1, Apple M4, Node 26.13.0 and the installed Apple Clang and Swift toolchains. [Baseline logs](dist/v3-baseline/checks.txt)

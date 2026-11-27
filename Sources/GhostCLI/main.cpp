@@ -9,7 +9,7 @@
 #include <mach-o/dyld.h>
 #include <unistd.h>
 #include <vector>
-static int luaCLI(const char *input, const char *mode) {
+static int languageCLI(const char *input, const char *mode) {
   uint32_t size = 0;
   _NSGetExecutablePath(nullptr, &size);
   std::vector<char> path(size);
@@ -19,19 +19,24 @@ static int luaCLI(const char *input, const char *mode) {
   auto resolved = std::filesystem::canonical(path.data(), error);
   if (error)
     return 1;
-  auto launcher = resolved.parent_path() / "GhostLua";
+  const char *helper = (strcmp(mode, "javascript") == 0) ? "GhostJavaScript"
+                       : (strcmp(mode, "wasm") == 0)     ? "GhostWASM"
+                                                         : "GhostLua";
+  auto launcher = resolved.parent_path() / helper;
   execl(launcher.c_str(), launcher.c_str(), input, mode, nullptr);
-  std::cerr << "GhostLua launcher unavailable next to GhostCLI\n";
+  std::cerr << "Language launcher unavailable next to GhostCLI\n";
   return 1;
 }
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--lua") == 0)
-    return luaCLI(argv[2], "lua");
+    return languageCLI(argv[2], "lua");
   if (argc >= 3 &&
-      (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0))
-    return luaCLI(argv[1], argv[2]);
+      (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0 ||
+       strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0))
+    return languageCLI(argv[1], argv[2]);
   if (argc < 2 || argc > 5) {
-    std::cerr << "usage: GhostCLI FILE|- [auto|arm64|x86_64|x86|lua|luau] "
+    std::cerr << "usage: GhostCLI FILE|- "
+                 "[auto|arm64|x86_64|x86|lua|luau|javascript|wasm] "
                  "[slice-index] "
                  "[instruction-budget]\n";
     return 2;

@@ -1,5 +1,17 @@
 # Known limitations
 
+## GHOST 5.0 Preview
+
+- GhostEMU's Unicorn lab accepts only the two checked-in arithmetic fixtures. General executable loading, guest OS models, device I/O, arbitrary dynamic memory and remote emulation sessions remain open.
+- GhostProof supports bounded pure expressions and straight-line scalar return projections with explicit carrier matching. GhostSYM explores authored decision trees. General loop and symbolic memory reasoning, state merging and unrestricted interprocedural proof remain open.
+- GhostFlow reports observed SSA value dependencies and possible control influence. Memory evidence is bounded to promoted slots and observed address references. General alias and interprocedural taint analysis remain open.
+- GhostEvidence and GhostInvestigation accept local, attributed changes. MCP readers require approved projects and individually shared records. Remote writes, authentication of human attribution labels and multi-client identity management remain open.
+- Atlas searches indexed native names and exact or modeled fingerprints. It does not infer an exact compiler from symbol patterns. Generic semantics, compiler-family matching, library signature data and language evidence expansion remain open.
+- JavaScript and WebAssembly support is experimental. JavaScript resolves selected lexical declarations and folds pure literals. Wasm supports a documented static subset. Python, managed bytecode, Luau and authorized live debugging remain open.
+- Dependency navigation and a private save passed desktop smoke. The evidence sheet compiled and its local and MCP interfaces passed, while the UI automation timed out during its interaction check. A live ChatGPT connection remains unverified.
+
+
+
 ## GHOST 3.0 coverage
 
 - GhostLua parses common Lua 5.1–5.4 and LuaJIT source syntax. Lua 5.4 cleanup flow, Luau, dynamic metatable behavior, general label resolution and runtime dispatch targets remain outside the model. The simplifier folds proven pure expressions and records conservative edits. It does not model allocation timing or debug hooks.

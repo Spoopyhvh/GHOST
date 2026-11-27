@@ -16,7 +16,9 @@ struct Preferences: View {
           Text("System").tag("System")
         }
         Picker("Next file", selection: $studio.rawMode) {
-          ForEach(["auto", "arm64", "x86_64", "x86", "lua", "luau"], id: \.self) { Text($0) }
+          ForEach(
+            ["auto", "arm64", "x86_64", "x86", "lua", "luau", "javascript", "wasm"], id: \.self
+          ) { Text($0) }
         }
         Picker("Instruction budget per traversal", selection: $studio.instructionBudget) {
           ForEach([8192, 32768, 65536], id: \.self) { Text(String($0)).tag($0) }

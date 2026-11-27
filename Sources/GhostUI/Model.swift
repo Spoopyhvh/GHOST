@@ -76,6 +76,7 @@ struct Report: Decodable {
   let notes: [Note]?
   let xrefs: [Ref]
   let lua: LuaSnapshot?
+  let language: LanguageSnapshot?
 }
 struct Project: Codable, Identifiable {
   let id, name: String
@@ -181,10 +182,12 @@ private struct PrivacyState: Decodable { let offline: Bool }
     let job = AnalysisJob()
     parser = job
     let token = UUID()
-    let languageExtensions = ["lua", "luac", "ljbc"]
+    let languageExtensions = [
+      "lua": "lua", "luac": "lua", "ljbc": "lua", "js": "javascript",
+      "mjs": "javascript", "cjs": "javascript", "wasm": "wasm",
+    ]
     let mode =
-      rawMode == "auto" && languageExtensions.contains(url.pathExtension.lowercased())
-      ? "lua" : rawMode
+      rawMode == "auto" ? languageExtensions[url.pathExtension.lowercased()] ?? "auto" : rawMode
     let index = slice
     let budget = instructionBudget
     generation = token
@@ -235,6 +238,10 @@ private struct PrivacyState: Decodable { let offline: Bool }
         if let lua = r.lua {
           log(
             "\(url.lastPathComponent) · \(lua.functions?.count ?? 0) Lua prototypes · \(lua.info.status ?? "unknown")"
+          )
+        } else if let language = r.language {
+          log(
+            "\(url.lastPathComponent) · \(language.functions.count) functions · \(language.info.status)"
           )
         } else {
           log(

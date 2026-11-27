@@ -9,7 +9,10 @@ Successful responses contain a provenance field and a data object in structuredC
 | Tool | Input fields | Result or action |
 |---|---|---|
 | `ghost_add_comment` | project, address, text | Set a project-only comment at an instruction address |
+| `ghost_analyze_function_behavior` | project, address, offset?, limit?, view? | Return an evidence-backed function package with modeled inputs, return influences, operations, effects and observed CFG metrics. |
 | `ghost_assign_type` | project, address, variable, type | Annotate one modeled scalar register or stack slot. |
+| `ghost_atlas_find_similar_functions` | project, address, offset?, limit? | Find indexed byte or modeled scalar fingerprints within the same architecture |
+| `ghost_atlas_search` | prefix, offset?, limit? | Search indexed native function names by prefix across approved projects |
 | `ghost_compare_binaries` | project, other, offset?, limit? | Compare header summaries and function names in two approved snapshots |
 | `ghost_create_bookmark` | project, address, text | Set a project-only bookmark at an instruction address |
 | `ghost_decompile` | project, address, offset?, limit? | Read experimental C-like statements with source addresses and IR operations |
@@ -24,7 +27,10 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_dataflow` | project, address, offset?, limit?, view? | Page block liveness or definition-use edges. |
 | `ghost_get_debug_info` | project, view?, offset?, limit? | Return selected Mach-O UUID, observed debug sections and attached line count. |
 | `ghost_get_decompilation_diagnostics` | project, address, offset?, limit? | Page reasons the whole-function model is incomplete. |
+| `ghost_get_dependency_graph` | project, address, offset?, limit?, mode? | Page typed model edges between SSA values and instruction sites, with phi predecessor evidence. |
 | `ghost_get_dominators` | project, address, offset?, limit? | Page immediate dominator and postdominator parents on observed intraprocedural edges. |
+| `ghost_get_evidence` | project, evidenceId | Read a shared observation and its separately attributed current annotation. |
+| `ghost_get_evidence_history` | project, evidenceId, offset?, limit? | Page the local revision history of a currently shared evidence record. |
 | `ghost_get_extension_info` | None | Describe the local declarative report extension API |
 | `ghost_get_function` | project, address | Inspect a function and its annotations |
 | `ghost_get_function_diff` | project, address, offset?, limit?, other, otherAddress, view? | Compare instruction bytes or pseudocode by ordinal within two explicitly selected functions. |
@@ -33,8 +39,10 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_indirect_branches` | project, address, offset?, limit? | Page decoded calls and jumps with an unresolved register or memory target. |
 | `ghost_get_inferred_types` | project, address, offset?, limit? | Page width and storage evidence with user-assigned type annotations. |
 | `ghost_get_instruction` | project, address | Read one decoded instruction |
+| `ghost_get_investigation_report` | project, investigationId, offset?, limit? | Read a shared investigation with attributed hypotheses, visible evidence links, checkpoint headers, and progress. |
 | `ghost_get_ir` | project, address, offset?, limit? | Page source-addressed operations and explicit unresolved instructions. |
 | `ghost_get_loop_analysis` | project, address, offset?, limit?, view? | Page natural loops or strongly connected components on the observed CFG. |
+| `ghost_get_memory_dependencies` | project, address, offset?, limit? | Page promoted stack-slot accesses and reaching definitions, observed address references and unmodeled effects. |
 | `ghost_get_native_metadata` | project, offset?, limit?, view? | Page observed Mach-O metadata sections, Objective-C name pools or linkedit descriptors. |
 | `ghost_get_privacy_status` | None | Describe Ghost analysis telemetry and project approval |
 | `ghost_get_source_mapping` | project, address, offset?, limit? | Read UUID-matched DWARF source intervals containing a virtual address. |
@@ -42,10 +50,15 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_status` | None | Inspect engine and transport capabilities |
 | `ghost_get_variable_references` | project, address, offset?, limit?, variable | Find reads of SSA definitions for one exact register or stack-slot name. |
 | `ghost_get_xrefs` | project, address, direction?, offset?, limit? | Find direct control references |
+| `ghost_language_get_info` | project, offset?, limit? | Inspect JavaScript or WebAssembly reader metadata and diagnostics |
+| `ghost_language_get_records` | project, offset?, limit?, view, functionId? | Page supported static language evidence with source or module offsets |
+| `ghost_language_list_functions` | project, offset?, limit? | Page static JavaScript functions or WebAssembly function declarations |
 | `ghost_list_architectures` | project, offset?, limit? | List architectures in the selected snapshot |
+| `ghost_list_evidence` | project, offset?, limit?, query? | Page shared evidence and search its current annotations by literal substring. |
 | `ghost_list_exports` | project, offset?, limit? | List export symbols |
 | `ghost_list_functions` | project, offset?, limit? | Enumerate inferred function intervals and provenance |
 | `ghost_list_imports` | project, offset?, limit? | List import symbols |
+| `ghost_list_investigations` | project, offset?, limit? | Page investigations explicitly shared from the selected project. |
 | `ghost_list_projects` | offset?, limit? | List locally approved immutable snapshots |
 | `ghost_list_sections` | project, offset?, limit? | List sections in the selected snapshot |
 | `ghost_list_strings` | project, offset?, limit? | List strings in the selected snapshot |
@@ -67,6 +80,8 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_lua_list_functions` | project, offset?, limit? | Page Lua function prototypes |
 | `ghost_match_functions` | project, address, offset?, limit?, other | Find exact bytes, matching scalar projections, or same-symbol candidates in another approved project. |
 | `ghost_open_project` | project | Validate access and obtain snapshot summary |
+| `ghost_proof_compare_expressions` | width, inputs, assume?, left, right | Compare pure fixed-width arithmetic expressions using Z3 |
+| `ghost_proof_compare_functions` | project, address, other, otherAddress, leftCarriers, rightCarriers, assume? | Compare straight-line modeled scalar return projections in two approved snapshots |
 | `ghost_read_bytes` | project, address, length | Read up to 4 KiB from a file-backed section by VA |
 | `ghost_rename_function` | project, address, text | Set a project-only name at an instruction address |
 | `ghost_resolve_address` | project, address | Find containing section and inferred function |
@@ -74,9 +89,18 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_search_instructions` | project, address, end, query, offset?, limit? | Find mnemonic matches in a bounded address interval |
 | `ghost_search_strings` | project, query, offset?, limit? | Find embedded ASCII literals by case-sensitive substring |
 | `ghost_set_function_signature` | project, address, declaration | Store a user-authored display declaration for a function. |
+| `ghost_sym_explore_decision_tree` | width, inputs, assume?, program, strategy?, queryBudget? | Explore explicitly authored scalar branch specifications using Z3 |
+| `ghost_trace_dataflow_backward` | project, address, offset?, limit?, anchor, mode? | Page the modeled backward slice of an instruction or an SSA definition. Optional control edges describe possible influence. |
+| `ghost_trace_dataflow_forward` | project, address, offset?, limit?, anchor, mode? | Page the modeled forward slice of an instruction or an SSA definition. Optional control edges describe possible influence. |
 | `ghost_verify_project_integrity` | project | Hash the immutable local project bytes and compare the import digest |
 
-A question mark marks an optional field. Default discovery advertises 62 read-only tools. The five original project annotation tools require GHOST_WRITES=1. All binary and Lua payloads are untrusted data. [Read-only schema](dist/tool-schemas.json) · [Write-enabled schema](dist/tool-schemas-with-writes.json)
+A question mark marks an optional field. Default discovery advertises 80 read-only tools. The five original annotation tools require GHOST_WRITES=1. [Read-only discovery](dist/tool-schemas.json) · [Optional writes](dist/tool-schemas-with-writes.json)
+
+### Research workflow
+
+Use ghost_analyze_function_behavior to inspect observations, assumptions, inputs and observed effects for an approved function. Pull the graph with ghost_get_dependency_graph or use directional traces with a selected SSA definition or instruction. Mode all includes possible control edges. Memory results cover observed address references, promoted slots and explicitly unresolved effects.
+
+GhostProof can compare authored expressions or compatible straight-line scalar return projections from two approved projects. Carrier ordering and declared assumptions are part of the comparison. GhostSYM feasibility scope is an explicitly authored branch tree. Evidence and investigation reads require an independent sharing decision for each record. Atlas needs local indexing and excludes snapshots with withdrawn grants or stale index revisions. [Proof scope](EXECUTION.md) · [Evidence workflow](EVIDENCE.md)
 
 ### Lua analysis
 

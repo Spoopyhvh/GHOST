@@ -10,6 +10,6 @@ with tempfile.TemporaryDirectory() as folder:
                 result=json.loads(p.stdout.readline())['result']
                 if m['id']==1:
                     assert result['protocolVersion']=='2025-11-25' and 'tools' in result['capabilities']
-                else:assert len(result['tools'])==62
+                else:assert len(result['tools'])==80
         print('Passed 2025-11-25 initialization, capabilities and discovery')
     finally:p.terminate();p.wait(timeout=5)
