@@ -147,7 +147,7 @@ function parseSource(source, dialect, tokens) {
   return { tree, attributes };
 }
 
-function flatten(tree) {
+function flatten(tree, autoDialect) {
   const rows = new Map(),
     items = [];
   const work = [
@@ -168,6 +168,15 @@ function flatten(tree) {
     for (const key of ["name", "operator", "indexer", "isLocal"])
       if (node[key] !== undefined)
         row[key] = key === "name" ? display(node[key]) : node[key];
+    // In 5.1 the backslash preceding x, z or u is discarded. Newer
+    // dialects assign meanings to those escapes. Keep the spelling as evidence.
+    if (autoDialect && node.type === "StringLiteral" && !node.raw.startsWith("[")) {
+      const escapes = node.raw.match(/\\[\s\S]/g) ?? [];
+      if (escapes.some((escape) => ["x", "z", "u"].includes(escape[1]))) {
+        node.dialectDependent = true;
+        row.dialectDependent = true;
+      }
+    }
     if (node.type === "StringLiteral" && node.raw.startsWith("[")) {
       // Lua normalizes interior long-bracket newlines. The parser preserves raw bytes.
       node.value = node.value.replace(/\r\n|\n\r|\r/g, "\n");
@@ -286,8 +295,15 @@ export function analyzeSource(bytes, { version = "auto" } = {}) {
     try {
       const { tree, attributes } = parseSource(source, dialect, tokens);
       const diagnostics = [];
-      const { rows, items, hasGoto } = flatten(tree);
+      const { rows, items, hasGoto } = flatten(tree, version === "auto");
       const semantic = inspectScopes(tree, rows, dialect, attributes);
+      const ambiguousEscapes = items.some(({ row }) => row.dialectDependent);
+      if (ambiguousEscapes) {
+        diagnostics.push({
+          severity: "warning", kind: "dialect",
+          message: "String escapes have different meanings across Lua versions. String previews use the selected parser dialect. Choose the source version to enable simplification.",
+        });
+      }
       if (hasGoto) {
         diagnostics.push({
           severity: "warning",
@@ -304,7 +320,9 @@ export function analyzeSource(bytes, { version = "auto" } = {}) {
             "Local attributes are recorded. To-be-closed cleanup paths and const-assignment errors are not modeled.",
         });
       }
-      let edited = simplify(source, items, rows, semantic.bindings, hasGoto);
+      let edited = ambiguousEscapes
+        ? { source, transformations: [] }
+        : simplify(source, items, rows, semantic.bindings, hasGoto);
       if (edited.transformations.length > 0) {
         try {
           // A second static parse detects token-boundary or grammar changes.

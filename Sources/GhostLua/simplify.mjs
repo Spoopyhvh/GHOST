@@ -23,7 +23,7 @@ export function valueOf(node, depth = 0) {
     case "BooleanLiteral":
       return node.value;
     case "StringLiteral":
-      return node.value?.length <= maxString ? node.value : notKnown;
+      return !node.dialectDependent && node.value?.length <= maxString ? node.value : notKnown;
     case "NumericLiteral":
       // Avoid rounding, integer/float type changes, locale and dialect-specific suffixes.
       return /^\d+$/.test(node.raw) && safeInteger(node.value)
