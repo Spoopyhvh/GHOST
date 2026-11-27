@@ -116,7 +116,15 @@ static void macho(Image &m) {
       Str kind = (type & 14) == 0                  ? "import"
                  : (type & 14) == 14 && (type & 1) ? "export"
                                                    : "local";
-      m.symbols.push_back({name, kind, va});
+      auto code = Symbol::Code::excluded;
+      U sectionIndex = r.num(p + 5, 1);
+      if ((type & 14) == 14 && sectionIndex &&
+          sectionIndex <= m.sections.size()) {
+        const auto &owner = m.sections[sectionIndex - 1];
+        if (owner.exec && va >= owner.va && va - owner.va < owner.fileSize)
+          code = Symbol::Code::candidate;
+      }
+      m.symbols.push_back({name, kind, va, code});
     }
   }
   if (starts) {
@@ -150,6 +158,7 @@ static void elf(Image &m) {
   require(order == 1 || order == 2, "invalid ELF byte order");
   r.big = order == 2;
   m.format = "ELF64";
+  const bool relocatable = r.num(16, 2) == 1;
   auto machine = r.num(18, 2);
   m.arch = machine == 183   ? "arm64"
            : machine == 62  ? "x86_64"
@@ -211,13 +220,29 @@ static void elf(Image &m) {
         }
         U info = r.num(record + 4, 1), index = r.num(record + 6, 2),
           va = r.num(record + 8, 8);
-        if ((info & 15) == 2 && index)
-          m.starts.emplace(va, "ELF STT_FUNC");
+        auto code = Symbol::Code::excluded;
+        if (index && index < count) {
+          U owner = table + index * stride;
+          U start = r.num(owner + 16, 8), length = r.num(owner + 32, 8);
+          if (relocatable) {
+            // ET_REL values are offsets within the symbol's own section.
+            require(va <= UINT64_MAX - start, "ELF symbol address overflow");
+            va += start;
+          }
+          if ((r.num(owner + 8, 8) & 4) && va >= start && va - start < length) {
+            if ((info & 15) == 2) {
+              code = Symbol::Code::function;
+              m.starts.emplace(va, "ELF STT_FUNC");
+            } else if ((info & 15) == 0 && (info >> 4) != 0) {
+              code = Symbol::Code::candidate;
+            }
+          }
+        }
         m.symbols.push_back({label,
                              index == 0    ? "import"
                              : (info >> 4) ? "export"
                                            : "local",
-                             va});
+                             va, code});
       }
     }
     if (type == 4 || type == 9) {
@@ -226,7 +251,7 @@ static void elf(Image &m) {
                   bytes / step <= 65536 - m.relocations.size(),
               "invalid ELF relocation table");
       r.range(fo, bytes);
-      if (r.num(16, 2) == 1) {
+      if (relocatable) {
         U dest = r.num(p + 44, 4);
         require(dest < count, "invalid ELF relocation section");
         U header = table + dest * stride, offset = r.num(header + 24, 8),

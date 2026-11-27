@@ -270,10 +270,11 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
         immediate(args.back())) {
       U count = std::stoull(args.back().substr(1));
       if (!arm || count < op.valueBits) {
-        op.flagsClobbered = !arm;
+        const U effectiveCount = count % op.valueBits;
+        op.flagsClobbered = !arm && effectiveCount != 0;
         return set(shift->second, args[0],
                    {arm ? args[1] : args[0],
-                    "#" + std::to_string(count % op.valueBits)});
+                    "#" + std::to_string(effectiveCount)});
       }
     }
   }

@@ -32,7 +32,10 @@ struct Decoder {
                       : riscv ? CS_ARCH_RISCV
                       : arm64 ? CS_ARCH_ARM64
                               : CS_ARCH_X86;
-    unsigned bits = m.file.big ? CS_MODE_BIG_ENDIAN : CS_MODE_LITTLE_ENDIAN;
+    // A64 instructions have fixed little-endian encoding even under a
+    // big-endian data ABI. The image reader still uses the file byte order.
+    unsigned bits =
+        m.file.big && !arm64 ? CS_MODE_BIG_ENDIAN : CS_MODE_LITTLE_ENDIAN;
     if (x86)
       bits |= m.arch == "x86" ? CS_MODE_32 : CS_MODE_64;
     if (m.arch == "thumb")
@@ -288,10 +291,15 @@ Analysis analyze(const Image &m, unsigned limit) {
   require(raw, "decoder allocation failed");
   auto cleanup = [](cs_insn *p) { cs_free(p, 1); };
   std::unique_ptr<cs_insn, decltype(cleanup)> item(raw, cleanup);
-  std::map<U, Str> names, starts = m.starts;
-  for (auto &s : m.symbols)
-    if (s.kind != "import")
-      names[s.va] = s.name;
+  std::map<U, const Symbol *> names;
+  auto starts = m.starts;
+  for (const auto &s : m.symbols) {
+    if (s.kind == "import" || s.code == Symbol::Code::excluded)
+      continue;
+    auto &name = names[s.va];
+    if (!name || name->code != Symbol::Code::function)
+      name = &s;
+  }
   if (m.hasEntry)
     starts.emplace(m.entry, "entry point");
   std::map<U, U> regions;
@@ -347,7 +355,7 @@ Analysis analyze(const Image &m, unsigned limit) {
       continue;
     a.funcs.push_back({va,
                        std::prev(region)->second,
-                       names.contains(va) ? names.at(va) : "",
+                       names.contains(va) ? names.at(va)->name : "",
                        source,
                        {}});
   }

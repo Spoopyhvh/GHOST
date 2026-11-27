@@ -52,8 +52,10 @@ struct Section {
   unsigned permissions;
 };
 struct Symbol {
+  enum class Code { candidate, function, excluded };
   Str name, kind;
   U va;
+  Code code = Code::candidate;
 };
 struct Image {
   Reader file;
