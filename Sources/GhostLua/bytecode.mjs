@@ -79,7 +79,8 @@ const uv = (index) => ({ kind: "upvalue", index });
 const rk = (index) => (index >= 256 ? constant(index - 256) : reg(index));
 
 function compatibleReturnFrame(fn, i) {
-  return !i.fields.k && i.fields.c === (fn.variadic ? fn.parameters + 1 : 0);
+  return (!i.fields.k || (fn.frameEffects.mayCaptureStack && !fn.frameEffects.mayRunCloseMetamethod)) &&
+    i.fields.c === (fn.variadic ? fn.parameters + 1 : 0);
 }
 
 function compatibleTailFrame(fn, i, instructions, modern) {
@@ -125,6 +126,11 @@ function decodeStock(fn, functions, version) {
   }
   let skip = 0;
   let previous = null;
+  fn.frameEffects = {
+    mayCaptureStack: before52 ? fn.children.length > 0 : fn.children.some(id =>
+      functions.get(id)?.upvalues.some(descriptor => descriptor.mode === "stack")),
+    mayRunCloseMetamethod: modern && instructions.some(i => i.opcode === "TBC" || i.opcode === "TFORPREP"),
+  };
   for (const i of instructions) {
     const {
       pc,
@@ -148,8 +154,12 @@ function decodeStock(fn, functions, version) {
           i.semantics = "unresolved";
       } else {
         i.operands = [imm(before52 ? Number.parseInt(i.raw, 16) : ax)];
-        if (!before52 && table[i.opcodeNumber] !== "EXTRAARG")
+        if (!before52 && table[i.opcodeNumber] !== "EXTRAARG") {
           i.semantics = "unresolved";
+          previous.invalidAuxiliaryPc = pc;
+          previous.ir = null;
+          previous.semantics = "unresolved";
+        }
       }
       skip--;
       continue;
@@ -389,11 +399,14 @@ function decodeStock(fn, functions, version) {
           });
         }
       }
-    } else if (m === "RETURN0")
+    } else if (m === "CLOSE" && !fn.frameEffects.mayRunCloseMetamethod && a < fn.maxStack)
+      set([reg(a)], { operation: "close-upvalues", fromRegister: a, inputs: [], outputs: [] });
+    else if (m === "RETURN0")
       set([], { operation: "return", inputs: [], outputs: [] });
     else if (m === "RETURN" || m === "RETURN1") {
       const count = m === "RETURN1" ? 1 : b - 1;
-      if (count >= 0 && a + count <= fn.maxStack && (!modern || !k)) {
+      if (count >= 0 && a + count <= fn.maxStack &&
+          (!modern || m === "RETURN1" || compatibleReturnFrame(fn, i))) {
         const inputs = registers(a, count);
         set(inputs, { operation: "return", inputs, outputs: [] });
       }
@@ -417,7 +430,11 @@ function decodeStock(fn, functions, version) {
       i.successors = [edge(target, "jump")];
       i.operands = [imm(target)];
       if (modern || before52 || a === 0) i.semantics = "modeled";
-      else i.operands.push(reg(a - 1));
+      else {
+        i.operands.push(reg(a - 1));
+        i.ir = { operation: "close-upvalues", fromRegister: a - 1, inputs: [], outputs: [] };
+        i.semantics = "modeled";
+      }
     } else if (m === "FORPREP" && modern)
       i.successors = [edge(next, "body"), edge(next + bx + 1, "skip-loop")];
     else if (m === "FORPREP" || m === "TFORPREP")
@@ -512,10 +529,23 @@ function decodeJit(fn, formatVersion, flags) {
       i.semantics = "modeled";
     };
     if (m === "MOV") assignment("copy", [reg(d)]);
+    if (m === "UCLO") {
+      i.ir = { operation: "close-upvalues", fromRegister: a, inputs: [], outputs: [] };
+      i.semantics = "modeled";
+    }
+    if (m === "KNIL" && d >= a && d < fn.maxStack) {
+      i.ir = { operation: "nil", inputs: [], outputs: registers(a, d - a + 1) };
+      i.semantics = "modeled";
+    }
     if (m === "KSHORT") assignment("integer", [operands.at(-1)]);
     if (m === "KSTR" || m === "KNUM") assignment("constant", [operands.at(-1)]);
     if (m === "KPRI" && d <= 2)
       assignment(d === 0 ? "nil" : "boolean", d === 0 ? [] : [imm(d === 2)]);
+    if (m === "TNEW") assignment("new-table", []);
+    if (m === "TSETV") {
+      i.ir = { operation: "set-index", inputs: [operands[1], operands[2], operands[0]], outputs: [] };
+      i.semantics = "modeled";
+    }
     if (m === "UGET") assignment("read-upvalue", [uv(d)]);
     if (m === "FNEW") {
       const child = fn.constants[d];
@@ -564,6 +594,55 @@ function activeLocals(locals, maxStack) {
       active.delete(ends[end++]);
     return active.size <= maxStack ? [...active] : null;
   };
+}
+
+function describeSignature(fn) {
+  const entryLocals = activeLocals(fn.locals, fn.maxStack)(0);
+  fn.nameOrigin = "synthetic";
+  fn.signature = {
+    parameters: Array.from({ length: fn.parameters }, (_, index) => {
+      const raw = entryLocals?.[index]?.name;
+      const name = raw?.slice(0, 96) || null;
+      return {
+        index, name, displayName: name || "R" + index,
+        nameOrigin: name ? "debug-local" : "synthetic-register",
+        ...(raw?.length > 96 ? { nameTruncated: true } : {}),
+      };
+    }),
+    variadic: fn.variadic,
+    provenance: "prototype header and entry debug local table",
+  };
+  for (const descriptor of fn.upvalues) {
+    descriptor.nameOrigin = descriptor.name ? "debug-upvalue" : "synthetic-slot";
+    descriptor.displayName = descriptor.name?.slice(0, 96) || "U" + descriptor.index;
+  }
+}
+
+// These are instruction pairs, not inferred source regions. Loop conversion,
+// overflow, numeric subtype and error behavior remain dialect-specific.
+function annotateNumericLoops(fn, version, jit) {
+  const blocks = new Map(fn.cfg.nodes.map(block => [block.id, block]));
+  for (const init of fn.instructions) {
+    if (init.opcode !== (jit ? "FORI" : "FORPREP") || init.invalid) continue;
+    const base = init.fields.a;
+    if (base + 3 >= fn.maxStack) continue;
+    const hasEntryTest = jit || version === "5.4";
+    const target = init.successors.find(edge =>
+      edge.kind === (jit ? "loop" : hasEntryTest ? "skip-loop" : "loop-init"))?.target;
+    const latch = fn.instructions[hasEntryTest ? target - 1 : target];
+    const bodyPc = init.pc + 1;
+    if (!latch || latch.invalid || latch.pc < bodyPc || latch.fields.a !== base ||
+        latch.opcode !== (jit ? "FORL" : "FORLOOP") ||
+        !latch.successors.some(edge => edge.target === bodyPc) ||
+        !latch.successors.some(edge => edge.target === latch.pc + 1)) continue;
+    init.numericLoop = {
+      kind: "numeric-for", initPc: init.pc, initOffset: init.offset, bodyPc,
+      latchPc: latch.pc, latchOffset: latch.offset, exitPc: latch.pc + 1,
+      initialRegister: base, limitRegisterAtEntry: base + 1, stepRegister: base + 2,
+      iterationRegister: base + 3, provenance: "paired numeric-for VM instructions",
+    };
+    blocks.get(init.block).numericLoop = init.numericLoop;
+  }
 }
 
 function annotateCaptures(fn, functions, version, budget, diagnostic) {
@@ -846,15 +925,19 @@ function liftTuples(fn, effect) {
     // unrelated stack top. This models observable tuples, not stack capacity.
     const incoming =
       open &&
-      open.producerPc === i.pc - 1 &&
       previous.successors.length === 1 &&
-      previous.successors[0].kind === "next" &&
+      (previous.successors[0].kind === "next" ||
+        (previous.opcode === "UCLO" && previous.ir?.operation === "close-upvalues")) &&
       previous.successors[0].target === i.pc &&
       predecessors[i.pc] === 1
         ? open
         : null;
     open = null;
-    if (i.auxiliary || i.ir || i.fields.a >= fn.maxStack) continue;
+    if (i.invalid || i.auxiliary) continue;
+    // LuaJIT's UCLO closes cells without calling Lua or altering MULTRES.
+    // Carry the tuple only across a contiguous, unique control-flow path.
+    if (i.opcode === "UCLO" && i.ir?.operation === "close-upvalues") open = incoming;
+    if (i.ir || i.fields.a >= fn.maxStack) continue;
     const ir = effect(i, incoming);
     if (!ir) continue;
     i.ir = ir;
@@ -889,7 +972,7 @@ function listing(instructions) {
     const address = "0x" + offset.toString(16);
     let text;
     if (
-      opcode === "JMP" &&
+      opcode === "JMP" && !ir &&
       i.semantics === "modeled" &&
       i.successors.length === 1
     )
@@ -899,7 +982,10 @@ function listing(instructions) {
     else if (ir) {
       const output = ir.outputs.map(fmt).join(", ");
       const input = ir.inputs.map(fmt);
-      if (ir.operation === "return")
+      if (ir.operation === "close-upvalues") {
+        text = "close open upvalues at R" + ir.fromRegister + " and above";
+        if (i.successors[0]?.kind === "jump") text += "; goto L" + i.successors[0].target;
+      } else if (ir.operation === "return")
         text = "return" + (input.length ? " " + input.join(", ") : "");
       else if (ir.operation === "tail-call")
         text =
@@ -982,6 +1068,7 @@ function listing(instructions) {
           " = " +
           input.join(" " + arithmetic.get(ir.operation.toUpperCase()) + " ");
       else text = output + " = " + input[0];
+      if (ir.closeFromRegister === 0) text += " [close frame upvalues on exit]";
       if (i.successors.length === 1 && i.successors[0].kind === "skip-next")
         text += "; goto L" + i.successors[0].target;
     } else {
@@ -1036,6 +1123,7 @@ export function analyzeBytecode(bytes) {
   const captureBudget = { remaining: 16384 };
   for (const fn of result.functions) {
     const diagnostic = (i, message) => {
+      i.invalid = true;
       if (diagnostics.length < 128)
         diagnostics.push({
           function: fn.id,
@@ -1053,6 +1141,8 @@ export function analyzeBytecode(bytes) {
         diagnostic(i, "unknown opcode " + i.opcodeNumber);
       if (i.missingFallback)
         diagnostic(i, "arithmetic missing its metamethod fallback");
+      if (i.invalidAuxiliaryPc !== undefined)
+        diagnostic(i, "required EXTRAARG is invalid at L" + i.invalidAuxiliaryPc);
       if (
         i.truncatedAuxiliary ||
         (i.auxiliary && i.semantics === "unresolved")
@@ -1069,15 +1159,15 @@ export function analyzeBytecode(bytes) {
               : operand.pool === "numeric"
                 ? "num"
                 : "k") + operand.index;
-          if (constants.has(id))
-            xrefs.push({
+          if (constants.has(id)) {
+            if (!i.invalid) xrefs.push({
               function: fn.id,
               pc: i.pc,
               offset: i.offset,
               kind: "constant",
               target: id,
             });
-          else {
+          } else {
             diagnostic(i, "constant " + id + " is outside its pool");
             i.ir = null;
             i.semantics = "unresolved";
@@ -1113,11 +1203,18 @@ export function analyzeBytecode(bytes) {
       i.ir = null;
       i.semantics = "unresolved";
     });
+    describeSignature(fn);
+    annotateNumericLoops(fn, version, jit);
     annotateCaptures(fn, functions, version, captureBudget, diagnostic);
     const tupleEffect = stock
       ? (i, incoming) => stockTupleEffect(fn, i, incoming, version === "5.4")
       : (i, incoming) => jitTupleEffect(fn, i, incoming, result.flags & 8 ? 2 : 1);
     liftTuples(fn, tupleEffect);
+    for (const i of fn.instructions) {
+      if (stock && fn.frameEffects.mayCaptureStack &&
+          (i.ir?.operation === "return" || i.ir?.operation === "tail-call") &&
+          (version !== "5.4" || i.fields.k)) i.ir.closeFromRegister = 0;
+    }
     fn.pseudocode = listing(fn.instructions);
     const known = new Map();
     let activeBlock = null;
