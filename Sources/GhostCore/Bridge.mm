@@ -1,6 +1,7 @@
 #include "GhostCore.h"
 #include "Lift.hpp"
 #include "Semantics.hpp"
+#include "SnapshotJSON.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #import <Foundation/Foundation.h>
 #include <cstdlib>
@@ -454,11 +455,7 @@ extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
     } catch (const std::exception &e) {
       result = @{@"error" : str(e.what())};
     }
-    NSData *json =
-        [NSJSONSerialization dataWithJSONObject:result
-                                        options:NSJSONWritingSortedKeys
-                                          error:nil];
-    return json ? strndup((const char *)json.bytes, json.length) : nullptr;
+    return SnapshotJSON::encode(result);
   }
 }
 void ghost_free(char *p) { free(p); }
