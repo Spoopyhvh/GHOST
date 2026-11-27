@@ -104,10 +104,16 @@ export function approve(
     throw Error("The file has changed. Open it again before approving.");
   const cached = db
     .prepare(
-      "UPDATE projects SET approved=max(approved,?),source_hash=? WHERE id=? AND json_extract(info,'$.engineRevision')=? AND source_hash=?",
+      "SELECT approved FROM projects WHERE id=? AND json_extract(info,'$.engineRevision')=? AND source_hash=?",
     )
-    .run(Number(share), sourceHash, id, revision, sourceHash);
-  if (cached.changes) return id;
+    .get(id, revision, sourceHash);
+  if (cached) {
+    if (share && !cached.approved)
+      db.prepare(
+        "UPDATE projects SET approved=1 WHERE id=? AND approved=0",
+      ).run(id);
+    return id;
+  }
   const cli = fileURLToPath(new URL("../dist/GhostCLI", import.meta.url));
   const job = spawnSync(cli, ["-", mode, slice, budget], {
     input: bytes,
