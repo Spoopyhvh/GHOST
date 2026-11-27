@@ -1,0 +1,304 @@
+#include "GhostCore.h"
+#include "Lift.hpp"
+#include "Semantics.hpp"
+#include <CommonCrypto/CommonDigest.h>
+#import <Foundation/Foundation.h>
+using namespace ghost;
+static NSString *str(const Str &s) {
+  return [NSString stringWithUTF8String:s.c_str()];
+}
+static NSString *hex(U v) {
+  return
+      [NSString stringWithFormat:@"0x%llx", static_cast<unsigned long long>(v)];
+}
+static NSMutableArray *list() { return [NSMutableArray array]; }
+static NSDictionary *snapshot(const Image &m, const Analysis &a,
+                              unsigned budget) {
+  auto sections = list(), symbols = list(), ins = list(), functions = list(),
+       strings = list(), libs = list(), archs = list(), refs = list();
+  std::map<U, const Ins *> byEnd;
+  size_t scanBudget = 32 * 1024 * 1024;
+  for (auto &s : m.sections) {
+    [sections addObject:@{
+      @"name" : str(s.name),
+      @"segment" : str(s.segment),
+      @"address" : hex(s.va),
+      @"size" : hex(s.size),
+      @"offset" : hex(s.offset + m.sliceOffset),
+      @"fileSize" : hex(s.fileSize),
+      @"permissions" : @(s.permissions),
+      @"code" : @(s.exec)
+    }];
+    if (s.exec ||
+        !(s.name == "__cstring" || s.name == ".rodata" || s.name == ".rdata"))
+      continue;
+    auto bytes = m.file.range(s.offset, std::min<U>(scanBudget, s.fileSize));
+    scanBudget -= bytes.size();
+    size_t begin = 0;
+    for (size_t i = 0; i < bytes.size() && strings.count < 4096; i++) {
+      if (bytes[i] >= 32 && bytes[i] < 127)
+        continue;
+      if (bytes[i] == 0 && i - begin >= 4)
+        [strings addObject:@{
+          @"address" : hex(s.va + begin),
+          @"text" : str(m.file.name(s.offset + begin, i - begin)),
+          @"length" : @(i - begin)
+        }];
+      begin = i + 1;
+    }
+  }
+  for (auto &s : m.symbols)
+    [symbols addObject:@{
+      @"name" : str(s.name),
+      @"kind" : str(s.kind),
+      @"address" : s.kind == "import" ? NSNull.null : hex(s.va)
+    }];
+  auto segments = list(), relocations = list();
+  for (auto &s : m.segments)
+    [segments addObject:@{
+      @"name" : str(s.name),
+      @"address" : hex(s.va),
+      @"size" : hex(s.size),
+      @"offset" : hex(m.sliceOffset + s.offset),
+      @"fileSize" : hex(s.fileSize),
+      @"permissions" : @(s.permissions)
+    }];
+  for (auto &x : m.relocations)
+    [relocations addObject:@{
+      @"section" : str(x.section),
+      @"offset" : hex(x.offset),
+      @"rawInfo" : hex(x.info)
+    }];
+  for (auto &s : m.slices)
+    [archs addObject:str(s)];
+  for (auto &s : m.libraries)
+    [libs addObject:str(s)];
+  for (auto &i : a.ins) {
+    byEnd[i.va + i.size] = &i;
+    NSMutableDictionary *row = [@{
+      @"address" : hex(i.va),
+      @"offset" : hex(i.offset),
+      @"size" : @(i.size),
+      @"bytes" : str(i.bytes),
+      @"mnemonic" : str(i.mnemonic),
+      @"operands" : str(i.operands),
+      @"flow" : str(i.flow)
+    } mutableCopy];
+    auto reads = list(), writes = list();
+    for (auto &reg : i.reads)
+      [reads addObject:str(reg)];
+    for (auto &reg : i.writes)
+      [writes addObject:str(reg)];
+    if (i.indirectOperand && !i.needsRelocation)
+      row[@"resolution"] = @"unresolved indirect operand";
+    if (i.needsRelocation)
+      row[@"resolution"] = @"pending object-file relocation";
+    row[@"reads"] = reads;
+    row[@"writes"] = writes;
+    for (auto va : i.dataRefs)
+      [refs addObject:@{
+        @"from" : hex(i.va),
+        @"to" : hex(va),
+        @"kind" : i.mnemonic == "adrp" ? @"page" : @"data"
+      }];
+    if (m.arch == "x86_64") {
+      auto result =
+          experimentalX86(m.file.data.subspan(i.offset - m.sliceOffset));
+      row[@"experimentalDecoder"] = str(result.text);
+      row[@"experimentalLength"] = @(result.length);
+    }
+    if (i.direct) {
+      row[@"target"] = hex(i.target);
+      [refs addObject:@{
+        @"from" : hex(i.va),
+        @"to" : hex(i.target),
+        @"kind" : str(i.flow)
+      }];
+    }
+    [ins addObject:row];
+  }
+  auto recursive = list();
+  for (auto &i : a.recursive) {
+    NSMutableDictionary *row = [@{
+      @"address" : hex(i.va),
+      @"offset" : hex(i.offset),
+      @"size" : @(i.size),
+      @"bytes" : str(i.bytes),
+      @"mnemonic" : str(i.mnemonic),
+      @"operands" : str(i.operands),
+      @"flow" : str(i.flow)
+    } mutableCopy];
+    if (i.direct)
+      row[@"target"] = hex(i.target);
+    [recursive addObject:row];
+  }
+  for (auto &f : a.funcs) {
+    auto nodes = list(), edges = list();
+    std::map<U, Vec<U>> successors;
+    for (size_t j = 0; j < f.blocks.size(); j++) {
+      U start = f.blocks[j],
+        end = j + 1 < f.blocks.size() ? f.blocks[j + 1] : f.end;
+      [nodes addObject:@{@"address" : hex(start), @"end" : hex(end)}];
+      auto it = byEnd.find(end);
+      if (it == byEnd.end())
+        continue;
+      auto &last = *it->second;
+      auto edge = [&](U to, NSString *kind) {
+        if (std::binary_search(f.blocks.begin(), f.blocks.end(), to)) {
+          successors[start].push_back(to);
+          [edges addObject:@{
+            @"from" : hex(start),
+            @"to" : hex(to),
+            @"kind" : kind
+          }];
+        }
+      };
+      if (last.direct && last.flow != "call")
+        edge(last.target, @"branch");
+      if (last.flow == "next" || last.flow == "call" ||
+          last.flow == "conditional")
+        edge(end, @"fallthrough");
+    }
+    Vec<U> pending{f.start};
+    std::set<U> reached;
+    while (!pending.empty()) {
+      auto v = pending.back();
+      pending.pop_back();
+      if (!reached.insert(v).second)
+        continue;
+      for (auto t : successors[v])
+        pending.push_back(t);
+    }
+    auto reachable = list();
+    for (auto v : reached)
+      [reachable addObject:hex(v)];
+    auto frame = list();
+    auto pseudo = list();
+    Frame state;
+    NSString *previousIR = nil;
+    auto iter = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
+                                 [](const Ins &i, U v) { return i.va < v; });
+    for (; iter != a.ins.end() && iter->va < f.end; ++iter) {
+      if (std::binary_search(f.blocks.begin(), f.blocks.end(), iter->va)) {
+        state.values.clear();
+        previousIR = nil;
+      }
+      if (iter->va == f.start)
+        state.enter(m);
+      if (std::find(iter->writes.begin(), iter->writes.end(), "sp") !=
+              iter->writes.end() ||
+          std::find(iter->writes.begin(), iter->writes.end(), "rsp") !=
+              iter->writes.end() ||
+          std::find(iter->writes.begin(), iter->writes.end(), "esp") !=
+              iter->writes.end())
+        [frame addObject:@{
+          @"address" : hex(iter->va),
+          @"mnemonic" : str(iter->mnemonic),
+          @"operands" : str(iter->operands)
+        }];
+      auto line = lift(*iter, m.arch == "arm64", state);
+      if (iter->needsRelocation) {
+        state.values.clear();
+        line = {"opaque", "/* pending object-file relocation */"};
+      }
+      if (line.ir == "write.u32" && [previousIR isEqualToString:@"write.u32"]) {
+        // A complete independent assignment kills the preceding pure write in
+        // this block.
+        if (iter->operands.find(m.arch == "arm64" ? ", w0" : ", eax") ==
+            Str::npos)
+          [pseudo removeLastObject];
+      }
+      previousIR = str(line.ir);
+      [pseudo addObject:@{
+        @"address" : hex(iter->va),
+        @"ir" : str(line.ir),
+        @"text" : str(line.text)
+      }];
+    }
+    auto last = byEnd.at(f.end);
+    U length = f.end - f.start;
+    auto bytes = m.file.range(
+        last->offset - m.sliceOffset + last->size - length, length);
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(bytes.data(), static_cast<CC_LONG>(bytes.size()), digest);
+    NSMutableString *hash = [NSMutableString string];
+    for (auto b : digest)
+      [hash appendFormat:@"%02x", b];
+    auto semantic = functionSemantics(m, a, f, successors);
+    [functions addObject:@{
+      @"semantic" : semantic,
+      @"address" : hex(f.start),
+      @"end" : hex(f.end),
+      @"name" : f.name.empty()
+          ? [@"sub_"
+                stringByAppendingString:[hex(f.start) substringFromIndex:2]]
+          : str(f.name),
+      @"sha256" : hash,
+      @"stackPointerWrites" : frame,
+      @"provenance" : str(f.source),
+      @"confidence" : f.source == "code symbol" ? @"heuristic" : @"high",
+      @"pseudocode" : pseudo,
+      @"cfg" : @{@"nodes" : nodes, @"edges" : edges, @"reachable" : reachable}
+    }];
+  }
+  return @{
+    @"schema" : @2,
+    @"info" : @{
+      @"abiHint" : m.arch == "arm64" && m.format == "Mach-O 64" ? @"Apple ARM64"
+      : m.arch == "x86_64" && m.format.starts_with("PE") ? @"Microsoft x64"
+      : m.arch == "x86_64" && (m.format == "ELF64" || m.format == "Mach-O 64")
+          ? @"System V AMD64 family"
+          : @"unknown",
+      @"format" : str(m.format),
+      @"architecture" : str(m.arch),
+      @"uuid" : m.uuid.empty() ? NSNull.null : str(m.uuid),
+      @"endianness" : m.file.big ? @"big" : @"little",
+      @"entry" : m.hasEntry ? hex(m.entry) : NSNull.null,
+      @"sliceOffset" : hex(m.sliceOffset),
+      @"engineRevision" : @"2.0.0",
+      @"instructionBudget" : @(budget),
+      @"decoder" : @"Capstone 5.0.6",
+      @"recursiveLimitReached" : @(a.recursiveTruncated),
+      @"instructionLimitReached" : @(a.truncated)
+    },
+    @"segments" : segments,
+    @"relocations" : relocations,
+    @"architectures" : archs,
+    @"libraries" : libs,
+    @"sections" : sections,
+    @"symbols" : symbols,
+    @"instructions" : ins,
+    @"recursive" : recursive,
+    @"functions" : functions,
+    @"strings" : strings,
+    @"xrefs" : refs
+  };
+}
+extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
+                                          const char *mode, unsigned slice,
+                                          unsigned limit) {
+  @autoreleasepool {
+    NSDictionary *result;
+    try {
+      require(bytes && size && size <= 32 * 1024 * 1024,
+              "input must be 1 byte to 32 MiB");
+      auto image = parse({{bytes, size}}, mode ? mode : "auto", slice);
+      require(limit > 0 && limit <= 65536,
+              "instruction budget must be between 1 and 65536");
+      result = snapshot(image, analyze(image, limit), limit);
+    } catch (const std::exception &e) {
+      result = @{@"error" : str(e.what())};
+    }
+    NSData *json =
+        [NSJSONSerialization dataWithJSONObject:result
+                                        options:NSJSONWritingSortedKeys
+                                          error:nil];
+    return json ? strndup((const char *)json.bytes, json.length) : nullptr;
+  }
+}
+void ghost_free(char *p) { free(p); }
+
+extern "C" char *ghost_analyze(const uint8_t *bytes, size_t size,
+                               const char *mode, unsigned slice) {
+  return ghost_analyze_with_limit(bytes, size, mode, slice, 32768);
+}

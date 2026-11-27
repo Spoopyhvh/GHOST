@@ -1,0 +1,116 @@
+#include <optional>
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <map>
+#include <set>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <vector>
+namespace ghost {
+using U = uint64_t;
+using Str = std::string;
+template <class T> using Vec = std::vector<T>;
+inline void require(bool valid, const char *reason) {
+  if (!valid)
+    throw std::runtime_error(reason);
+}
+struct Reader {
+  std::span<const uint8_t> data;
+  bool big = false;
+  auto range(U off, U size) const {
+    require(off <= data.size() && size <= data.size() - off,
+            "range exceeds input");
+    return data.subspan(off, size);
+  }
+  U num(U off, unsigned size) const {
+    auto bytes = range(off, size);
+    U n = 0;
+    for (unsigned i = 0; i < size; i++)
+      n = (n << 8) | bytes[big ? i : size - 1 - i];
+    return n;
+  }
+  Str name(U off, U limit) const {
+    auto bytes = range(off, std::min<U>(limit, 512));
+    Str result;
+    for (auto c : bytes) {
+      if (!c)
+        break;
+      result += c >= 32 && c < 127 ? char(c) : '?';
+    }
+    return result;
+  }
+};
+struct Section {
+  Str name, segment;
+  U va, size, offset, fileSize;
+  bool exec;
+  unsigned permissions;
+};
+struct Symbol {
+  Str name, kind;
+  U va;
+};
+struct Image {
+  Reader file;
+  Str format, arch, uuid;
+  U base = 0, entry = 0, sliceOffset = 0;
+  bool hasEntry = false;
+  Vec<Str> slices, libraries;
+  Vec<Section> sections, segments;
+  struct Relocation {
+    Str section;
+    U offset, info;
+  };
+  Vec<Relocation> relocations;
+  std::set<U>
+      pendingFixups; // File offsets requiring relocation in an object file.
+  Vec<Symbol> symbols;
+  std::map<U, Str> starts;
+  void section(Section s) {
+    require(sections.size() < 4096 && s.size <= UINT64_MAX - s.va,
+            "section limits exceeded");
+    file.range(s.offset, s.fileSize);
+    sections.push_back(s);
+  }
+};
+Image parse(Reader r, Str mode, unsigned slice);
+struct Ins {
+  U va, offset;
+  unsigned size;
+  Str bytes, mnemonic, operands, flow;
+  bool direct = false;
+  U target = 0;
+  Vec<Str> reads, writes;
+  Vec<U> dataRefs;
+  struct StackAccess {
+    Str reg;
+    int offset;
+    bool store;
+  };
+  std::optional<StackAccess> stack;
+  struct EffectiveAddress {
+    Str dest, base, index;
+    unsigned scale;
+    int64_t disp;
+  };
+  std::optional<EffectiveAddress> lea;
+  bool needsRelocation = false;
+  bool indirectOperand = false;
+};
+struct Function {
+  U start, end;
+  Str name, source;
+  Vec<U> blocks;
+};
+struct Analysis {
+  Vec<Ins> ins, recursive;
+  Vec<Function> funcs;
+  bool truncated = false, recursiveTruncated = false;
+};
+Analysis analyze(const Image &, unsigned limit = 32768);
+} // namespace ghost

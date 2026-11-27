@@ -1,0 +1,408 @@
+import AppKit
+import CryptoKit
+import SwiftUI
+
+struct Instruction: Decodable, Identifiable {
+  let address, bytes, mnemonic, operands, offset, flow: String
+  let reads, writes: [String]?
+  let target: String?
+  var id: String { address }
+}
+struct Block: Decodable, Identifiable {
+  let address, end: String
+  var id: String { address }
+}
+struct Edge: Decodable { let from, to, kind: String }
+struct Graph: Decodable {
+  let nodes: [Block]
+  let edges: [Edge]
+}
+struct Statement: Decodable { let address, ir, text: String }
+struct Definition: Decodable {
+  let register, id, address, op: String
+  let operands, predecessors: [String]
+  var expression: String {
+    let values = operands.enumerated().map { index, value in
+      index < predecessors.count ? predecessors[index] + " → " + value : value
+    }
+    return id + " = " + op + "(" + values.joined(separator: ", ") + ")"
+  }
+}
+struct AnalysisDiagnostic: Decodable { let address, reason: String }
+struct IRLine: Decodable {
+  let address, op: String
+  let operands, writes: [String]
+}
+struct UseSite: Decodable { let definition, user, address: String }
+struct SemanticView: Decodable {
+  let status: String
+  let style: String?
+  let lines: [Statement]?
+  let ir: [IRLine]?
+  let diagnostics: [AnalysisDiagnostic]?
+  let references: [UseSite]?
+  let ssa: [Definition]?
+}
+struct Routine: Decodable, Identifiable {
+  let address, end, name, provenance: String
+  let cfg: Graph
+  let pseudocode: [Statement]
+  let semantic: SemanticView?
+  var displayLines: [Statement] {
+    semantic?.status == "modeled" ? semantic?.lines ?? pseudocode : pseudocode
+  }
+  var id: String { address }
+}
+struct Section: Decodable { let address, name, segment, size, offset, fileSize: String }
+struct Symbol: Decodable {
+  let name, kind: String
+  let address: String?
+}
+struct Literal: Decodable { let address, text: String }
+struct Ref: Decodable { let from, to, kind: String }
+struct Note: Decodable { let address, kind, text: String }
+struct Header: Decodable {
+  let format, architecture, decoder: String
+  let entry: String?
+  let instructionLimitReached: Bool
+}
+struct Report: Decodable {
+  let info: Header
+  let functions: [Routine]
+  let instructions: [Instruction]
+  let sections: [Section]
+  let symbols: [Symbol]
+  let strings: [Literal]
+  let notes: [Note]?
+  let xrefs: [Ref]
+}
+struct Project: Codable, Identifiable {
+  let id, name: String
+  let approved: Int
+}
+func number(_ s: String) -> UInt64? {
+  UInt64(s.lowercased().hasPrefix("0x") ? String(s.dropFirst(2)) : s, radix: 16)
+}
+func executable(_ name: String) -> URL {
+  Bundle.main.resourceURL!.appendingPathComponent(name)
+}
+struct Failure: LocalizedError {
+  let message: String
+  var errorDescription: String? { message }
+}
+final class AnalysisJob: @unchecked Sendable {
+  private let lock = NSLock()
+  private var process: Process?
+  private var cancelled = false
+  func launch(_ p: Process) throws {
+    lock.lock()
+    defer { lock.unlock() }
+    if cancelled { throw CancellationError() }
+    try p.run()
+    process = p
+  }
+  func cancel() {
+    lock.lock()
+    defer { lock.unlock() }
+    cancelled = true
+    if process?.isRunning == true { process?.terminate() }
+  }
+}
+func run(_ command: String, _ args: [String], env: [String: String] = [:], job: AnalysisJob? = nil)
+  async throws -> Data
+{
+  try await Task.detached {
+    let p = Process()
+    let pipe = Pipe()
+    p.executableURL = executable(command)
+    p.arguments = args
+    p.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
+    p.standardOutput = pipe
+    p.standardError = pipe
+    if let job { try job.launch(p) } else { try p.run() }
+    let result = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    guard p.terminationStatus == 0 else {
+      throw Failure(message: String(decoding: result.prefix(2048), as: UTF8.self))
+    }
+    return result
+  }.value
+}
+
+@MainActor final class Studio: ObservableObject {
+  @Published var data = Data()
+  @Published var documentName = ""
+  @Published var savedID: String?
+  @Published var report: Report?
+  @Published var file: URL?
+  @Published var active = ""
+  @Published var logs: [String] = []
+  @Published var busy = false
+  @Published var projects: [Project] = []
+  @Published var serverRunning = false
+  @Published var permission = true
+  @Published var tab = "Assembly"
+  @Published var rawMode = "auto"
+  @Published var slice = 0
+  @Published var instructionBudget = 32768
+  private var openedBudget = 32768
+  private var parser: AnalysisJob?
+  var server: Process?
+  private var previous: [String] = [], future: [String] = []
+  private var generation = UUID(), analyzedID = "", openedMode = "auto", openedSlice = 0
+  var current: Routine? {
+    guard let n = number(active) else { return nil }
+    return report?.functions.last { f in
+      guard let start = number(f.address), let end = number(f.end) else { return false }
+      return n >= start && n < end
+    }
+  }
+  var instruction: Instruction? { report?.instructions.first { $0.address == active } }
+  func log(_ text: String) {
+    logs.append(text)
+    if logs.count > 100 { logs.removeFirst() }
+  }
+  func pick() {
+    let panel = NSOpenPanel()
+    if panel.runModal() == .OK, let url = panel.url { open(url) }
+  }
+  func cancel() {
+    parser?.cancel()
+    generation = UUID()
+    busy = false
+    log("Analysis cancelled")
+  }
+  func open(_ url: URL) {
+    parser?.cancel()
+    let job = AnalysisJob()
+    parser = job
+    let token = UUID()
+    let mode = rawMode
+    let index = slice
+    let budget = instructionBudget
+    generation = token
+    busy = true
+    Task {
+      do {
+        // Parse an immutable copy. Approval must match this exact content hash.
+        let (r, digest, bytes) = try await Task.detached {
+          let resource = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+          guard resource.isRegularFile == true, (resource.fileSize ?? Int.max) <= 32 * 1024 * 1024
+          else { throw Failure(message: "Choose a regular file up to 32 MiB") }
+          let handle = try FileHandle(forReadingFrom: url)
+          defer { try? handle.close() }
+          let bytes = try handle.read(upToCount: 32 * 1024 * 1024 + 1) ?? Data()
+          guard bytes.count <= 32 * 1024 * 1024 else {
+            throw Failure(message: "Input exceeds size limit")
+          }
+          let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+          try FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+          defer { try? FileManager.default.removeItem(at: dir) }
+          let copy = dir.appendingPathComponent("input")
+          try bytes.write(to: copy)
+          let result = try await run(
+            "GhostCLI", [copy.path, mode, String(index), String(budget)], job: job)
+          var hash = SHA256()
+          hash.update(data: Data("\(mode)|\(index)|".utf8))
+          if budget != 32768 { hash.update(data: Data(("budget=" + String(budget) + "|").utf8)) }
+          hash.update(data: bytes)
+          return (
+            try JSONDecoder().decode(Report.self, from: result),
+            hash.finalize().map { String(format: "%02x", $0) }.joined(), bytes
+          )
+        }.value
+        guard generation == token else { return }
+        report = r
+        file = url
+        data = bytes
+        documentName = url.lastPathComponent
+        savedID = nil
+        analyzedID = digest
+        openedMode = mode
+        openedSlice = index
+        openedBudget = budget
+        active = r.info.entry ?? r.functions.first?.address ?? r.instructions.first?.address ?? ""
+        previous = []
+        future = []
+        log(
+          "\(url.lastPathComponent) · \(r.instructions.count) instructions · \(r.functions.count) functions"
+        )
+        if r.info.instructionLimitReached {
+          log("Instruction ceiling reached. Results cover a prefix of executable code.")
+        }
+      } catch { if generation == token { log(error.localizedDescription) } }
+      if generation == token { busy = false }
+    }
+  }
+  func go(_ value: String) {
+    guard let n = number(value), let r = report else {
+      log("Enter a hexadecimal virtual address")
+      return
+    }
+    let va = "0x" + String(n, radix: 16)
+    if !r.instructions.contains(where: { $0.address == va }), fileOffset(va) != nil { tab = "Hex" }
+    guard
+      fileOffset(va) != nil || r.instructions.contains(where: { $0.address == va })
+        || r.sections.contains(where: { $0.address == va })
+        || r.strings.contains(where: { $0.address == va })
+    else {
+      log("Address outside indexed locations")
+      return
+    }
+    if active != va {
+      previous.append(active)
+      future.removeAll()
+      active = va
+    }
+  }
+  func back() {
+    if let a = previous.popLast() {
+      future.append(active)
+      active = a
+    }
+  }
+  func forward() {
+    if let a = future.popLast() {
+      previous.append(active)
+      active = a
+    }
+  }
+  func refresh() async {
+    do {
+      projects = try JSONDecoder().decode(
+        [Project].self, from: await run("ghost-project", ["library"]))
+      permission =
+        String(decoding: try await run("ghost-project", ["enabled"]), as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+    } catch { log(error.localizedDescription) }
+  }
+  func fileOffset(_ address: String) -> Int? {
+    guard let v = number(address), let r = report else { return nil }
+    for s in r.sections {
+      guard let base = number(s.address), let length = number(s.fileSize),
+        let off = number(s.offset),
+        v >= base, v - base < length
+      else { continue }
+      return Int(exactly: off + (v - base))
+    }
+    return nil
+  }
+  func reopen(_ project: Project) {
+    let token = UUID()
+    generation = token
+    busy = true
+    Task {
+      do {
+        let payload = try await run("ghost-project", ["inspect", project.id])
+        let r = try JSONDecoder().decode(Report.self, from: payload)
+        let bytes = try await run("ghost-project", ["source", project.id])
+        guard generation == token else { return }
+        report = r
+        data = bytes
+        file = nil
+        savedID = project.id
+        documentName = project.name
+        analyzedID = project.id
+        active = r.info.entry ?? r.instructions.first?.address ?? ""
+        previous = []
+        future = []
+        log("Opened saved project " + project.name)
+      } catch { log(error.localizedDescription) }
+      if generation == token { busy = false }
+    }
+  }
+  func note(_ kind: String, _ text: String) {
+    guard let id = savedID else {
+      log("Save the project to add annotations")
+      return
+    }
+    let va =
+      (kind == "name" || kind == "signature" || kind.hasPrefix("type:"))
+      ? current?.address ?? active : active
+    Task {
+      do {
+        _ = try await run("ghost-project", ["note", id, va, kind, text])
+        let payload = try await run("ghost-project", ["inspect", id])
+        if savedID == id {
+          report = try JSONDecoder().decode(Report.self, from: payload)
+          log("Saved " + kind)
+        }
+      } catch { log(error.localizedDescription) }
+    }
+  }
+  func replay(_ action: String) {
+    guard let id = savedID else { return }
+    Task {
+      do {
+        _ = try await run("ghost-project", [action, id])
+        let payload = try await run("ghost-project", ["inspect", id])
+        if savedID == id {
+          report = try JSONDecoder().decode(Report.self, from: payload)
+          log(action == "undo" ? "Undid project annotation" : "Redid project annotation")
+        }
+      } catch { log(error.localizedDescription) }
+    }
+  }
+  func approve() { save(share: true) }
+  func save(share: Bool) {
+    guard let file else { return }
+    let args = [
+      share ? "approve" : "save", file.path, openedMode, String(openedSlice), String(openedBudget),
+    ]
+    let expected = analyzedID
+    Task {
+      do {
+        _ = try await run("ghost-project", args, env: ["GHOST_EXPECT_ID": expected])
+        if analyzedID == expected { savedID = expected }
+        log(share ? "Approved snapshot for MCP" : "Saved private project")
+        await refresh()
+      } catch { log(error.localizedDescription) }
+    }
+  }
+  func admin(_ args: [String]) {
+    Task {
+      do {
+        _ = try await run("ghost-project", args)
+        await refresh()
+      } catch { log(error.localizedDescription) }
+    }
+  }
+  func stop() { if server?.isRunning == true { server?.terminate() } }
+  func disconnect() {
+    stop()
+    admin(["disable"])
+    log("Disabling MCP access across local transports")
+  }
+  func startHTTP(token: String, writes: Bool, port: Int, requests: Int) {
+    guard server?.isRunning != true, token.count >= 32 else {
+      log("HTTP needs a bearer credential of at least 32 characters")
+      return
+    }
+    let p = Process()
+    let pipe = Pipe()
+    p.executableURL = executable("GhostMCP")
+    p.arguments = ["--http"]
+    p.environment = ProcessInfo.processInfo.environment.merging([
+      "GHOST_TOKEN": token, "GHOST_WRITES": writes ? "1" : "0", "GHOST_PORT": String(port),
+      "GHOST_REQUESTS_PER_MINUTE": String(requests),
+    ]) { _, v in v }
+    p.standardError = pipe
+    p.standardOutput = pipe
+    pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+      let d = h.availableData
+      if d.isEmpty {
+        h.readabilityHandler = nil
+        return
+      }
+      let message = String(decoding: d.prefix(4096), as: UTF8.self)
+      Task { @MainActor in self?.log(message.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+    p.terminationHandler = { [weak self] _ in Task { @MainActor in self?.serverRunning = false } }
+    do {
+      try p.run()
+      server = p
+      serverRunning = true
+    } catch { log(error.localizedDescription) }
+  }
+}

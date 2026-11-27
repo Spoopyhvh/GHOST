@@ -1,0 +1,67 @@
+# Connect GhostMCP
+
+## Approve a project
+
+Open a binary in GHOST and click **Approve for MCP**, or run the following from the checkout. This authorizes a fixed snapshot for clients in the local GHOST registry. Run the command again after rebuilding a binary to create another snapshot.
+
+~~~sh
+dist/ghost-project approve fixtures/branches-arm64
+dist/ghost-project list
+~~~
+
+Copy the resulting 64-character ID. To withdraw access while retaining the project locally, run `dist/ghost-project revoke ID`. The **Emergency disconnect** control stops the app-managed HTTP process and disables analysis tools and project resources across the same registry. Re-enable access in Settings or run `dist/ghost-project enable`. Stdio processes are managed by their clients.
+
+## Codex
+
+The generated configuration is [dist/codex.toml](dist/codex.toml). This installation's local command is shown below. Run the add command once, then start a new Codex session.
+
+~~~sh
+codex mcp add ghost -- /Users/user/Projects/GHOST/dist/GhostMCP
+codex mcp get ghost
+~~~
+
+Use **ghost_list_projects**, choose the fixture ID, then call **ghost_list_functions** and **ghost_get_cfg**. To remove this client registration:
+
+~~~sh
+codex mcp remove ghost
+~~~
+
+The included Codex discovery test uses a temporary CODEX_HOME and the installed app-server. It requires no model invocation. The test does not install a user-wide registration. After moving the checkout, run the build again and register the new launcher path. [Codex MCP documentation](https://developers.openai.com/codex/mcp)
+
+## ChatGPT over a private tunnel
+
+1. Ask the ChatGPT workspace admin to enable custom MCP servers for the intended user. The Platform organization must be associated with that workspace. Creating a tunnel requires **Tunnels Read + Manage**. Using it requires **Tunnels Read + Use**. Obtain the tunnel ID and a suitably scoped runtime API key in Platform tunnel settings.
+2. Install the official tunnel-client on the Mac that has access to the approved GHOST registry. Use the version linked from Platform settings or the official release page. [OpenAI tunnel-client releases](https://github.com/openai/tunnel-client/releases/latest)
+3. Supply the runtime credential to the tunnel process in **CONTROL_PLANE_API_KEY** using your normal secret manager. Run the following with the provisioned ID in **TUNNEL_ID**. This local-stdio profile launches GhostMCP directly. Keep the tunnel client running during discovery and use.
+
+~~~sh
+tunnel-client init --sample sample_mcp_stdio_local --profile ghost \
+  --tunnel-id "$TUNNEL_ID" \
+  --mcp-command "/Users/user/Projects/GHOST/dist/GhostMCP"
+tunnel-client doctor --profile ghost --explain
+tunnel-client run --profile ghost
+~~~
+
+4. In ChatGPT Plugins, select **+ → Add custom MCP server**. Select **Tunnel** as the connection, then select or paste the ID. For a personal, access-limited stdio profile, select the available no-application-auth option if workspace policy permits it. Restrict who may use the plugin. Every admitted client can inspect the projects approved in that registry.
+5. Review discovery and the workspace authorization prompt, then create the private plugin. Ask ChatGPT to list approved projects, find **_tally**, retrieve its graph and explain the loop using instruction addresses. If an account requires OAuth, this build needs an independently managed authorization gateway before it can serve that account.
+
+The tunnel makes an outbound connection and works while GHOST.app is closed. Platform tunnel credentials authenticate the tunnel client. Ghost's project grants control the data exposed through it. Workspace availability and permissions are account-specific. The verified local alternative is Codex or an SDK client over stdio. The private ChatGPT plugin is created in the account's UI. [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [Add a custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+
+### Check a connected client
+
+1. Approve the shipped compiler example with `dist/ghost-project approve fixtures/joins-arm64.o`. This prints the project ID.
+2. Ask the connected client to locate that ID with `ghost_list_projects`, search for `_choose` using `ghost_search_functions`, then pass its start address to `ghost_get_ssa` and `ghost_decompile`. Ask for both incoming values of the phi and the instruction addresses that define them. The expected low-word result is the second input plus 7 or 19.
+3. Revoke the project locally. A fresh `ghost_get_ir` request for the same ID should return an access error. Approval, revocation, enabling writes and attaching a dSYM are local decisions.
+4. An empty approved-project list means discovery worked but the server's registry has no visible project. Check the launching user's registry or the explicit GHOST_STORE. For “legacy” semantic results, save the original bytes again using the default budget. An account missing the Tunnel option needs the appropriate workspace access. The SDK and Codex checks exercise these workflows locally.
+
+## Streamable HTTP
+
+In GHOST Settings, enable MCP, choose HTTP, enter a bearer credential of at least 32 characters and start the server. The default endpoint is **http://127.0.0.1:47831/mcp**. The Keychain buttons explicitly save and retrieve the credential. For headless operation, supply **GHOST_TOKEN** from a secret manager and start:
+
+~~~sh
+/Users/user/Projects/GHOST/dist/GhostMCP --http
+~~~
+
+Configure an HTTP MCP client to send an Authorization header with the Bearer scheme. Use GHOST_PORT to select another loopback port. Use GHOST_REQUESTS_PER_MINUTE for a tool/resource call budget between 1 and 10,000. The default is 600. Set GHOST_WRITES=1 at startup only for clients authorized to change project annotations. Stop the headless process to rotate its token. A tunnel using the documented stdio profile avoids a second credential at the local HTTP hop.
+
+Tool schemas come from live discovery. [Read-only schemas](dist/tool-schemas.json) · [Annotation-enabled schemas](dist/tool-schemas-with-writes.json) · [MCP transport specification](https://modelcontextprotocol.io/specification/latest/basic/transports)

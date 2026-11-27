@@ -1,0 +1,131 @@
+import { replay } from "./history.mjs";
+import { diffIntervals } from "./diff.mjs";
+import { attachDebug } from "./debug.mjs";
+import { approve, db, listProjects } from "./store.mjs";
+const [action, ...args] = process.argv.slice(2);
+try {
+  if (
+    ["save", "approve"].includes(action) &&
+    args.length >= 1 &&
+    args.length <= 4
+  )
+    console.log(
+      approve(args[0], args[1], args[2], action === "approve", args[3]),
+    );
+  else if (action === "revoke" && args.length === 1)
+    console.log(
+      db.prepare("UPDATE projects SET approved=0 WHERE id=?").run(args[0])
+        .changes,
+    );
+  else if (action === "library")
+    console.log(
+      JSON.stringify(
+        db
+          .prepare("SELECT id,name,approved FROM projects ORDER BY name,id")
+          .all(),
+      ),
+    );
+  else if (action === "attach-debug" && args.length === 2)
+    console.log(JSON.stringify(attachDebug(...args)));
+  else if (["undo", "redo"].includes(action) && args.length === 1)
+    console.log(JSON.stringify(replay(db, args[0], action === "redo")));
+  else if (action === "grant")
+    console.log(
+      db.prepare("UPDATE projects SET approved=1 WHERE id=?").run(args[0])
+        .changes,
+    );
+  else if (action === "inventory" || action === "diff") {
+    const report = (id) => {
+      const row = db.prepare("SELECT report FROM projects WHERE id=?").get(id);
+      if (!row) throw Error("Unknown project");
+      return JSON.parse(row.report);
+    };
+    const left = report(args[0]);
+    if (action === "inventory")
+      console.log(
+        JSON.stringify(
+          left.functions.map((f) => ({ address: f.address, name: f.name })),
+        ),
+      );
+    else {
+      const right = report(args[2]),
+        f = left.functions.find((f) => f.address === args[1]),
+        g = right.functions.find((f) => f.address === args[3]);
+      const offset = Number(args[4] ?? 0);
+      if (!f || !g || !Number.isSafeInteger(offset) || offset < 0)
+        throw Error("Expected function starts and a page offset");
+      console.log(
+        JSON.stringify(diffIntervals(left, f, right, g, offset, 64, args[5])),
+      );
+    }
+  } else if (action === "inspect") {
+    const row = db
+      .prepare("SELECT report FROM projects WHERE id=?")
+      .get(args[0]);
+    if (!row) throw Error("Unknown snapshot");
+    const report = JSON.parse(row.report),
+      notes = db
+        .prepare("SELECT address,kind,text FROM notes WHERE project=?")
+        .all(args[0]);
+    const names = new Map(
+      notes.filter((n) => n.kind === "name").map((n) => [n.address, n.text]),
+    );
+    for (const f of report.functions)
+      if (names.has(f.address)) f.name = names.get(f.address);
+    console.log(JSON.stringify({ ...report, notes }));
+  } else if (action === "source") {
+    const row = db
+      .prepare("SELECT source FROM projects WHERE id=?")
+      .get(args[0]);
+    if (!row) throw Error("Unknown snapshot");
+    process.stdout.write(row.source);
+  } else if (action === "note") {
+    const [id, address, kind, text] = args;
+    if (
+      (!["bookmark", "comment", "name", "signature"].includes(kind) &&
+        !kind?.startsWith("type:")) ||
+      !text ||
+      text.length > 256
+    )
+      throw Error("Expected a note of 1–256 characters");
+    const row = db.prepare("SELECT report FROM projects WHERE id=?").get(id);
+    if (!row) throw Error("Save the project first");
+    const r = JSON.parse(row.report);
+    if (kind === "signature" && !/^[A-Za-z0-9_ (),*]+$/.test(text))
+      throw Error("Invalid signature characters");
+    if (
+      kind.startsWith("type:") &&
+      (!["uint32_t", "int32_t"].includes(text) ||
+        !r.functions
+          .find((f) => f.address === address)
+          ?.semantic?.ssa?.some((x) => x.register === kind.slice(5)))
+    )
+      throw Error("Unknown modeled variable or scalar type");
+    if (
+      !(
+        kind === "name" || kind === "signature" || kind.startsWith("type:")
+          ? r.functions
+          : r.instructions
+      ).some((i) => i.address === address)
+    )
+      throw Error("Unknown address");
+    db.prepare(
+      "INSERT INTO notes VALUES (?,?,?,?) ON CONFLICT(project,address,kind) DO UPDATE SET text=excluded.text",
+    ).run(id, address, kind, text);
+  } else if (action === "enabled")
+    console.log(
+      db.prepare("SELECT value FROM settings WHERE key='enabled'").get().value,
+    );
+  else if (["enable", "disable"].includes(action))
+    db.prepare("UPDATE settings SET value=? WHERE key='enabled'").run(
+      Number(action === "enable"),
+    );
+  else if (action === "list") console.log(JSON.stringify(listProjects()));
+  else
+    throw Error(
+      "Usage: ghost-project approve FILE [mode] [slice] | list | revoke ID",
+    );
+} catch (e) {
+  console.error(e.message);
+  process.exitCode = 1;
+}

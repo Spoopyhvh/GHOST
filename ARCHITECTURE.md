@@ -1,0 +1,43 @@
+# Architecture
+
+## The analysis boundary
+
+GhostCore is a C++23 static library with a C ABI. Its input is a byte span, an explicit format mode and a slice index. Its output is an owned UTF-8 JSON document. Callers release it with ghost_free. A small Objective-C++ adapter serializes the results using Foundation. The normalized instruction and image types have no Foundation or Capstone dependency.
+
+GhostCLI links GhostCore and reads at most 32 MiB. GhostUI is a separate SwiftPM executable. It snapshots the selected file, hashes the analyzed bytes and runs the bundled CLI on a background task. This process boundary keeps a parser failure out of the window process. The UI owns navigation, selection, graph layout, hex paging and annotation editing. Cancel terminates the current analysis subprocess.
+
+GhostMCP uses the official TypeScript SDK v2 from JavaScript ES modules. Import happens locally through the project manager, which sends the captured bytes to GhostCLI over stdin. A single SQLite row holds the original bytes and the matching analysis report. Import has a 30-second timeout and a 64 MiB output limit. MCP reads the committed result. Graphs, instruction decoding, lifting and discovery execute exclusively in GhostCore.
+
+## Parsing and control flow
+
+Reader validates offset and length before creating a subspan. Mach-O commands also have command-local readers. FAT offsets are relative to the complete input. Reported file offsets include the selected slice offset. Image virtual addresses, section lengths, offsets and branch targets use hexadecimal strings at the JSON boundary. Section permissions use the bit values 1 for read, 2 for write and 4 for execute.
+
+The linear decoder walks selected instruction sections and emits an explicit unknown record when Capstone rejects bytes. An independent worklist follows direct branches, calls and fallthrough from discovered entries. The worklist stops at returns, known traps, undecodable bytes and unresolved transfers. The caller supplies a budget of 1–65,536 instructions per traversal. The default is 32,768. The legacy C entry point delegates to the budget-aware implementation. Object-file instructions with a pending relocation retain the unresolved operand and do not contribute a direct target.
+
+Discovery combines entry points, Mach-O function-start deltas, code symbols, ELF function symbols and direct calls. Function ends are inferred from the next entry or the end of the decoded section. The CFG partitions the linear stream at direct targets and transfer boundaries. Edges connect established intraprocedural blocks. Reachability starts at the function entry. Calls and external or indirect transfers require separate interpretation. Registers and stack-pointer writes are decoder observations. ABI hints come from executable format and architecture.
+
+## Whole-function analysis
+
+GhostCore serializes schema 2. The original block-local lift remains in the snapshot for existing consumers. Each function adds a semantic object with a status, its scope and address-indexed records. The semantic pass admits at most 512 instructions and 128 blocks per function. Larger functions keep their ordinary disassembly and CFG.
+
+ScalarIR maps a subset of ARM64 and x86 instructions to low-32-bit register operations. Comparisons record operands, width and signed/unsigned predicate. A forward must-analysis verifies the comparison still supplies the branch flags along every incoming path. Unrecognized operations record their address and prevent full reconstruction. Stack promotion admits aligned four-byte SP-relative slots inside an ARM64 leaf frame when depth agrees across predecessors and each modeled return restores SP. On SysV AMD64 it also checks the save, establishment and restoration of a conventional frame pointer and models aligned four-byte leaf red-zone slots. Reads of an uninitialized slot or a conflicting frame state force a partial result. External memory remains opaque.
+
+Flow computes reachability, dominators on observed edges, and postdominators from a virtual return exit. Postdominators are withheld on open graphs. Dominance backedges identify natural loops. Intersecting forward and backward reachability partitions the bounded graph into strongly connected components.
+
+Semantics computes live-in and live-out sets to a fixed point. It assigns an SSA version to each definition, inserts live phi nodes at joins, and records predecessor-specific operands. An instruction address accompanies each definition and use. A sparse worklist propagates low-word constants through copies, arithmetic and merges. Return and branch uses seed a backward mark that removes unused scalar definitions from emitted statements. The printer emits nested conditionals, early returns and supported loops. Overlapping regions fall back to block labels and explicit transfers. Unsupported behavior falls back to the partial lift with separate diagnostics.
+
+The interval digest covers bytes including padding. A second digest exists only for modeled functions. It covers the ISA, reachable block ordinals, normalized operations, register names, constants, predicates and transfer directions. It excludes absolute instruction addresses and no-ops. Matching exposes byte equality, equality of this scalar projection or symbol-name evidence independently. Diff pages compare selected instructions or pseudocode lines by ordinal.
+
+## Storage and permissions
+
+The default database is projects.sqlite3 in the current user's Library/Application Support/GHOST directory. GHOST_STORE selects an independent local registry. IDs hash the format mode, slice index and original file contents. A nondefault traversal budget adds a namespace to this hash. Imports reuse a matching engine revision. A new revision replaces the report atomically while preserving existing notes and grants. Renaming a function or annotating an address writes only the notes table. Revocation clears a grant and preserves the local snapshot. Approval from the UI rechecks the analyzed content hash before sharing it.
+
+Each server process is one trust domain. Stdio relies on the local user's authority to launch the process. HTTP requires a bearer token and binds to IPv4 loopback. Browser-origin requests are rejected. The SDK validates Host and implements the transport. A separate database and server instance can isolate another trust domain. The default server advertises 44 read-only tools. GHOST_WRITES=1 adds five project-only annotation tools. Settings can store a loopback credential in Keychain on explicit request.
+
+Read tools run on four worker threads. Each worker keeps one decoded snapshot in memory, checks the grant per request, and can be terminated on cancellation or a ten-second deadline. The main thread checks the grant again before returning a read result. Saturation returns an error so the client can retry. Tool results use structuredContent and a JSON text equivalent. HTTP request bodies are capped at 64 KiB. Tool inventory, local files and shell commands are separate capabilities. The MCP schemas accept project IDs and bounded inspection parameters.
+
+Local dSYM attachment checks the Mach-O UUID in the selected architecture using Apple’s LLVM dwarfdump on a size-limited, private copy. It commits address intervals and selected DWARF declarations together. Sources are represented by basename and coordinates. The server has no tool that accepts a debug-file path. The local annotation history retains up to 256 edits per project. Undo and redo check the current value and replay inside a SQLite transaction. [LLVM dwarfdump reference](https://llvm.org/docs/CommandGuide/llvm-dwarfdump.html)
+
+## Dependencies
+
+Capstone 5.0.6 supplies the reference decoder. Foundation supplies JSON serialization. SwiftUI and Canvas draw the desktop workspace. Node's SQLite binding supplies transactional persistence. npm pins the MCP SDK and its transitive packages in package-lock.json. Code in binaries is never launched by the analysis path.

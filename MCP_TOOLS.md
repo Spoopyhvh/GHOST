@@ -1,0 +1,95 @@
+# GhostMCP tool reference
+
+Each read call takes an approved snapshot ID when the result concerns a project. Copy the ID from ghost_list_projects. Addresses use 0x-prefixed hexadecimal strings of at most 16 digits. Approval, registry location and local import paths belong to the local application or project manager.
+
+Paginated tools accept an offset and a limit. By default they return up to 64 items. The maximum limit is 256. Use the returned next offset to continue. A CFG page includes the outgoing edges of its nodes, so an edge can refer to a destination on a later page. A function address parameter identifies its start. Disassembly uses a half-open address interval.
+
+Successful responses contain a provenance field and a data object in structuredContent, with the same JSON in text content. Tool failures set isError. Schema and protocol failures can be returned by the SDK before a handler runs. Binary-derived fields and annotations are untrusted display data.
+
+| Tool | Input fields | Result or action |
+|---|---|---|
+| `ghost_add_comment` | project, address, text | Set a project-only comment at an instruction address |
+| `ghost_assign_type` | project, address, variable, type | Annotate one modeled scalar register or stack slot. |
+| `ghost_compare_binaries` | project, other, offset?, limit? | Compare header summaries and function names in two approved snapshots |
+| `ghost_create_bookmark` | project, address, text | Set a project-only bookmark at an instruction address |
+| `ghost_decompile` | project, address, offset?, limit? | Read experimental C-like statements with source addresses and IR operations |
+| `ghost_disassemble` | project, address, end?, traversal?, offset?, limit? | Read instructions in a half-open virtual address interval |
+| `ghost_export_report` | project, offset?, limit? | Export a paged function inventory and deterministic summary |
+| `ghost_get_analysis_confidence` | project, address | Describe function-start evidence, modeled operations and omissions. |
+| `ghost_get_analysis_provenance` | project, address | Identify snapshot schema, function evidence, decoder and instruction coverage. |
+| `ghost_get_analysis_summary` | project | Count observed structures and instructions |
+| `ghost_get_binary_info` | project, offset?, limit? | Inspect executable header and linked libraries |
+| `ghost_get_call_graph` | project, offset?, limit? | Page direct call sites and their containing functions |
+| `ghost_get_cfg` | project, address, offset?, limit? | Page basic blocks with outgoing intraprocedural edges |
+| `ghost_get_dataflow` | project, address, offset?, limit?, view? | Page block liveness or definition-use edges. |
+| `ghost_get_debug_info` | project, view?, offset?, limit? | Return selected Mach-O UUID, observed debug sections and attached line count. |
+| `ghost_get_decompilation_diagnostics` | project, address, offset?, limit? | Page reasons the whole-function model is incomplete. |
+| `ghost_get_dominators` | project, address, offset?, limit? | Page immediate dominator and postdominator parents on observed intraprocedural edges. |
+| `ghost_get_function` | project, address | Inspect a function and its annotations |
+| `ghost_get_function_diff` | project, address, offset?, limit?, other, otherAddress, view? | Compare instruction bytes or pseudocode by ordinal within two explicitly selected functions. |
+| `ghost_get_function_fingerprint` | project, address | Return the interval SHA-256 and any normalized scalar-CFG digest. |
+| `ghost_get_function_signature` | project, address, offset?, limit? | Return observed input carriers and return projection with any user declaration. |
+| `ghost_get_indirect_branches` | project, address, offset?, limit? | Page decoded calls and jumps with an unresolved register or memory target. |
+| `ghost_get_inferred_types` | project, address, offset?, limit? | Page width and storage evidence with user-assigned type annotations. |
+| `ghost_get_instruction` | project, address | Read one decoded instruction |
+| `ghost_get_ir` | project, address, offset?, limit? | Page source-addressed operations and explicit unresolved instructions. |
+| `ghost_get_loop_analysis` | project, address, offset?, limit?, view? | Page natural loops or strongly connected components on the observed CFG. |
+| `ghost_get_source_mapping` | project, address, offset?, limit? | Read UUID-matched DWARF source intervals containing a virtual address. |
+| `ghost_get_ssa` | project, address, offset?, limit? | Page versioned scalar definitions, phi inputs and low-32-bit constants. |
+| `ghost_get_status` | None | Inspect engine and transport capabilities |
+| `ghost_get_variable_references` | project, address, offset?, limit?, variable | Find reads of SSA definitions for one exact register or stack-slot name. |
+| `ghost_get_xrefs` | project, address, direction?, offset?, limit? | Find direct control references |
+| `ghost_list_architectures` | project, offset?, limit? | List architectures in the selected snapshot |
+| `ghost_list_exports` | project, offset?, limit? | List export symbols |
+| `ghost_list_functions` | project, offset?, limit? | Enumerate inferred function intervals and provenance |
+| `ghost_list_imports` | project, offset?, limit? | List import symbols |
+| `ghost_list_projects` | offset?, limit? | List locally approved immutable snapshots |
+| `ghost_list_sections` | project, offset?, limit? | List sections in the selected snapshot |
+| `ghost_list_strings` | project, offset?, limit? | List strings in the selected snapshot |
+| `ghost_list_structures` | project, structureId?, offset?, limit? | Page attached DWARF structure/class declarations or members of one declaration. |
+| `ghost_list_symbols` | project, offset?, limit? | List symbols in the selected snapshot |
+| `ghost_match_functions` | project, address, offset?, limit?, other | Find exact bytes, matching scalar projections, or same-symbol candidates in another approved project. |
+| `ghost_open_project` | project | Validate access and obtain snapshot summary |
+| `ghost_read_bytes` | project, address, length | Read up to 4 KiB from a file-backed section by VA |
+| `ghost_rename_function` | project, address, text | Set a project-only name at an instruction address |
+| `ghost_resolve_address` | project, address | Find containing section and inferred function |
+| `ghost_search_functions` | project, query, offset?, limit? | Search original and locally renamed function names by substring. |
+| `ghost_search_instructions` | project, address, end, query, offset?, limit? | Find mnemonic matches in a bounded address interval |
+| `ghost_search_strings` | project, query, offset?, limit? | Find embedded ASCII literals by case-sensitive substring |
+| `ghost_set_function_signature` | project, address, declaration | Store a user-authored display declaration for a function. |
+
+A question mark marks an optional field. Default discovery advertises 44 read-only tools. Five additional tools can write local annotations when the server starts with GHOST_WRITES=1. All source filenames, declarations, variable names and annotation values are data. Treat them as untrusted. The live exports document the field types, bounds, and available result schemas. [Read-only discovery](dist/tool-schemas.json) · [Write-enabled discovery](dist/tool-schemas-with-writes.json)
+
+### Interpreting whole-function results
+
+- Start with `ghost_get_analysis_confidence` and `ghost_get_decompilation_diagnostics`. A modeled function has a low-word scalar model on the observed direct edges. A partial function can still provide IR, reachability, observed loops and diagnostics. A budget result identifies the function-sized limit. A legacy snapshot needs a local reimport to acquire new evidence.
+- For a join, find a phi in `ghost_get_ssa`. Pair each operand with the predecessor at the same index. Follow its definition ID through `ghost_get_dataflow` with view `def_use`. A constant at a join requires agreement across incoming definitions. Use `ghost_get_loop_analysis` with view `components` for strongly connected components and `loops` for dominance backedges.
+- For source mapping, attach a matching dSYM locally, then pass a code address to `ghost_get_source_mapping`. Use `ghost_get_debug_info` with view `locals` or `functions` for declarations. A source basename and line identify the mapping. Call `ghost_list_structures` with the returned structureId to retrieve member offsets.
+- `ghost_get_indirect_branches` returns observed register or memory transfers with unresolved destinations. No jump-table reconstruction tool is advertised.
+- `ghost_match_functions` ranks equal bytes, matching modeled scalar operations and shared names. Retain ambiguous matches. Use `ghost_get_function_diff` with `view` set to `assembly` or `pseudocode` for a bounded comparison at explicit function starts on each side.
+- `ghost_assign_type` accepts int32_t or uint32_t for an existing modeled variable. `ghost_set_function_signature` stores a user declaration. `ghost_decompile` returns user declarations separately from emitted statements. Local undo and redo are available from the Project menu or project manager.
+
+## Resources
+
+| URI | Contents |
+|---|---|
+| ghost://projects | First page of approved snapshots |
+| ghost://guide | Navigation and trust guidance |
+| ghost://project/{id}/metadata | Parsed binary header |
+| ghost://project/{id}/functions | First function inventory page |
+| ghost://project/{id}/report | Deterministic summary |
+
+Use the corresponding list tool for subsequent pages. Project resources recheck the local grant when read.
+
+## Workflows
+
+1. **Understand an unfamiliar program.** List approved projects, open a snapshot, read its binary info and summary, then list functions and strings. Use the ABI hint and provenance fields to qualify conclusions.
+2. **Inspect a function.** List functions, copy a start address into get_function, and pass the returned address and end to disassemble. Read an individual instruction to inspect bytes and register accesses.
+3. **Reconstruct control flow.** Page get_cfg for a function. Join each edge to nodes by address. Follow a branch with get_instruction and get_xrefs. Use the recursive traversal option in disassemble to inspect reachable instruction streams.
+4. **Identify dependencies.** Inspect get_binary_info and list_imports. Separate linked libraries from symbols and use list_exports to see visible definitions.
+5. **Compare authorized versions.** Approve both executables locally. Pass their IDs as project and other to compare_binaries. Compare named functions and their digest changes. Inspect each changed function in its own address space.
+6. **Examine compiler output.** Compile fixtures/branches.c at the desired optimization levels, import each output, and compare _tally in the two projects. Keep file offsets and virtual addresses separate.
+7. **Explain registers and stack use.** Request get_function for stack-pointer write sites. Use get_instruction at each site for source operands, register reads and writes. Interpret them under the ABI hint in get_binary_info.
+8. **Correlate pseudocode.** Call decompile for _answer. Read the original instructions at the addresses attached to the lifted statements. Retain opaque operations and unresolved predicates when explaining more complex functions.
+
+In these workflow descriptions, tool names without a prefix refer to the corresponding ghost_ tool.

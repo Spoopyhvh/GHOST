@@ -1,0 +1,394 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+typealias FieldState<Value> = SwiftUI.State<Value>
+let violet = Color(red: 0.66, green: 0.55, blue: 0.98)
+private let mono = Font.system(size: 12, design: .monospaced)
+
+struct Navigator: View {
+  @ObservedObject var studio: Studio
+  @FieldState private var group = "Functions"
+  @FieldState private var filter = ""
+  let categories = [
+    "Functions", "Sections", "Symbols", "Imports", "Exports", "Strings", "Bookmarks",
+  ]
+  var entries: [(String, String?)] {
+    guard let r = studio.report else { return [] }
+    switch group {
+    case "Functions": return r.functions.map { ($0.name, $0.address) }
+    case "Sections": return r.sections.map { ($0.segment + " " + $0.name, $0.address) }
+    case "Bookmarks":
+      return (r.notes ?? []).filter { $0.kind == "bookmark" }.map { ($0.text, $0.address) }
+    case "Strings": return r.strings.map { ($0.text, $0.address) }
+    default:
+      return r.symbols.filter {
+        group == "Symbols" || $0.kind == (group == "Imports" ? "import" : "export")
+      }.map { ($0.name, $0.address) }
+    }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Picker("Browse", selection: $group) { ForEach(categories, id: \.self) { Text($0) } }
+        .labelsHidden()
+      TextField("Filter " + group.lowercased(), text: $filter).textFieldStyle(.roundedBorder)
+      let items = entries.filter { filter.isEmpty || $0.0.localizedCaseInsensitiveContains(filter) }
+      List(Array(items.enumerated()), id: \.offset) { _, item in
+        VStack(alignment: .leading, spacing: 3) {
+          Text(item.0).font(mono).lineLimit(1)
+          if let va = item.1 { Text(va).font(.caption.monospaced()).foregroundStyle(.secondary) }
+        }.padding(.vertical, 2).foregroundStyle(item.1 == studio.active ? violet : .primary)
+          .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          .onTapGesture {
+            if let va = item.1 {
+              studio.go(va)
+            } else {
+              studio.log("Undefined external symbol " + item.0)
+            }
+          }
+      }.listStyle(.sidebar)
+    }.padding(10).frame(minWidth: 165, idealWidth: 215, maxWidth: 310)
+  }
+}
+struct FlowView: View {
+  let f: Routine, selected: String, visit: (String) -> Void
+  var body: some View {
+    let visible = Array(f.cfg.nodes.prefix(256))
+    let indices = Dictionary(
+      uniqueKeysWithValues: visible.enumerated().map { ($0.element.address, $0.offset) })
+    ScrollView {
+      ZStack(alignment: .topLeading) {
+        Canvas { ctx, size in
+          for e in f.cfg.edges {
+            guard let a = indices[e.from], let b = indices[e.to] else { continue }
+            let y = CGFloat(a * 44 + 19)
+            let end = CGFloat(b * 44 + 19)
+            let lane: CGFloat = e.kind == "branch" ? 10 : 22
+            var path = Path()
+            path.move(to: CGPoint(x: 42, y: y))
+            path.addLine(to: CGPoint(x: lane, y: y))
+            if a == b {
+              path.addLine(to: CGPoint(x: lane, y: y + 12))
+              path.addLine(to: CGPoint(x: 36, y: y + 12))
+            }
+            path.addLine(to: CGPoint(x: lane, y: end + 4))
+            path.addLine(to: CGPoint(x: 40, y: end + 4))
+            path.addLine(to: CGPoint(x: 35, y: end + 1))
+            ctx.stroke(path, with: .color(e.kind == "branch" ? violet : .secondary), lineWidth: 1.3)
+          }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(visible) { n in
+            Button {
+              visit(n.address)
+            } label: {
+              Text(n.address).font(mono).padding(.horizontal, 10).frame(height: 36)
+                .background(
+                  selected == n.address ? violet.opacity(0.25) : Color.secondary.opacity(0.12),
+                  in: RoundedRectangle(cornerRadius: 5))
+            }.buttonStyle(.plain)
+          }
+        }.padding(.leading, 42)
+      }.frame(height: CGFloat(visible.count * 44), alignment: .top)
+      if f.cfg.nodes.count > 256 { Text("Showing first 256 blocks").font(.caption) }
+    }
+  }
+}
+struct Inspector: View {
+  @FieldState private var note = ""
+  @ObservedObject var studio: Studio
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Label("Instruction", systemImage: "scope").font(.headline)
+      if let i = studio.instruction {
+        Text(i.address).font(mono).foregroundStyle(violet)
+        Text(i.mnemonic + " " + i.operands).font(mono).textSelection(.enabled)
+        Text("File " + i.offset + "  ·  " + i.flow).font(.caption.monospaced()).foregroundStyle(
+          .secondary)
+        if let reads = i.reads, !reads.isEmpty {
+          Text("Reads  " + reads.joined(separator: ", ")).font(.caption.monospaced())
+        }
+        if let writes = i.writes, !writes.isEmpty {
+          Text("Writes  " + writes.joined(separator: ", ")).font(.caption.monospaced())
+        }
+        if let target = i.target { Button("Go to " + target) { studio.go(target) } }
+      }
+      Divider()
+      if let f = studio.current {
+        if let signature = studio.report?.notes?.first(where: {
+          $0.address == f.address && $0.kind == "signature"
+        }) {
+          Text(signature.text).font(.caption.monospaced()).textSelection(.enabled)
+        }
+        if let defs = f.semantic?.ssa {
+          let vars = defs.filter { $0.address == studio.active }
+          if !vars.isEmpty {
+            Menu("Variable uses") {
+              ForEach(vars, id: \.id) { v in
+                let sites = (f.semantic?.references ?? []).filter { $0.definition == v.id }
+                Menu(v.id) {
+                  if sites.isEmpty { Text("No uses in this model") }
+                  ForEach(Array(sites.enumerated()), id: \.offset) { _, u in
+                    Button(u.user + " at " + u.address) { studio.go(u.address) }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if let issues = f.semantic?.diagnostics, !issues.isEmpty {
+          Menu("Unresolved operations (\(issues.count))") {
+            ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+              Button(issue.address + "   " + issue.reason) { studio.go(issue.address) }
+            }
+          }
+        }
+        Label("Control flow", systemImage: "point.3.connected.trianglepath.dotted").font(.headline)
+        Text("\(f.cfg.nodes.count) blocks  ·  \(f.cfg.edges.count) edges").font(.caption)
+          .foregroundStyle(.secondary)
+        FlowView(f: f, selected: studio.active, visit: studio.go)
+      }
+      Divider()
+      Label("References", systemImage: "arrow.triangle.branch").font(.headline)
+      let refs = (studio.report?.xrefs ?? []).filter {
+        $0.from == studio.active || $0.to == studio.active
+      }
+      if refs.isEmpty { Text("No direct references").foregroundStyle(.secondary).font(.caption) }
+      ForEach(Array(refs.prefix(25).enumerated()), id: \.offset) { _, r in
+        Button(r.kind + "  " + r.from + " → " + r.to) {
+          studio.go(r.from == studio.active ? r.to : r.from)
+        }.buttonStyle(.link).font(.caption.monospaced())
+      }
+      if studio.savedID != nil {
+        Divider()
+        TextField("Annotation", text: $note)
+        HStack {
+          Menu("Save annotation") {
+            Button("Comment") { studio.note("comment", note) }
+            Button("Bookmark") { studio.note("bookmark", note) }
+            Button("Function signature") { studio.note("signature", note) }
+            Button("Rename function") { studio.note("name", note) }
+          }.disabled(note.isEmpty)
+        }
+        if let f = studio.current, let ssa = f.semantic?.ssa, !ssa.isEmpty {
+          Menu("Assign variable type") {
+            ForEach(Array(Set(ssa.map(\.register))).sorted(), id: \.self) { v in
+              Menu(v) {
+                ForEach(["int32_t", "uint32_t"], id: \.self) { t in
+                  Button(t) { studio.note("type:" + v, t) }
+                }
+              }
+            }
+          }
+        }
+        ForEach((studio.report?.notes ?? []).filter { $0.address == studio.active }, id: \.kind) {
+          n in Text(n.text).font(.caption)
+        }
+      }
+      Spacer()
+    }.padding(14).frame(minWidth: 190, idealWidth: 240, maxWidth: 350, alignment: .topLeading)
+  }
+}
+struct Workbench: View {
+  @ObservedObject var studio: Studio
+  @FieldState private var showDiff = false
+  @FieldState private var address = ""
+  @AppStorage("appearance") var appearance = "Graphite"
+  var body: some View {
+    VStack(spacing: 0) {
+      if let r = studio.report {
+        HSplitView {
+          Navigator(studio: studio)
+          VStack(alignment: .leading, spacing: 0) {
+            HStack {
+              Image(systemName: "cpu")
+              Text(studio.documentName).bold()
+              Spacer()
+              Text(r.info.architecture).font(.caption.monospaced()).foregroundStyle(violet)
+            }.padding(12)
+            Picker("View", selection: $studio.tab) {
+              ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA"], id: \.self) { Text($0) }
+            }.pickerStyle(.segmented).padding(.horizontal, 10)
+            if let f = studio.current {
+              Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
+                .font(mono).foregroundStyle(violet).padding(10)
+            }
+            if studio.tab == "Hex" {
+              HexView(studio: studio)
+            } else {
+              ScrollViewReader { proxy in
+                ScrollView([.vertical, .horizontal]) {
+                  LazyVStack(alignment: .leading, spacing: 1) {
+                    if studio.tab == "SSA" {
+                      if let definitions = studio.current?.semantic?.ssa, !definitions.isEmpty {
+                        ForEach(definitions, id: \.id) { d in
+                          Button(d.address + "   " + d.expression) { studio.go(d.address) }
+                            .font(mono).foregroundStyle(
+                              d.address == studio.active ? violet : .primary
+                            )
+                            .buttonStyle(.plain).id(d.id)
+                        }
+                      } else {
+                        Text("SSA unavailable for this function or snapshot").font(.caption)
+                          .padding()
+                      }
+                    } else if studio.tab == "IR" {
+                      if let rows = studio.current?.semantic?.ir, !rows.isEmpty {
+                        ForEach(rows, id: \.address) { row in
+                          Button {
+                            studio.go(row.address)
+                          } label: {
+                            Text(
+                              row.address + "   " + row.op + "   "
+                                + row.writes.joined(separator: ", ") + "   "
+                                + row.operands.joined(separator: ", ")
+                            ).font(mono)
+                              .foregroundStyle(row.address == studio.active ? violet : .primary)
+                          }.buttonStyle(.plain).id(row.address)
+                        }
+                      } else {
+                        Text("IR unavailable for this function or snapshot").font(.caption)
+                          .padding()
+                      }
+                    } else if studio.tab == "Pseudocode" {
+                      ForEach(
+                        Array((studio.current?.displayLines ?? []).enumerated()), id: \.offset
+                      ) { row, line in
+                        Text(line.address + "   " + line.text).font(mono)
+                          .padding(3).background(
+                            line.address == studio.active ? violet.opacity(0.17) : Color.clear
+                          )
+                          .contentShape(Rectangle()).onTapGesture { studio.go(line.address) }
+                          .contextMenu {
+                            Button("Show assembly") {
+                              studio.go(line.address)
+                              studio.tab = "Assembly"
+                            }
+                          }
+                          .id(row)
+                      }
+                    } else {
+                      ForEach(r.instructions) { i in
+                        HStack(spacing: 14) {
+                          Text(i.address).foregroundStyle(.secondary)
+                          Text(i.bytes).frame(minWidth: 88, alignment: .leading).foregroundStyle(
+                            .secondary)
+                          if studio.tab == "Assembly" {
+                            Text(i.mnemonic).foregroundStyle(violet)
+                            Text(i.operands)
+                          } else {
+                            Text("file " + i.offset)
+                          }
+                        }.font(mono).padding(.horizontal, 10).padding(.vertical, 3).frame(
+                          maxWidth: .infinity, alignment: .leading
+                        )
+                        .background(i.address == studio.active ? violet.opacity(0.17) : Color.clear)
+                        .contentShape(Rectangle()).onTapGesture { studio.go(i.address) }.id(
+                          i.address)
+                      }
+                    }
+                  }
+                }.onChange(of: studio.active, initial: true) { _, v in
+                  if studio.tab == "Pseudocode",
+                    let i = studio.current?.displayLines.firstIndex(where: { $0.address == v })
+                  {
+                    proxy.scrollTo(i, anchor: .center)
+                  } else if studio.tab == "SSA",
+                    let def = studio.current?.semantic?.ssa?.first(where: { $0.address == v })
+                  {
+                    proxy.scrollTo(def.id, anchor: .center)
+                  } else {
+                    proxy.scrollTo(v, anchor: .center)
+                  }
+                }
+              }
+            }
+          }.frame(minWidth: 370, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          Inspector(studio: studio)
+        }
+      } else {
+        VStack(spacing: 16) {
+          Image(systemName: "waveform.path.ecg.rectangle").font(.system(size: 54, weight: .thin))
+            .foregroundStyle(violet)
+          Text("GHOST").font(.system(size: 32, weight: .semibold, design: .monospaced)).tracking(6)
+          Text("Drop an executable to inspect its machine code.").foregroundStyle(.secondary)
+          Button("Open binary…", action: studio.pick).controlSize(.large)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      Divider()
+      DisclosureGroup(
+        "Diagnostics  ·  " + (studio.busy ? "Analyzing" : "\(studio.logs.count) events")
+      ) {
+        ScrollView {
+          Text(studio.logs.suffix(40).joined(separator: "\n")).font(.caption.monospaced()).frame(
+            maxWidth: .infinity, alignment: .leading
+          ).textSelection(.enabled)
+        }.frame(height: 88)
+      }.padding(9)
+      if let latest = studio.logs.last {
+        Text(latest).font(.caption.monospaced()).lineLimit(1).frame(
+          maxWidth: .infinity, alignment: .leading
+        ).padding(.horizontal, 10).padding(.bottom, 6)
+      }
+    }.frame(minWidth: 850, minHeight: 530)
+      .toolbar {
+        Button {
+          showDiff = true
+        } label: {
+          Label("Compare saved functions", systemImage: "arrow.left.arrow.right")
+        }.disabled(studio.savedID == nil || studio.current == nil)
+        Button(action: studio.pick) { Label("Open", systemImage: "folder") }
+        Button(action: studio.back) { Label("Back", systemImage: "chevron.left") }
+        Button(action: studio.forward) { Label("Forward", systemImage: "chevron.right") }
+        TextField("Go to address", text: $address).frame(width: 145).onSubmit { studio.go(address) }
+        if studio.busy {
+          ProgressView().controlSize(.small)
+          Button("Cancel", action: studio.cancel)
+        }
+        Button(action: studio.approve) { Label("Approve for MCP", systemImage: "lock.open") }
+          .disabled(studio.file == nil)
+        SettingsLink { Label("Settings", systemImage: "slider.horizontal.3") }
+      }
+      .sheet(isPresented: $showDiff) { DiffView(studio: studio) }
+      .dropDestination(for: URL.self) { urls, _ in
+        guard let url = urls.first else { return false }
+        studio.open(url)
+        return true
+      }
+      .preferredColorScheme(appearance == "Graphite" ? .dark : nil).tint(violet)
+  }
+}
+
+struct HexView: View {
+  @ObservedObject var studio: Studio
+  @FieldState private var page = 0
+  private let pageSize = 512
+  var body: some View {
+    let start = page * pageSize
+    let count = studio.data.count
+    VStack(alignment: .leading) {
+      HStack {
+        Button("Previous") { page -= 1 }.disabled(page == 0)
+        Text(String(format: "File offset  0x%x", start)).font(.caption.monospaced())
+        Button("Next") { page += 1 }.disabled(start + pageSize >= count)
+      }.padding(8)
+      ScrollView([.horizontal, .vertical]) {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(Array(stride(from: start, to: min(start + pageSize, count), by: 16)), id: \.self)
+          { off in
+            let bytes = studio.data[off..<min(off + 16, count)]
+            let hex = bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
+            let ascii = String(
+              bytes.map { Character(UnicodeScalar($0 >= 32 && $0 < 127 ? $0 : 46)) })
+            Text(String(format: "%08x   ", off) + hex + "   " + ascii).font(mono).textSelection(
+              .enabled
+            )
+            .foregroundStyle(
+              off / 16 == (studio.fileOffset(studio.active) ?? -16) / 16 ? violet : .primary)
+          }
+        }.padding(8)
+      }.frame(maxHeight: .infinity, alignment: .top)
+    }.onChange(of: studio.active, initial: true) { _, v in
+      page = (studio.fileOffset(v) ?? 0) / pageSize
+    }
+  }
+}
