@@ -42,3 +42,13 @@ python3 tests/native_widths.py
 python3 tests/native_metadata.py
 node tests/native_stack_proof.mjs
 ```
+
+## Independent CFG and SSA checks
+
+A separate test compiles three controlled assembly files for both architectures. LLVM disassembly supplies instruction addresses and branch targets. Global text symbols from llvm-nm delimit the functions. The test reconstructs block boundaries and edges, then removes each node in turn to find which destinations become unreachable. The reverse graph uses one synthetic exit shared by machine returns. Every reachable block in these fixtures can reach that exit. This checks postdominance on paths that reach a return. It gives no guarantee that arbitrary executions terminate.
+
+For each modeled SSA operand the test walks backward to the first write of that register along every incoming path, stopping at a phi definition or the entry input. It checks the observed version at each use, validates phi inputs individually against the labeled predecessor, and compares the entire multiset of reported references. Live-in and live-out sets are checked by forward searches for a register read before the next write.
+
+The 8.1 run checked 52 local edges and 156 immediate-parent values across 33 functions. Twenty-five functions exposed SSA. The check covered 18 phi incoming versions, 149 def-use links and 112 block live-in or live-out sets. Eight functions supplied partial analysis without SSA. Reversing two real incoming values at a loop phi and clearing a non-root dominator parent in temporary copies both triggered the expected verification failure. The 8.0 run also passed its available graphs. It supplied SSA for 24 of the same 33 functions. The independent check uses Ghost's normalized scalar IR for the identity of each register read or write. It can expose incorrect graph and version relationships even when the IR agrees on operand identity. Independent validation of those individual instruction semantics uses the machine-code oracles above. [CFG, dominator and SSA test](tests/audit_native_cfg.py)
+
+Reproduce with `python3 tests/audit_native_cfg.py` after the repository build. Set `GHOST_TEST_CLI` to a built baseline CLI for comparison.
