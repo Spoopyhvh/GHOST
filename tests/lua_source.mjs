@@ -211,6 +211,10 @@ try {
     [bytes, "closure and dispatch"],
     [generated, "128 arithmetic expressions"],
     [
+      Buffer.from("return " + Array.from({ length: 128 }, (_, i) => "(" + (i + 1) + " + 7) * 3").join(", ")),
+      "128 positive arithmetic expressions",
+    ],
+    [
       Buffer.from("return #[=[a\r\nb]=], [=[a\n\rb]=]"),
       "long-string newline normalization",
     ],
@@ -229,8 +233,17 @@ try {
     writeFileSync(entry, "print(assert(loadfile(arg[1]))())\n");
     for (const [source, name] of cases) {
       const report = analyzeSource(source, { version });
-      assert.equal(report.info.status, "parsed");
-      assert(report.transformations.length > 0);
+      if (version === "5.1" && name === "128 arithmetic expressions") {
+        // Seeded expression #9 multiplies zero by a negative number. Its
+        // 5.1 constant-pool sign can depend on other return expressions.
+        assert.equal(report.info.status, "partial");
+        assert(report.diagnostics.some(item => item.kind === "simplify" && item.message.includes("signed zeros")));
+        assert.equal(report.transformations.length, 0);
+        assert.equal(report.simplifiedSource, source.toString());
+      } else {
+        assert.equal(report.info.status, "parsed");
+        assert(report.transformations.length > 0);
+      }
       const run = (fileName, contents) => {
         const path = join(testDirectory, fileName);
         writeFileSync(path, contents);
@@ -242,6 +255,10 @@ try {
       const actual = run("summary.lua", report.simplifiedSource);
       const expected = run("original.lua", source);
       assert.equal(actual, expected);
+      if (name === "128 positive arithmetic expressions") {
+        assert.deepEqual(actual.trim().split("\t").map(Number),
+          Array.from({ length: 128 }, (_, i) => (i + 8) * 3));
+      }
       if (name === "closure and dispatch")
         assert.equal(actual, "Ghost Lua\t10\t14\t24\t18\t41\t81\n");
       console.log(version, name, "matched the trusted interpreter");

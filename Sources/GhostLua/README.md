@@ -27,12 +27,16 @@ Folds cover small exact integer operations, primitive comparisons, literal strin
 
 ## Verification
 
+PUC Lua 5.1 pools numeric constants by equality, so a positive zero in an unreachable statement can affect the sign of a zero used later in the same function. Before returning edits in automatic and 5.1 modes, Ghost checks the input and rewritten syntax trees for compile-time negative zero. It withholds the whole edit set on risk, including constant powers and remainders whose platform folding is outside the model. The diagnostic and original source remain available.
+
 Run the source and debug correlation suites from the repository.
 
 ~~~sh
 node tests/lua_source.mjs
 node tests/lua_correlate.mjs
 ~~~
+
+With the six reference source trees built as described in `LUA_BYTECODE.md`, run `GHOST_LUA_COMPILERS=/path/to/trees node tests/audit_lua_values.mjs` from the repository root. This differential suite checks observable metamethod calls, short-circuit effects, discarded returns, numerical subtypes and the 5.1 signed-zero constant pool. The runtimes execute only the suite's own fixtures and their Ghost rewrites.
 
 The source suite checks scopes, upvalues, AST provenance, call candidates, statement CFG, simplification, budgets and 120 seeded mutations. Compiler differential runs accept optional dialect=interpreter-path arguments. Those runs evaluate only the self-authored fixture and generated primitive arithmetic plus string literals. The current corpus uses Lua 5.1.5, 5.2.4, 5.3.6, 5.4.8 and LuaJIT 2.1. Correlation covers all six checked-in debug builds including LuaJIT 2.0 and 2.1, plus stripped variants and ambiguous declarations.
 

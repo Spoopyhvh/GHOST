@@ -263,6 +263,44 @@ function diagnostic(error, dialect) {
   };
 }
 
+// PUC Lua 5.1 interns numbers using numeric equality. Where its compiler
+// creates -0, changing even dead constants can change which zero is retained.
+// Inspect the complete chunk, including expressions later removed by edits.
+function mayPoolNegativeZero(tree) {
+  let risk = false;
+  const numbers = new WeakMap();
+  function visit(node) {
+    if (risk) return;
+    for (const [, child] of children(node)) visit(child);
+    let value;
+    if (node.type === "NumericLiteral") value = node.value;
+    else if (node.type === "LogicalExpression") {
+      // The 5.1 compiler can forward the right operand as a numeral.
+      value = numbers.get(node.right);
+    } else if (node.type === "UnaryExpression" && node.operator === "-") {
+      const argument = numbers.get(node.argument);
+      if (argument !== undefined) value = -argument;
+    } else if (node.type === "BinaryExpression") {
+      const a = numbers.get(node.left), b = numbers.get(node.right);
+      if (a === undefined || b === undefined) return;
+      switch (node.operator) {
+        case "+": value = a + b; break;
+        case "-": value = a - b; break;
+        case "*": value = a * b; break;
+        case "/": if (b !== 0) value = a / b; break;
+        // Platform math-library folding is outside this binary64 check.
+        case "^": case "%": risk = true; break;
+      }
+    }
+    if (typeof value === "number" && !Number.isNaN(value)) {
+      numbers.set(node, value);
+      if (Object.is(value, -0)) risk = true;
+    }
+  }
+  visit(tree);
+  return risk;
+}
+
 export function analyzeSource(bytes, { version = "auto" } = {}) {
   if (!Buffer.isBuffer(bytes)) throw Error("Expected Lua source bytes");
   if (bytes.length > maxBytes)
@@ -326,7 +364,16 @@ export function analyzeSource(bytes, { version = "auto" } = {}) {
       if (edited.transformations.length > 0) {
         try {
           // A second static parse detects token-boundary or grammar changes.
-          parseSource(edited.source, dialect, []);
+          const candidate = parseSource(edited.source, dialect, []).tree;
+          if ((version === "auto" || version === "5.1") &&
+              (mayPoolNegativeZero(tree) || mayPoolNegativeZero(candidate))) {
+            edited = { source, transformations: [] };
+            diagnostics.push({
+              severity: "warning",
+              kind: "simplify",
+              message: "Edits withheld because Lua 5.1 interns signed zeros together and the sign of a compiled numeric constant cannot be preserved with confidence.",
+            });
+          }
         } catch {
           edited = { source, transformations: [] };
           diagnostics.push({
