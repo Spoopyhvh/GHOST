@@ -1,0 +1,22 @@
+{
+  "width": 8,
+  "inputs": ["i", "j", "x", "y"],
+  "arrays": { "data": 4 },
+  "assume": [
+    ["in-bounds", "data", "i"],
+    ["in-bounds", "data", "j"],
+    ["ne", "i", "j"]
+  ],
+  "left": {
+    "memory": { "data": ["store", ["store", "data", "i", "x"], "j", "y"] }
+  },
+  "right": {
+    "memory": { "data": ["store", ["store", "data", "j", "y"], "i", "x"] }
+  },
+  "aliases": [
+    {
+      "left": { "object": "data", "index": "i" },
+      "right": { "object": "data", "index": "j" }
+    }
+  ]
+}
