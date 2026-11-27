@@ -105,12 +105,13 @@ function projectSnapshot(db, project) {
     throw Error("Stored snapshot bytes do not match the recorded digest");
   return {
     sha,
+    source: Buffer.from(row.source.buffer, row.source.byteOffset, row.source.byteLength),
     report: JSON.parse(row.report),
     reportRevision: row.report_revision,
   };
 }
 
-function observedAnchor(report, input) {
+function observedAnchor(report, source, input) {
   if (typeof input !== "string") throw Error("Invalid location");
   if (/^0x[0-9a-f]{1,16}$/i.test(input)) {
     const address = "0x" + BigInt(input).toString(16);
@@ -119,6 +120,12 @@ function observedAnchor(report, input) {
     );
     if (!instruction)
       throw Error("Location must be an observed instruction start");
+    const { offset, size, bytes } = instruction;
+    const start = typeof offset === "string" && /^0x[0-9a-f]{1,16}$/i.test(offset)
+      ? Number(offset) : NaN;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) || size < 1 ||
+        start > source.length - size || source.toString("hex", start, start + size) !== bytes)
+      throw Error("Instruction evidence disagrees with the stored source bytes");
     return {
       anchor: address,
       kind: "native-instruction",
@@ -139,7 +146,8 @@ function observedAnchor(report, input) {
     if (
       !node ||
       !Number.isSafeInteger(node.start) ||
-      !Number.isSafeInteger(node.end)
+      !Number.isSafeInteger(node.end) ||
+      node.start < 0 || node.end < node.start || node.end > source.length
     )
       throw Error("Location must identify a parsed Lua syntax node");
     return {
@@ -166,8 +174,8 @@ export function captureEvidence(db, project, input, note, label) {
   expectText(label, "author label", 80);
   // Hash and resolve outside a writer transaction. Check the exact report
   // revision again under the write lock before publishing the observation.
-  const { sha, report, reportRevision } = projectSnapshot(db, project);
-  const observation = observedAnchor(report, input);
+  const { sha, source, report, reportRevision } = projectSnapshot(db, project);
+  const observation = observedAnchor(report, source, input);
   const id = randomUUID(),
     createdAt = date();
   transaction(db, "write", () => {

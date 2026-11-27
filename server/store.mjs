@@ -2,6 +2,7 @@ import { installKnowledge } from "./knowledge.mjs";
 import { installEvidence } from "./evidence.mjs";
 import { installAtlas } from "./atlas.mjs";
 import { installHistory } from "./history.mjs";
+import { installVisibilityRevision } from "./privacy.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   mkdirSync,
@@ -46,7 +47,7 @@ if (
     .some((c) => c.name === "approved")
 )
   db.exec(
-    "ALTER TABLE projects ADD COLUMN approved INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN approved INTEGER NOT NULL DEFAULT 0",
   );
 if (
   !db
@@ -66,6 +67,7 @@ if (
   );
 installHistory(db);
 installEvidence(db);
+installVisibilityRevision(db);
 installAtlas(db);
 installKnowledge(db);
 db.exec("COMMIT");
@@ -105,14 +107,15 @@ export function approve(
     .update(bytes)
     .digest("hex");
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
-  const revision = "8.0.0";
+  const revision = "8.1.0";
   if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db
     .prepare(
-      "SELECT approved FROM projects WHERE id=? AND json_extract(info,'$.engineRevision')=? AND source_hash=?",
+      "SELECT approved FROM projects WHERE id=? AND source_hash=? AND source=?" +
+        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.engineRevision') END=?",
     )
-    .get(id, revision, sourceHash);
+    .get(id, sourceHash, bytes, revision);
   if (cached) {
     if (share && !cached.approved)
       db.prepare(
