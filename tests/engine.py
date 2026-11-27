@@ -1,5 +1,7 @@
 """Deterministic fixtures and differential checks. Fixtures are never executed."""
 import os, json, pathlib, random, re, statistics, struct, subprocess, time, tempfile
+from pe_fixture import synthetic_pe
+
 root=pathlib.Path(__file__).resolve().parents[1]
 cli=pathlib.Path(os.environ.get('GHOST_TEST_CLI',root/'dist/GhostCLI'))
 def inspect(data,mode='auto',slice=0,ok=True):
@@ -8,18 +10,6 @@ def inspect(data,mode='auto',slice=0,ok=True):
     if ok: assert p.returncode==0,p.stdout[:200]
     return json.loads(p.stdout)
 def fixture(name):return (root/'fixtures'/name).read_bytes()
-def synthetic_pe(wide):
-    data=bytearray(1024)
-    def w(off,fmt,*vals):struct.pack_into('<'+fmt,data,off,*vals)
-    data[:2]=b'MZ';w(60,'I',128);data[128:132]=b'PE\0\0'
-    h=152;size=240 if wide else 224
-    w(132,'HH',0x8664 if wide else 0x14c,1);w(148,'H',size)
-    w(h,'H',0x20b if wide else 0x10b);w(h+16,'I',0x1000)
-    if wide:w(h+24,'Q',0x140000000)
-    else:w(h+28,'I',0x400000)
-    s=h+size;data[s:s+5]=b'.text';w(s+8,'IIII',2,0x1000,2,512);w(s+36,'I',0x60000020)
-    data[512:514]=b'\x90\xc3'
-    return bytes(data)
 arm=fixture('branches-arm64')
 report=inspect(arm)
 assert report['info']['entry'] in [s['address'] for s in report['functions'] if s['name']=='_main']

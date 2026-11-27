@@ -1,7 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
-root=$PWD
 tag=ghost-8.1-operation-integrity
 release=GHOST-8.1-operation-integrity
 test "$(git rev-parse HEAD)" = "$(git rev-parse "$tag^{commit}")"
@@ -13,6 +12,17 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/src" dist/v81
 git archive "$tag" | tar -xf - -C "$stage/src"
+git rev-parse "$tag^{commit}" > dist/v81/candidate-commit.txt
+git ls-tree -r --full-tree "$tag" > dist/v81/candidate-tree.txt
+python3 - "$stage/src" > dist/v81/candidate-source-sha256.txt <<'HASHES'
+import hashlib
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+for path in sorted(root.rglob("*")):
+    if path.is_file():
+        print(hashlib.sha256(path.read_bytes()).hexdigest(), path.relative_to(root), sep="  ")
+HASHES
 # Reuse the pinned package/download cache. Compilation and npm ci start fresh.
 if [ -d .deps ]; then cp -cR .deps "$stage/src/.deps"; fi
 (cd -P "$stage/src" && scripts/build.sh) > dist/v81/clean-rebuild.log 2>&1
