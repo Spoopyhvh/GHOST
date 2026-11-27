@@ -1,3 +1,4 @@
+import { registerFunctionContext } from "./function-context.mjs";
 import { registerKnowledgeTools, revalidateKnowledge } from "./knowledge.mjs";
 import { registerVMTools } from "./vm.mjs";
 import { engineCapabilities } from "./capabilities.mjs";
@@ -548,6 +549,8 @@ function setup() {
     {},
     engineCapabilities,
   );
+  if (!isMainThread || process.argv.includes("--function-context") || process.env.GHOST_FUNCTION_CONTEXT === "1")
+    registerFunctionContext(tool, { db, project, address, z, load, findFunction, sectionAt, windowOf });
   registerKnowledgeTools(tool, { db, project, z });
   registerVMTools(tool, { db, project, address, page, z, windowOf });
   registerAtlasTools(tool, { db, project, address, z, findFunction });
@@ -664,6 +667,7 @@ if (!isMainThread) {
           args,
           args.project &&
             !name.startsWith("knowledge_") &&
+            name !== "get_function_context" &&
             name !== "atlas_search_literals"
             ? load(args.project)
             : null,

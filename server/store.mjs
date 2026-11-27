@@ -1,3 +1,4 @@
+import { installGrantReview } from "./grant-review.mjs";
 import { installKnowledge } from "./knowledge.mjs";
 import { installEvidence } from "./evidence.mjs";
 import { installAtlas } from "./atlas.mjs";
@@ -65,6 +66,7 @@ if (
   db.exec(
     "ALTER TABLE projects ADD COLUMN report_revision INTEGER NOT NULL DEFAULT 0",
   );
+installGrantReview(db);
 installHistory(db);
 installEvidence(db);
 installVisibilityRevision(db);

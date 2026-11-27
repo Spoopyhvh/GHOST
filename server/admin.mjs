@@ -1,3 +1,4 @@
+import { decideGrant, holdAllGrants, listGrantReview, revokeProject } from "./grant-review.mjs";
 import { indexAtlas } from "./atlas.mjs";
 import { handleEvidenceAdmin } from "./evidence-admin.mjs";
 import { reportExtension } from "../sdk/report.mjs";
@@ -36,11 +37,14 @@ try {
     console.log(
       approve(args[0], args[1], args[2], action === "approve", args[3]),
     );
+  else if (action === "grant-review")
+    console.log(JSON.stringify(listGrantReview(db, args)));
+  else if (action === "grant-review-decide" && args.length === 3)
+    console.log(JSON.stringify(decideGrant(db, ...args)));
+  else if (action === "grant-review-hold-all" && args.length === 0)
+    console.log(JSON.stringify(holdAllGrants(db)));
   else if (action === "revoke" && args.length === 1)
-    console.log(
-      db.prepare("UPDATE projects SET approved=0 WHERE id=?").run(args[0])
-        .changes,
-    );
+    console.log(revokeProject(db, args[0]));
   else if (action === "library")
     console.log(
       JSON.stringify(

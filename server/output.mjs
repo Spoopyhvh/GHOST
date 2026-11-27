@@ -1,3 +1,4 @@
+import { functionContextSchema } from "./function-context.mjs";
 import { knowledgeOutputSchemas } from "./knowledge.mjs";
 import { vmOutputSchemas } from "./vm.mjs";
 import { languageOutputSchemas } from "./languages.mjs";
@@ -16,6 +17,7 @@ const page = (item) =>
     next: z.int().nullable(),
   });
 const result = {
+  get_function_context: functionContextSchema(z),
   get_native_metadata: page(
     object({
       name: z.string(),

@@ -10,6 +10,8 @@ export function revalidateEvidence(db, name, args, data) {
         throw Error("Record sharing changed before delivery");
     }
   };
+  if (name === "get_function_context")
+    confirm("evidence_records", data.evidence.items.map((row) => row.id));
   if (name === "list_evidence")
     confirm(
       "evidence_records",
