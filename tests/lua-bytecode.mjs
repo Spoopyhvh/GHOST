@@ -295,7 +295,82 @@ for (const [name, version] of dialects.filter(([name]) =>
       }
     }
   }
+  const openTail = pass.instructions.find((i) => i.opcode === "TAILCALL");
+  assert.equal(openTail.fields.b, 0);
+  assert.equal(openTail.semantics, "unresolved");
+  // Set a fixed count in the existing stock encoding. This modified fixture
+  // checks the decoder only and is never loaded by a Lua runtime.
+  const fixedBytes = Buffer.from(bytes);
+  const countShift = version === "5.4" ? 16 : 23;
+  fixedBytes.writeUInt32LE(
+    (Number.parseInt(openTail.raw, 16) | (2 << countShift)) >>> 0,
+    openTail.offset,
+  );
+  const fixedTail =
+    analyzeBytecode(fixedBytes).functions[2].instructions[openTail.pc];
+  assert.equal(fixedTail.ir.operation, "tail-call");
+  assert.equal(fixedTail.ir.argumentCount, 1);
+  assert.equal(fixedTail.ir.resultMode, "all");
+  assert.deepEqual(fixedTail.successors, []);
+
+  const incompatible = Buffer.from(fixedBytes);
+  const incompatibleOffset =
+    version === "5.4"
+      ? openTail.offset
+      : pass.instructions[openTail.pc + 1].offset;
+  const incompatibleBit = version === "5.4" ? 15 : 23;
+  incompatible.writeUInt32LE(
+    (incompatible.readUInt32LE(incompatibleOffset) | (1 << incompatibleBit)) >>>
+      0,
+    incompatibleOffset,
+  );
+  const unresolvedTail =
+    analyzeBytecode(incompatible).functions[2].instructions[openTail.pc];
+  assert.equal(unresolvedTail.semantics, "unresolved");
+
   if (compilerRoot) {
+    const dir = mkdtempSync(join(tmpdir(), "ghost-tailcall-"));
+    try {
+      const source = join(dir, "tail.lua");
+      const chunk = join(dir, "tail.luac");
+      writeFileSync(
+        source,
+        "local function target(a,b) return a,b,a+b end\n" +
+          "local function bridge(callee,x,...) return callee(x,3) end\n" +
+          "return bridge(target,7)\n",
+      );
+      execFileSync(
+        join(compilerRoot, name, "src/luac"),
+        ["-o", chunk, source],
+        { timeout: 5000 },
+      );
+      const { functions } = analyzeBytecode(readFileSync(chunk));
+      const bridge = functions.find((fn) => fn.variadic && fn.parameters === 2);
+      const tail = bridge.instructions.find((i) => i.opcode === "TAILCALL");
+      assert.equal(tail.ir.argumentCount, 2);
+      assert.equal(tail.ir.resultMode, "all");
+      assert(
+        bridge.pseudocode.lines.some(
+          (line) =>
+            line.pc === tail.pc &&
+            /return .*\[tail call, all results\]$/.test(line.text),
+        ),
+      );
+      execFileSync(
+        join(compilerRoot, name, "src/lua"),
+        [
+          "-e",
+          "local a,b,c=assert(loadfile(os.getenv('GHOST_TAILCALL_FIXTURE')))(); " +
+            "assert(a==7 and b==3 and c==10)",
+        ],
+        {
+          env: { ...process.env, GHOST_TAILCALL_FIXTURE: source },
+          timeout: 5000,
+        },
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     const checks =
       "local f=assert(loadfile('fixtures/lua-bytecode/arity.lua')); " +
       "local a,b,c,d,e,f,g=f(); assert(a==11 and b==2 and c==4 and d==11 and e==9 and f==11 and g==nil)";
@@ -306,5 +381,5 @@ for (const [name, version] of dialects.filter(([name]) =>
   }
 }
 console.log(
-  "GhostLua: fixed call results, variadic slots, open-count fallback and 5.4 table stores verified",
+  "GhostLua: fixed calls and tail calls, variadic slots, open-count fallback and 5.4 table stores verified",
 );

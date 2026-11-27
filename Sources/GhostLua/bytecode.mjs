@@ -317,6 +317,27 @@ function decodeStock(fn, functions, version) {
           resultCount: c - 1,
         });
       }
+    } else if (m === "TAILCALL") {
+      const continuation = instructions[next];
+      // In 5.1–5.3 a native callee may continue through the open RETURN.
+      // Lua 5.4 instead records variadic frame correction in C.
+      const compatibleFrame = modern
+        ? !k && c === (fn.variadic ? fn.parameters + 1 : 0)
+        : c === 0 &&
+          continuation?.opcode === "RETURN" &&
+          continuation.fields.a === a &&
+          continuation.fields.b === 0 &&
+          continuation.fields.c === 0;
+      if (b > 0 && a + b <= fn.maxStack && compatibleFrame) {
+        const inputs = [reg(a), ...registers(a + 1, b - 1)];
+        set(inputs, {
+          operation: "tail-call",
+          inputs,
+          outputs: [],
+          argumentCount: b - 1,
+          resultMode: "all",
+        });
+      }
     } else if (m === "VARARG") {
       const count = (modern ? c : b) - 1;
       if (
@@ -619,6 +640,14 @@ function listing(instructions) {
       const input = ir.inputs.map(fmt);
       if (ir.operation === "return")
         text = "return" + (input.length ? " " + input.join(", ") : "");
+      else if (ir.operation === "tail-call")
+        text =
+          "return " +
+          input[0] +
+          "(" +
+          input.slice(1).join(", ") +
+          ")" +
+          " [tail call, all results]";
       else if (ir.operation === "call") {
         const args = input.slice(1).join(", ");
         const call = input[0] + "(" + args + ")";
