@@ -64,3 +64,25 @@ Trial order alternated by pair. The macOS disk and shared-library caches were le
 Compile `tests/audit_native_startup.swift` with `/usr/bin/swiftc -O` and pass two isolated signed bundle copies in 8.0, 8.1 order. The probe requires their bundle identifiers to be `studio.ghost.integrity81.graphbefore` and `studio.ghost.integrity81.graphafter`, respectively. The first-window observation requires existing accessibility access. AppKit launch completion is collected independently.
 
 [Raw startup observations](dist/v81/desktop/startup-times.json) · [Startup probe](tests/audit_native_startup.swift)
+
+## Ascension 9.0 signed candidate
+
+The desktop check used a separately identified copy of the signed application on Apple Silicon. The copy had an ad hoc signature and a dedicated offline project store. Its Mach-O UI text section and selected packaged analysis components matched the release bundle. The registry contained two test-owned inputs imported by the preserved 8.1 project manager. [Bundle identities](dist/v90/desktop/final/setup.json)
+
+| Workflow | Observed outcome |
+| --- | --- |
+| Native Coverage | The ARM64 stack-join function showed seven recognized instructions, a closed direct graph, byte-level stack SSA and modeled whole-function output. An uninitialized eight-byte load produced partial output and incomplete memory effects. |
+| Diagnostic navigation | The first candidate linked to the function entry at `0x88`. After the lifter repair, selecting the diagnostic opened Assembly on `ldr x0, [sp]` at `0x90`, file offset `0x1c8`. |
+| First-open legacy permissions | Two inherited grants appeared as unreviewed with access paused. Holding both kept access paused. Revoking one left the other held. The offline status stayed enabled. |
+| Local backup | The Settings chooser wrote a 290,816-byte SQLite database to the disposable backup directory. Its integrity and foreign-key checks passed. Its two original inputs, approval flags, review decisions and pending row matched the live registry. |
+| Lua prototype navigation | Lua 5.4 prototype `f2` showed the instructions at file offsets 184–204, the open multiple-return expression, and an unreachable CFG block that navigated back to bytecode. |
+
+The final run recorded 16 accessibility observations and nine app-window screenshots. Both project approvals were zero in the resulting registry and in its backup. No MCP request was recorded there. The native UI check covered holding and revocation. The separate store and protocol regressions cover explicit restoration and evidence sharing. [Final desktop assertions](dist/v90/desktop/final/verification.json) · [Accessibility observations](dist/v90/desktop/final/accessibility.json) · [Corrected load destination](dist/v90/desktop/final/diagnostic-jump.jpg) · [Verified backup](dist/v90/desktop/final/backup-complete.jpg)
+
+### Repeating the check
+
+1. From the built checkout, run `python3 tests/ascension_desktop_stage.py --baseline /path/to/built-8.1 --evidence /path/to/new-evidence-dir`. The generated `setup.json` identifies the copied bundle, both owned inputs and the isolated registry. The script verifies the original signature and the copied UI code.
+2. Launch the bundle identified by `setup.json` with its native fixture. Target the unique test bundle ID in a native CUA session. Run `checkNativeCoverage(app)` from `tests/ascension_desktop.mjs`. The test requires the observed link destination to match the known eight-byte load.
+3. Open Settings and select **Review legacy grants**. Run `checkPausedReview(app)` from the same module. Select **Hold all unreviewed**, verify two held rows, then revoke the native fixture and verify one remains held. Close the sheet. Use **Back up workspace** to save to the test root's `owned-backup` folder and wait for the verified filename.
+4. Open the owned Lua fixture. Run `checkLuaWorkspace(app)` from `tests/audit_lua_workspace.mjs`. Quit the isolated copy before independently reading its database. The verifier consumes `cuatests.json` containing the three returned results under `coverage`, `review` and `lua`, and `accessibility.json` containing the recorded observations with a `tree` string per event.
+5. Run `python3 tests/ascension_desktop_verify.py /path/to/new-evidence-dir` to check the published backup against the registry, original inputs and observed application message.
