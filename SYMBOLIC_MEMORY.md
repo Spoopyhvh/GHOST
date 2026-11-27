@@ -41,3 +41,5 @@ The result concerns only these finite objects and explicit observations. It does
 ## Verification
 
 Run **node tests/memory-proof.mjs**. The tests cover disjoint and overlapping writes, exact 64-bit outcomes, a guard that makes a symbolic access safe, missing bounds, incompatible types and shapes, and contradictory assumptions. The overlapping-write test independently reconstructs the witness using direct array writes. [Disjoint write specimen](fixtures/proof/memory-disjoint.json)
+
+Run **node tests/memory-proof-benchmark.mjs** to measure a cold proof, including solver initialization, and 20 warm calls in the same process. This is a small-fixture latency measurement.
