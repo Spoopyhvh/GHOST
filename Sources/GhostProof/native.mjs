@@ -89,6 +89,17 @@ function validateStraightLineSSA(semantic, instructions, width) {
   return returns[0];
 }
 
+// Width of the architectural integer return register. A low 32-bit
+// projection on a 64-bit ISA describes only half of it. Unknown inputs are
+// treated as 64-bit unless the registers can only belong to IA-32.
+function returnRegisterBits(fn) {
+  const arch = fn.architecture;
+  if (arch === "arm64" || arch === "x86_64") return 64;
+  if (arch === "x86") return 32;
+  if (arch !== undefined) throw Error("Native proof supports ARM64, x86-64 and IA-32 scalar projections");
+  return 64;
+}
+
 export function scalarExpression(fn, carriers) {
   const semantic = fn.semantic;
   const instructions = semantic?.ir?.filter((row) => row.reachable);
@@ -109,9 +120,15 @@ export function scalarExpression(fn, carriers) {
     carriers.some((name) => !inputs.has(name))
   )
     throw Error("Provide each observed entry carrier in positional order");
-  const width = semantic.valueBits;
-  if (![32, 64].includes(width)) throw Error("Unsupported scalar width");
-  const root = validateStraightLineSSA(semantic, instructions, width);
+  const projected = semantic.valueBits;
+  if (![32, 64].includes(projected)) throw Error("Unsupported scalar width");
+  const root = validateStraightLineSSA(semantic, instructions, projected);
+  // Compare the whole architectural return register (9.1 audit CA-01). In a
+  // low-word projection every accepted register write is a 32-bit write,
+  // which zero-extends on ARM64 and x86-64. An entry carrier that reaches
+  // the return unchanged keeps all of its 64 bits.
+  const width = Math.max(projected, returnRegisterBits(fn));
+  const widened = width !== projected;
   const positional = carriers.map((_, index) => "arg" + index);
   const values = new Map(semantic.ssa.map((row) => [row.id, row]));
   const trace = new Set([returns[0].address]);
@@ -136,6 +153,7 @@ export function scalarExpression(fn, carriers) {
     if (d.op === "input") {
       const index = carriers.indexOf(d.register);
       if (index < 0) throw Error("SSA input carrier is unresolved");
+      if (widened && depth > 0) return ["and", positional[index], "0xffffffff"];
       return positional[index];
     }
     const args = d.operands.map((operand) => expression(operand, depth + 1));
@@ -159,6 +177,7 @@ export function scalarExpression(fn, carriers) {
     address: fn.address,
     carriers: [...carriers],
     width,
+    projectedBits: projected,
     inputs: positional,
     term: expression(root.definition, 0),
     addresses: [...trace],
@@ -200,7 +219,8 @@ export async function compareNativeProjections(
   }
   return {
     ...result,
-    scope: scope + " at " + a.width + " bits",
+    scope: scope + " over the full " + a.width + "-bit return register",
+    analysisProjectionBits: { left: a.projectedBits, right: b.projectedBits },
     memoryAssumptions: a.stackAccesses.length || b.stackAccesses.length
       ? [
           "All accessed frame bytes are initialized before each read.",

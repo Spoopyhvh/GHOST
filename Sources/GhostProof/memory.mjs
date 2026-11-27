@@ -163,6 +163,14 @@ export async function compareMemory(specification) {
   const z3 = await proofContext("ghost_memory");
   const model = symbolic(z3, domain);
   const solver = new z3.Solver();
+  try {
+    return await compareWithSolver(z3, domain, model, solver);
+  } finally {
+    solver.release();
+  }
+}
+
+async function compareWithSolver(z3, domain, model, solver) {
   solver.set("timeout", limits.solverTimeoutMs);
   solver.set("rlimit", limits.solverResourceLimit);
   solver.add(...model.assertions);

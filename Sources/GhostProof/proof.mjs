@@ -146,6 +146,14 @@ const scope =
 export async function compareExpressions(specification) {
   const z3 = await proofContext("ghost_proof");
   const d = domain(z3, specification, ["left", "right"]);
+  try {
+    return await compareInDomain(d, specification);
+  } finally {
+    d.solver.release();
+  }
+}
+
+async function compareInDomain(d, specification) {
   const left = d.bits(specification.left);
   const right = d.bits(specification.right);
   const report = {
@@ -176,6 +184,7 @@ export async function compareExpressions(specification) {
       left: hex(model.eval(left, true).value()),
       right: hex(model.eval(right, true).value()),
     };
+    model.release();
   } else
     report.diagnostics.push(
       "Inequality query returned unknown within solver resources",
@@ -186,6 +195,14 @@ export async function compareExpressions(specification) {
 export async function exploreDecisionTree(specification) {
   const z3 = await proofContext("ghost_proof");
   const d = domain(z3, specification, ["program", "strategy", "queryBudget"]);
+  try {
+    return await exploreInDomain(z3, d, specification);
+  } finally {
+    d.solver.release();
+  }
+}
+
+async function exploreInDomain(z3, d, specification) {
   const root = d.program(specification.program);
   const strategy = specification.strategy ?? "depth-first";
   const queryBudget = specification.queryBudget ?? limits.queries;
@@ -224,6 +241,7 @@ export async function exploreDecisionTree(specification) {
         example: d.witness(model),
         result: hex(model.eval(node.result, true).value()),
       });
+      model.release();
       continue;
     }
     const routes = [true, false].map((taken) => ({

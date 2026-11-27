@@ -306,15 +306,10 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     if (!op.relation.empty())
       return set("select", args[0], {args[1], args[0], "cmp_l", "cmp_r"});
   }
-  if (!wide && arm && m == "mov" && i.operands.starts_with("x")) {
-    auto split = i.operands.find(", x");
-    if (split != Str::npos) {
-      auto dst = operand("w" + i.operands.substr(1, split - 1), true);
-      auto src = operand("w" + i.operands.substr(split + 3), true);
-      if (!dst.empty() && !immediate(dst) && !src.empty())
-        return set("copy", dst, {src});
-    }
-  }
+  // A 64-bit "mov xA, xB" copies the whole register. Lifting it as a 32-bit
+  // copy in the low-word projection let a proof treat a full-register move
+  // as zero-extending (9.1 audit CA-01). It now stays opaque in the narrow
+  // decode, which makes the function use the 64-bit projection instead.
   if (m == "nop")
     return set("nop", "", {});
   if (arm && wide && m == "movk" && (args.size() == 2 || args.size() == 3) &&

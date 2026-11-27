@@ -59,6 +59,7 @@ export function captureVerifier(db, findFunction) {
     };
     if (candidate.end !== fresh.end || !isDeepStrictEqual(evidence(candidate), evidence(fresh)))
       throw Error("Stored proof evidence differs from an independent lift of the saved original bytes.");
-    return fresh;
+    // The translator needs the architectural return-register width.
+    return { ...fresh, architecture: analyzed.get(id).info?.architecture };
   };
 }
