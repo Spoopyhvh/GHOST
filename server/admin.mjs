@@ -5,12 +5,13 @@ import { reportExtension } from "../sdk/report.mjs";
 import { auditLog, offline, projectIntegrity } from "./privacy.mjs";
 import { replay } from "./history.mjs";
 import { diffIntervals } from "./diff.mjs";
-import { attachDebug } from "./debug.mjs";
-import { approve, db, listProjects } from "./store.mjs";
 const [action, ...args] = process.argv.slice(2);
 try {
-  const evidenceResult = handleEvidenceAdmin(db, action, args);
-  if (evidenceResult !== undefined) console.log(JSON.stringify(evidenceResult));
+  const { db, approve, listProjects } = action === "backup" ? {} : await import("./store.mjs");
+  const localResult = action === "backup"
+    ? await (await import("./backup.mjs")).backupRegistry(args)
+    : handleEvidenceAdmin(db, action, args);
+  if (localResult !== undefined) console.log(JSON.stringify(localResult));
   else if (action === "knowledge-index" && args.length === 1) {
     const { indexKnowledge } = await import("./knowledge.mjs");
     console.log(JSON.stringify(indexKnowledge(db, args[0])));
@@ -53,9 +54,10 @@ try {
           .all(),
       ),
     );
-  else if (action === "attach-debug" && args.length === 2)
+  else if (action === "attach-debug" && args.length === 2) {
+    const { attachDebug } = await import("./debug.mjs");
     console.log(JSON.stringify(attachDebug(...args)));
-  else if (["undo", "redo"].includes(action) && args.length === 1)
+  } else if (["undo", "redo"].includes(action) && args.length === 1)
     console.log(JSON.stringify(replay(db, args[0], action === "redo")));
   else if (action === "grant")
     console.log(
