@@ -1,12 +1,14 @@
 #include "GhostCore.h"
 #include <array>
 #include <charconv>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
+#include <fcntl.h>
 #include <iostream>
 #include <mach-o/dyld.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 static int languageCLI(const char *input, const char *mode) {
@@ -32,11 +34,6 @@ static int languageCLI(const char *input, const char *mode) {
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "--lua") == 0)
     return languageCLI(argv[2], "lua");
-  if (argc >= 3 &&
-      (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0 ||
-       strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0 ||
-       strcmp(argv[2], "python") == 0 || strcmp(argv[2], "jvm") == 0))
-    return languageCLI(argv[1], argv[2]);
   if (argc < 2 || argc > 5) {
     std::cerr << "usage: GhostCLI FILE|- "
                  "[auto|arm64|x86_64|x86|arm|thumb|riscv32|riscv64|lua|luau|"
@@ -61,29 +58,37 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  std::ifstream file;
-  std::istream *in = &std::cin;
-  if (strcmp(argv[1], "-")) {
-    file.open(argv[1], std::ios::binary);
-    if (!file) {
-      std::cerr << "cannot open input\n";
+  if (argc >= 3 &&
+      (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0 ||
+       strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0 ||
+       strcmp(argv[2], "python") == 0 || strcmp(argv[2], "jvm") == 0))
+    return languageCLI(argv[1], argv[2]);
+  const bool namedFile = strcmp(argv[1], "-") != 0;
+  int fd = STDIN_FILENO;
+  constexpr size_t maxBytes = 32u * 1024 * 1024;
+  if (namedFile) {
+    fd = open(argv[1], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    struct stat st {};
+    if (fd < 0 || fstat(fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+      if (fd >= 0) close(fd);
+      std::cerr << "expected a readable regular file\n";
       return 1;
     }
-    in = &file;
   }
   std::vector<uint8_t> bytes;
-  std::array<char, 65536> block;
-  while (*in) {
-    in->read(block.data(), block.size());
-    auto n = in->gcount();
-    if (bytes.size() + n > 32u * 1024 * 1024) {
-      std::cerr << "input exceeds 32 MiB\n";
+  std::array<uint8_t, 65536> block;
+  for (;;) {
+    const ssize_t count = read(fd, block.data(), block.size());
+    if (count < 0 && errno == EINTR) continue;
+    if (count == 0) break;
+    if (count < 0 || static_cast<size_t>(count) > maxBytes - bytes.size()) {
+      if (namedFile) close(fd);
+      std::cerr << (count < 0 ? "input read failed\n" : "input exceeds 32 MiB\n");
       return 1;
     }
-    bytes.insert(bytes.end(), block.data(), block.data() + n);
+    bytes.insert(bytes.end(), block.data(), block.data() + count);
   }
-  if (in->bad())
-    return 1;
+  if (namedFile) close(fd);
   auto json = ghost_analyze_with_limit(
       bytes.data(), bytes.size(), argc > 2 ? argv[2] : "auto", slice, limit);
   if (!json)

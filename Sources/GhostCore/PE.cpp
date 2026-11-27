@@ -26,6 +26,7 @@ void pe(Image &m) {
       fs = r.num(s + 16, 4);
     require(va <= UINT64_MAX - m.base, "PE section overflow");
     U vs = r.num(s + 8, 4);
+    if (fs) r.range(r.num(s + 20, 4), fs);
     m.section({r.name(s, 8), "", m.base + va, vs ? vs : fs, r.num(s + 20, 4),
                std::min(fs, vs ? vs : fs), bool(flags & 0x20000000),
                unsigned(((flags >> 30) & 1) | ((flags >> 30) & 2) |
@@ -38,6 +39,16 @@ void pe(Image &m) {
       auto [it, ok] = mapped.emplace(s.va - m.base, &s);
       require(ok, "overlapping PE section addresses");
     }
+  // Virtual sections also reserve their zero-filled tails. Sorting by start
+  // makes adjacency legal while detecting intersections independent of table order.
+  Vec<const Section *> occupied;
+  for (const auto &section : m.sections)
+    if (section.size) occupied.push_back(&section);
+  std::sort(occupied.begin(), occupied.end(),
+            [](const auto *a, const auto *b) { return a->va < b->va; });
+  for (size_t i = 1; i < occupied.size(); ++i)
+    require(occupied[i]->va - occupied[i - 1]->va >= occupied[i - 1]->size,
+            "overlapping PE virtual sections");
   auto region = [&](U rva) {
     auto i = mapped.upper_bound(rva);
     require(i != mapped.begin(), "unmapped PE directory RVA");
