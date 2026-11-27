@@ -8,3 +8,5 @@ fixtures/branches-arm64
 fixtures/branches-x64
 fixtures/branches-fat
 fixtures/joins-*.o
+
+__pycache__/

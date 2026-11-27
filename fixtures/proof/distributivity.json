@@ -1,0 +1,6 @@
+{
+  "width": 64,
+  "inputs": ["x", "y", "z"],
+  "left": ["mul", "x", ["add", "y", "z"]],
+  "right": ["add", ["mul", "x", "y"], ["mul", "x", "z"]]
+}
