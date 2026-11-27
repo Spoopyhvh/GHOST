@@ -24,6 +24,11 @@ export const db = new DatabaseSync(join(dir, "projects.sqlite3"));
 db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value INTEGER NOT NULL);
 INSERT OR IGNORE INTO settings VALUES ('enabled',1);
+INSERT OR IGNORE INTO settings VALUES ('offline',0);
+CREATE TABLE IF NOT EXISTS request_audit(sequence INTEGER PRIMARY KEY,time TEXT NOT NULL,tool TEXT NOT NULL,project TEXT,other TEXT,outcome TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS request_audit_limit AFTER INSERT ON request_audit BEGIN
+  DELETE FROM request_audit WHERE sequence <= NEW.sequence - 2048;
+END;
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT NOT NULL, info TEXT NOT NULL, report TEXT NOT NULL, source BLOB NOT NULL,approved INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS debug_entities(project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, category TEXT NOT NULL, owner TEXT,data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS debug_entities_lookup ON debug_entities(project,category,owner);
@@ -39,6 +44,22 @@ if (
 )
   db.exec(
     "ALTER TABLE projects ADD COLUMN approved INTEGER NOT NULL DEFAULT 1",
+  );
+if (
+  !db
+    .prepare("PRAGMA table_info(projects)")
+    .all()
+    .some((column) => column.name === "source_hash")
+)
+  db.exec("ALTER TABLE projects ADD COLUMN source_hash TEXT");
+if (
+  !db
+    .prepare("PRAGMA table_info(projects)")
+    .all()
+    .some((column) => column.name === "report_revision")
+)
+  db.exec(
+    "ALTER TABLE projects ADD COLUMN report_revision INTEGER NOT NULL DEFAULT 0",
   );
 installHistory(db);
 db.exec("COMMIT");
@@ -77,13 +98,15 @@ export function approve(
     )
     .update(bytes)
     .digest("hex");
+  const sourceHash = createHash("sha256").update(bytes).digest("hex");
+  const revision = "3.0.0";
   if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db
     .prepare(
-      "UPDATE projects SET approved=max(approved,?) WHERE id=? AND json_extract(info,'$.engineRevision')='2.0.0'",
+      "UPDATE projects SET approved=max(approved,?),source_hash=? WHERE id=? AND json_extract(info,'$.engineRevision')=? AND source_hash=?",
     )
-    .run(Number(share), id);
+    .run(Number(share), sourceHash, id, revision, sourceHash);
   if (cached.changes) return id;
   const cli = fileURLToPath(new URL("../dist/GhostCLI", import.meta.url));
   const job = spawnSync(cli, ["-", mode, slice, budget], {
@@ -91,11 +114,16 @@ export function approve(
     maxBuffer: 64 * 1024 * 1024,
     timeout: 30000,
   });
-  if (job.error || job.status !== 0)
-    throw Error("GhostCore could not analyze the input");
+  if (job.error || job.status !== 0) {
+    let detail;
+    try {
+      detail = JSON.parse(job.stdout).error;
+    } catch {}
+    throw Error(detail || "GhostCore could not analyze the input");
+  }
   const report = JSON.parse(job.stdout);
   db.prepare(
-    "INSERT INTO projects(id,name,info,report,source,approved) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET approved=max(approved,excluded.approved),info=excluded.info,report=excluded.report",
+    "INSERT INTO projects(id,name,info,report,source,approved,source_hash) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET approved=max(approved,excluded.approved),info=excluded.info,report=excluded.report,source=excluded.source,source_hash=excluded.source_hash,report_revision=projects.report_revision+1",
   ).run(
     id,
     basename(path),
@@ -103,6 +131,7 @@ export function approve(
     job.stdout.toString(),
     bytes,
     Number(share),
+    sourceHash,
   );
   return id;
 }
@@ -113,16 +142,22 @@ export function listProjects() {
 }
 let cached;
 export function load(id) {
-  const p = db
-    .prepare("SELECT name FROM projects WHERE approved=1 AND id=?")
+  const row = db
+    .prepare("SELECT report_revision FROM projects WHERE approved=1 AND id=?")
     .get(id);
-  if (!p) throw Error("Project unavailable or access revoked");
-  const revision = db.prepare("PRAGMA data_version").get().data_version;
-  if (cached?.id !== id || cached.revision !== revision) {
-    const { report } = db
-      .prepare("SELECT report FROM projects WHERE approved=1 AND id=?")
+  if (!row) throw Error("Project unavailable or access revoked");
+  if (cached?.id !== id || cached.revision !== row.report_revision) {
+    const current = db
+      .prepare(
+        "SELECT report, report_revision FROM projects WHERE approved=1 AND id=?",
+      )
       .get(id);
-    cached = { id, revision, report: JSON.parse(report) };
+    if (!current) throw Error("Project unavailable or access revoked");
+    cached = {
+      id,
+      revision: current.report_revision,
+      report: JSON.parse(current.report),
+    };
   }
   return cached.report;
 }

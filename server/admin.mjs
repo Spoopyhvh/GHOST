@@ -1,3 +1,6 @@
+import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { reportExtension } from "../sdk/report.mjs";
+import { auditLog, offline, projectIntegrity } from "./privacy.mjs";
 import { replay } from "./history.mjs";
 import { diffIntervals } from "./diff.mjs";
 import { attachDebug } from "./debug.mjs";
@@ -34,7 +37,36 @@ try {
       db.prepare("UPDATE projects SET approved=1 WHERE id=?").run(args[0])
         .changes,
     );
-  else if (action === "inventory" || action === "diff") {
+  else if (action === "report-extension" && args.length === 2) {
+    const row = db
+      .prepare("SELECT report FROM projects WHERE id=?")
+      .get(args[0]);
+    if (!row) throw Error("Unknown local project");
+    const fd = openSync(args[1], constants.O_RDONLY | constants.O_NONBLOCK);
+    try {
+      const data = Buffer.alloc(16385);
+      if (!fstatSync(fd).isFile())
+        throw Error("Expected an extension JSON file");
+      let length = 0;
+      while (length < data.length) {
+        const count = readSync(fd, data, length, data.length - length, null);
+        if (!count) break;
+        length += count;
+      }
+      if (length > 16384)
+        throw Error("Expected a report extension under 16 KiB");
+      console.log(
+        JSON.stringify(
+          reportExtension(
+            JSON.parse(row.report),
+            JSON.parse(data.subarray(0, length)),
+          ),
+        ),
+      );
+    } finally {
+      closeSync(fd);
+    }
+  } else if (action === "inventory" || action === "diff") {
     const report = (id) => {
       const row = db.prepare("SELECT report FROM projects WHERE id=?").get(id);
       if (!row) throw Error("Unknown project");
@@ -119,6 +151,17 @@ try {
   else if (["enable", "disable"].includes(action))
     db.prepare("UPDATE settings SET value=? WHERE key='enabled'").run(
       Number(action === "enable"),
+    );
+  else if (action === "audit") console.log(JSON.stringify(auditLog(db)));
+  else if (action === "verify" && args.length === 1) {
+    const result = projectIntegrity(db, args[0]);
+    console.log(JSON.stringify(result));
+    if (result.status === "mismatch") process.exitCode = 1;
+  } else if (action === "privacy")
+    console.log(JSON.stringify({ offline: offline(db), telemetry: false }));
+  else if (action === "offline" || action === "online")
+    db.prepare("UPDATE settings SET value=? WHERE key='offline'").run(
+      Number(action === "offline"),
     );
   else if (action === "list") console.log(JSON.stringify(listProjects()));
   else

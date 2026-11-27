@@ -1,3 +1,4 @@
+import { exerciseV3 } from "./v3-protocol.mjs";
 import assert from "node:assert/strict";
 import {
   Client,
@@ -32,7 +33,7 @@ async function exercise(client) {
     return r.structuredContent.data;
   };
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 44);
+  assert.equal(tools.length, 62);
   assert(
     tools.every(
       (t) => t.annotations.readOnlyHint && t.inputSchema.type === "object",
@@ -87,6 +88,7 @@ async function exercise(client) {
     ["match_functions", { ...args, other: id }],
     ["get_function_diff", { ...args, other: id, otherAddress: fn.address }],
     ["get_status", {}],
+    ["get_native_metadata", { project: id, view: "linkedit" }],
     ["get_binary_info", { project: id }],
     ["list_architectures", { project: id }],
     ["list_sections", { project: id }],
@@ -306,6 +308,7 @@ try {
     });
   await client.connect(transport);
   await exercise(client);
+  await exerciseV3(client, run, env.GHOST_STORE);
   run("revoke", id);
   assert(
     (

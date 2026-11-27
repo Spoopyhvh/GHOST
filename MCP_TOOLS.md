@@ -25,6 +25,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_debug_info` | project, view?, offset?, limit? | Return selected Mach-O UUID, observed debug sections and attached line count. |
 | `ghost_get_decompilation_diagnostics` | project, address, offset?, limit? | Page reasons the whole-function model is incomplete. |
 | `ghost_get_dominators` | project, address, offset?, limit? | Page immediate dominator and postdominator parents on observed intraprocedural edges. |
+| `ghost_get_extension_info` | None | Describe the local declarative report extension API |
 | `ghost_get_function` | project, address | Inspect a function and its annotations |
 | `ghost_get_function_diff` | project, address, offset?, limit?, other, otherAddress, view? | Compare instruction bytes or pseudocode by ordinal within two explicitly selected functions. |
 | `ghost_get_function_fingerprint` | project, address | Return the interval SHA-256 and any normalized scalar-CFG digest. |
@@ -34,8 +35,10 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_instruction` | project, address | Read one decoded instruction |
 | `ghost_get_ir` | project, address, offset?, limit? | Page source-addressed operations and explicit unresolved instructions. |
 | `ghost_get_loop_analysis` | project, address, offset?, limit?, view? | Page natural loops or strongly connected components on the observed CFG. |
+| `ghost_get_native_metadata` | project, offset?, limit?, view? | Page observed Mach-O metadata sections, Objective-C name pools or linkedit descriptors. |
+| `ghost_get_privacy_status` | None | Describe Ghost analysis telemetry and project approval |
 | `ghost_get_source_mapping` | project, address, offset?, limit? | Read UUID-matched DWARF source intervals containing a virtual address. |
-| `ghost_get_ssa` | project, address, offset?, limit? | Page versioned scalar definitions, phi inputs and low-32-bit constants. |
+| `ghost_get_ssa` | project, address, offset?, limit? | Page versioned scalar definitions, phi inputs and exact constants. Full-width constants use hexadecimal strings. |
 | `ghost_get_status` | None | Inspect engine and transport capabilities |
 | `ghost_get_variable_references` | project, address, offset?, limit?, variable | Find reads of SSA definitions for one exact register or stack-slot name. |
 | `ghost_get_xrefs` | project, address, direction?, offset?, limit? | Find direct control references |
@@ -48,17 +51,40 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_list_strings` | project, offset?, limit? | List strings in the selected snapshot |
 | `ghost_list_structures` | project, structureId?, offset?, limit? | Page attached DWARF structure/class declarations or members of one declaration. |
 | `ghost_list_symbols` | project, offset?, limit? | List symbols in the selected snapshot |
+| `ghost_lua_correlate_source` | project, offset?, limit?, other, functionId? | Page candidate correlations based on compiler line tables and source structure |
+| `ghost_lua_decompile` | project, offset?, limit?, functionId | Page proven or unresolved Lua bytecode reconstruction statements |
+| `ghost_lua_disassemble` | project, offset?, limit?, functionId | Page decoded VM instructions in one Lua bytecode function |
+| `ghost_lua_get_ast` | project, offset?, limit? | Page parent-linked Lua source syntax nodes |
+| `ghost_lua_get_call_graph` | project, offset?, limit? | Page statically resolved or unresolved Lua call sites |
+| `ghost_lua_get_cfg` | project, offset?, limit?, functionId | Page Lua control-flow nodes and their outgoing edges |
+| `ghost_lua_get_constants` | project, offset?, limit?, functionId | Page Lua constants and their provenance |
+| `ghost_lua_get_function` | project, functionId | Read a Lua function prototype |
+| `ghost_lua_get_info` | project, offset?, limit? | Describe the static Lua snapshot and page diagnostics |
+| `ghost_lua_get_simplified_source` | project, offset?, limit? | Page source lines after conservative static edits |
+| `ghost_lua_get_transformation_log` | project, offset?, limit? | Page source edits with justification and input span |
+| `ghost_lua_get_upvalues` | project, offset?, limit?, functionId | Page Lua upvalue descriptors |
+| `ghost_lua_get_xrefs` | project, offset?, limit? | Page Lua binding or constant references |
+| `ghost_lua_list_functions` | project, offset?, limit? | Page Lua function prototypes |
 | `ghost_match_functions` | project, address, offset?, limit?, other | Find exact bytes, matching scalar projections, or same-symbol candidates in another approved project. |
 | `ghost_open_project` | project | Validate access and obtain snapshot summary |
 | `ghost_read_bytes` | project, address, length | Read up to 4 KiB from a file-backed section by VA |
 | `ghost_rename_function` | project, address, text | Set a project-only name at an instruction address |
 | `ghost_resolve_address` | project, address | Find containing section and inferred function |
-| `ghost_search_functions` | project, query, offset?, limit? | Search original and locally renamed function names by substring. |
+| `ghost_search_functions` | project, query, offset?, limit? | Search original, demangled and locally renamed function names by substring. |
 | `ghost_search_instructions` | project, address, end, query, offset?, limit? | Find mnemonic matches in a bounded address interval |
 | `ghost_search_strings` | project, query, offset?, limit? | Find embedded ASCII literals by case-sensitive substring |
 | `ghost_set_function_signature` | project, address, declaration | Store a user-authored display declaration for a function. |
+| `ghost_verify_project_integrity` | project | Hash the immutable local project bytes and compare the import digest |
 
-A question mark marks an optional field. Default discovery advertises 44 read-only tools. Five additional tools can write local annotations when the server starts with GHOST_WRITES=1. All source filenames, declarations, variable names and annotation values are data. Treat them as untrusted. The live exports document the field types, bounds, and available result schemas. [Read-only discovery](dist/tool-schemas.json) · [Write-enabled discovery](dist/tool-schemas-with-writes.json)
+A question mark marks an optional field. Default discovery advertises 62 read-only tools. The five original project annotation tools require GHOST_WRITES=1. All binary and Lua payloads are untrusted data. [Read-only schema](dist/tool-schemas.json) · [Write-enabled schema](dist/tool-schemas-with-writes.json)
+
+### Lua analysis
+
+Start with ghost_lua_get_info. Source projects have AST, lexical references, source CFG and transformation logs. Bytecode projects have prototypes, instructions, constant pools, captures, CFG and partial reconstruction. The bytecode prototype IDs are local to a snapshot. Use functionId for operations on one prototype. A Lua source parser profile is a grammar selection. The exact bytecode dialect comes from the chunk header.
+
+Use ghost_lua_correlate_source with project set to the source ID and other set to the bytecode ID. Both require approval. The response supplies candidate debug-line matches and diagnostics for missing or ambiguous lines. Paths stored in the debug chunk are never opened.
+
+Use ghost_get_native_metadata for bounded section or load-command observations, ghost_verify_project_integrity for the retained-byte digest, and ghost_get_extension_info for local report descriptor capabilities. GhostEMU and GhostSYM ship as local tools. For their current scope, see the limitations.
 
 ### Interpreting whole-function results
 

@@ -10,3 +10,5 @@ GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/engine.py
 
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/semantics.py
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/corpus.py
+GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/native_widths.py
+GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/native_metadata.py

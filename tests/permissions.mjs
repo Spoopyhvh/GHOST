@@ -34,7 +34,7 @@ try {
   assert((await call("open_project", { project: id })).isError);
   admin("grant", id);
   const tools = (await c.listTools()).tools;
-  assert.equal(tools.length, 49);
+  assert.equal(tools.length, 67);
   writeFileSync(
     "dist/tool-schemas-with-writes.json",
     JSON.stringify(tools, null, 2),

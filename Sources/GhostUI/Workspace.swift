@@ -191,11 +191,14 @@ struct Inspector: View {
 struct Workbench: View {
   @ObservedObject var studio: Studio
   @FieldState private var showDiff = false
+  @FieldState private var showActivity = false
   @FieldState private var address = ""
   @AppStorage("appearance") var appearance = "Graphite"
   var body: some View {
     VStack(spacing: 0) {
-      if let r = studio.report {
+      if let lua = studio.report?.lua {
+        LuaWorkspace(studio: studio, snapshot: lua).id(studio.documentName)
+      } else if let r = studio.report {
         HSplitView {
           Navigator(studio: studio)
           VStack(alignment: .leading, spacing: 0) {
@@ -330,16 +333,27 @@ struct Workbench: View {
         ).padding(.horizontal, 10).padding(.bottom, 6)
       }
     }.frame(minWidth: 850, minHeight: 530)
+      .sheet(isPresented: $showActivity) { ActivityView() }
       .toolbar {
         Button {
-          showDiff = true
+          showActivity = true
         } label: {
-          Label("Compare saved functions", systemImage: "arrow.left.arrow.right")
-        }.disabled(studio.savedID == nil || studio.current == nil)
+          Label("MCP Activity", systemImage: "list.bullet.rectangle")
+        }
+
         Button(action: studio.pick) { Label("Open", systemImage: "folder") }
-        Button(action: studio.back) { Label("Back", systemImage: "chevron.left") }
-        Button(action: studio.forward) { Label("Forward", systemImage: "chevron.right") }
-        TextField("Go to address", text: $address).frame(width: 145).onSubmit { studio.go(address) }
+        if studio.report?.lua == nil {
+          Button {
+            showDiff = true
+          } label: {
+            Label("Compare saved functions", systemImage: "arrow.left.arrow.right")
+          }.disabled(studio.savedID == nil || studio.current == nil)
+          Button(action: studio.back) { Label("Back", systemImage: "chevron.left") }
+          Button(action: studio.forward) { Label("Forward", systemImage: "chevron.right") }
+          TextField("Go to address", text: $address).frame(width: 145).onSubmit {
+            studio.go(address)
+          }
+        }
         if studio.busy {
           ProgressView().controlSize(.small)
           Button("Cancel", action: studio.cancel)

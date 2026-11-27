@@ -75,6 +75,7 @@ struct Report: Decodable {
   let strings: [Literal]
   let notes: [Note]?
   let xrefs: [Ref]
+  let lua: LuaSnapshot?
 }
 struct Project: Codable, Identifiable {
   let id, name: String
@@ -129,6 +130,8 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
   }.value
 }
 
+private struct PrivacyState: Decodable { let offline: Bool }
+
 @MainActor final class Studio: ObservableObject {
   @Published var data = Data()
   @Published var documentName = ""
@@ -141,6 +144,7 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
   @Published var projects: [Project] = []
   @Published var serverRunning = false
   @Published var permission = true
+  @Published var offline = false
   @Published var tab = "Assembly"
   @Published var rawMode = "auto"
   @Published var slice = 0
@@ -177,7 +181,10 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
     let job = AnalysisJob()
     parser = job
     let token = UUID()
-    let mode = rawMode
+    let languageExtensions = ["lua", "luac", "ljbc"]
+    let mode =
+      rawMode == "auto" && languageExtensions.contains(url.pathExtension.lowercased())
+      ? "lua" : rawMode
     let index = slice
     let budget = instructionBudget
     generation = token
@@ -225,9 +232,15 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
         active = r.info.entry ?? r.functions.first?.address ?? r.instructions.first?.address ?? ""
         previous = []
         future = []
-        log(
-          "\(url.lastPathComponent) · \(r.instructions.count) instructions · \(r.functions.count) functions"
-        )
+        if let lua = r.lua {
+          log(
+            "\(url.lastPathComponent) · \(lua.functions?.count ?? 0) Lua prototypes · \(lua.info.status ?? "unknown")"
+          )
+        } else {
+          log(
+            "\(url.lastPathComponent) · \(r.instructions.count) instructions · \(r.functions.count) functions"
+          )
+        }
         if r.info.instructionLimitReached {
           log("Instruction ceiling reached. Results cover a prefix of executable code.")
         }
@@ -272,9 +285,14 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
     do {
       projects = try JSONDecoder().decode(
         [Project].self, from: await run("ghost-project", ["library"]))
+      offline = try JSONDecoder().decode(
+        PrivacyState.self, from: await run("ghost-project", ["privacy"])
+      ).offline
+      let enabled = try await run("ghost-project", ["enabled"])
       permission =
-        String(decoding: try await run("ghost-project", ["enabled"]), as: UTF8.self)
-        .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        !offline
+        && String(decoding: enabled, as: UTF8.self)
+          .trimmingCharacters(in: .whitespacesAndNewlines) == "1"
     } catch { log(error.localizedDescription) }
   }
   func fileOffset(_ address: String) -> Int? {
@@ -374,8 +392,12 @@ func run(_ command: String, _ args: [String], env: [String: String] = [:], job: 
     admin(["disable"])
     log("Disabling MCP access across local transports")
   }
+  func setOffline(_ active: Bool) {
+    if active { stop() }
+    admin([active ? "offline" : "online"])
+  }
   func startHTTP(token: String, writes: Bool, port: Int, requests: Int) {
-    guard server?.isRunning != true, token.count >= 32 else {
+    guard !offline, server?.isRunning != true, token.count >= 32 else {
       log("HTTP needs a bearer credential of at least 32 characters")
       return
     }

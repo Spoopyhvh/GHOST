@@ -3,12 +3,36 @@
 #include <charconv>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mach-o/dyld.h>
+#include <unistd.h>
 #include <vector>
+static int luaCLI(const char *input, const char *mode) {
+  uint32_t size = 0;
+  _NSGetExecutablePath(nullptr, &size);
+  std::vector<char> path(size);
+  if (_NSGetExecutablePath(path.data(), &size) != 0)
+    return 1;
+  std::error_code error;
+  auto resolved = std::filesystem::canonical(path.data(), error);
+  if (error)
+    return 1;
+  auto launcher = resolved.parent_path() / "GhostLua";
+  execl(launcher.c_str(), launcher.c_str(), input, mode, nullptr);
+  std::cerr << "GhostLua launcher unavailable next to GhostCLI\n";
+  return 1;
+}
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--lua") == 0)
+    return luaCLI(argv[2], "lua");
+  if (argc >= 3 &&
+      (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0))
+    return luaCLI(argv[1], argv[2]);
   if (argc < 2 || argc > 5) {
-    std::cerr << "usage: GhostCLI FILE|- [auto|arm64|x86_64|x86] [slice-index] "
+    std::cerr << "usage: GhostCLI FILE|- [auto|arm64|x86_64|x86|lua|luau] "
+                 "[slice-index] "
                  "[instruction-budget]\n";
     return 2;
   }

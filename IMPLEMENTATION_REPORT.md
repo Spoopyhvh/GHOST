@@ -1,4 +1,49 @@
-# GHOST 2.0 implementation report
+# GHOST 3.0 implementation report
+
+GHOST 3.0 extends the existing native macOS, C++ analyzer, CLI, SQLite and MCP components. The independently checked 2.0 source is recoverable from the gh​ost-2.0-baseline tag. The 3.0 application is ad-hoc signed for this Apple Silicon host. Tests ran on macOS 27.2.1, Apple M4, Node 26.13.0 and the installed Apple Clang and Swift toolchains. [Baseline logs](dist/v3-baseline/checks.txt)
+
+| Area | GHOST 2.0 | Verified GHOST 3.0 change |
+|---|---|---|
+| Languages | Native Mach-O, FAT, PE, ELF and raw | Stock Lua 5.1–5.4 and LuaJIT 2.0–2.1 bytecode decoding, Lua AST, prototypes, lexical bindings, captures, call sites, constants, CFGs, bounded register pseudocode and optional debug-line correlation |
+| Lua transformations | No Lua source pipeline | Deterministic primitive folding, safe table and string expressions, proven branch and redundant assignment edits, source spans, structured justification and original/rendered views |
+| Native semantics | 32-bit register and local stack projection | Positive-evidence 64-bit scalar lifting with exact constants, mixed-width effects, shifts, signed comparisons and preserved low-word fallback |
+| Mach-O metadata | Symbol inventory and attached dSYM | Bounded Itanium demangling, Objective-C name pools, Swift and unwind section observations and chained-fixup headers |
+| Local execution analysis | Static IR and SSA | GhostEMU bounded scalar stepping, register and stack-slot deltas, breakpoints and in-memory checkpoint API. GhostSYM width-tagged expressions, path constraints and finite-domain feasibility. |
+| Workspace | Native assembly, hex, pseudocode, SSA and comparison | Lua representations and activity/audit export. Existing native workspace and project opening preserved. |
+| MCP | 44 reads and 5 optional writes | 62 reads and the same 5 optional writes. Both transports tested with the SDK. Installed Codex discovered all 62 read tools. |
+| Privacy and extensibility | Local registry, approvals, loopback, emergency controls | Shared offline access gate, hashed snapshots, bounded request log and versioned local declarative report extensions |
+
+## Verification
+
+- Re-ran native format, instruction, decompiler and corpus tests. The original 504 semantic comparisons passed. The wide pass added 648 ARM64 and 648 x86-64 comparisons against native machine code and independent expected values. The x86-64 tests used Rosetta. ASan and UBSan ran the native suites including the new width and metadata checks. [Regression log](dist/v3/regression.txt) · [Sanitizers](dist/v3/sanitizers.txt)
+- Tested 18 bytecode chunks from six actual compiler versions, 12 live opcode listing comparisons, 4,666 truncated prefixes and 600 seeded bytecode mutations. The source suite tested 120 seeded mutations. Fifteen differential runs across five Lua runtime profiles covered closure and dispatch results, 128 generated arithmetic expressions per profile and long-string newline handling. Source maps verified six debug pairs and withheld matches for stripped or conflicting inputs. [Bytecode oracle](dist/v3/lua-compiler-oracle.txt) · [Source oracle](dist/v3/lua-source-oracle.txt)
+- GhostEMU traced exact 64-bit wraparound, an ARM64 moved-lane constant, register changes, breakpoints and checkpoint replay. GhostSYM exercised six finite-domain cases across three branch paths and reported a mixed successful and budget-exhausted loop domain. These are bounded scalar results.
+- SDK requests returned successful results for all 62 read tools over both stdio and bearer-authenticated loopback HTTP. Migration, pagination, native metadata, Lua, dual-project correlation, concurrent calls, authorization and the original five annotation writes ran in isolated stores. Offline mode rejected already connected requests and prevented new server startup. A byte mismatch in a disposable registry was detected while the original file stayed intact. Runtime Lua permission tests denied outbound TCP. [Stdio and local checks](dist/v3/regression.txt) · [HTTP](dist/v3/http.txt)
+- Opened a Lua source fixture in GHOST.app and observed the transformation from two concatenated literals to the folded value with justification. Opened the activity panel and saw its filter and export controls. Opened the Lua 5.4 chunk and observed decoded instructions and file offsets. The final bundle contains the Lua and scalar CLI helpers, and deep strict code-signature validation and Info.plist validation passed. [Build output](dist/v3/build.txt)
+
+## Benchmarks
+
+Times include only the scope listed. These are measurements on one host and do not establish production throughput.
+
+| Workload | GHOST 2.0 baseline | GHOST 3.0 |
+|---|---:|---:|
+| Native 35-instruction fixture, median of 10 fresh CLI round trips | 14.94 ms | 21.14 ms |
+| 32,768 decoded ARM64 instructions, single raw CLI round trip | 0.775 s | 0.805 s |
+| Save 8,192 instructions again, median of five repeat commands | 69.03 ms from the 2.0 release | 81.91 ms |
+| Lua 5,589-byte source including simplification, 25 warm samples | — | 7.106 ms median |
+| Lua 5.4 bytecode, 574 bytes, 25 warm samples | — | 0.259 ms median |
+| 100 scalar traces, 25 warm batches | — | 0.383 ms median per batch |
+| 64-case finite-domain feasibility, 25 warm batches | — | 0.309 ms median per batch |
+
+The new registry uses a per-project report revision. This keeps audit-only writes from invalidating cached snapshot JSON. The native timings show slower cold CLI and repeat imports in this sample. No optimization claim is made for those paths. [Native timing](dist/v3/native-benchmark.txt) · [Import timing](dist/v3/import-benchmark.json) · [Lua and scalar timing](dist/v3/benchmarks.json)
+
+## Remaining scope
+
+GhostEMU covers modeled scalar IR. The current release has no general ARM64 or x86-64 CPU backend, mapped guest memory or remote mutation sessions. GhostSYM characterizes an explicit finite domain and does not provide unrestricted symbolic exploration or an SMT backend. Lua source reconstruction is partial, and Luau remains unsupported. Floating point, SIMD, general pointers, jump tables and full interprocedural decompilation remain open. The SDK implements report descriptors. The documentation describes other requested extension points as future work. Live ChatGPT connection and tunnel verification await authorized account infrastructure. [Milestone status](ROADMAP.md) · [Limits](KNOWN_LIMITATIONS.md) · [MCP setup](MCP_SETUP.md)
+
+---
+
+# GHOST 2.0 historical implementation report
 
 ## Delivered on Apple Silicon
 

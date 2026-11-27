@@ -28,6 +28,12 @@ codex mcp remove ghost
 
 The included Codex discovery test uses a temporary CODEX_HOME and the installed app-server. It requires no model invocation. The test does not install a user-wide registration. After moving the checkout, run the build again and register the new launcher path. [Codex MCP documentation](https://developers.openai.com/codex/mcp)
 
+## Lua and offline mode
+
+The same endpoint advertises 62 read-only tools. Save a .lua or .luac with mode lua. Approve it explicitly, then use ghost_lua_get_info, ghost_lua_list_functions and the corresponding source or bytecode tools. Correlation requires approval of both snapshots.
+
+Private offline mode blocks both transports in its selected workspace. The MCP Activity panel shows local request names, project IDs and outcomes and exports JSON. Remote clients can receive approved results outside the Mac. [Privacy behavior](PRIVACY.md)
+
 ## ChatGPT over a private tunnel
 
 1. Ask the ChatGPT workspace admin to enable custom MCP servers for the intended user. The Platform organization must be associated with that workspace. Creating a tunnel requires **Tunnels Read + Manage**. Using it requires **Tunnels Read + Use**. Obtain the tunnel ID and a suitably scoped runtime API key in Platform tunnel settings.
@@ -65,3 +71,5 @@ In GHOST Settings, enable MCP, choose HTTP, enter a bearer credential of at leas
 Configure an HTTP MCP client to send an Authorization header with the Bearer scheme. Use GHOST_PORT to select another loopback port. Use GHOST_REQUESTS_PER_MINUTE for a tool/resource call budget between 1 and 10,000. The default is 600. Set GHOST_WRITES=1 at startup only for clients authorized to change project annotations. Stop the headless process to rotate its token. A tunnel using the documented stdio profile avoids a second credential at the local HTTP hop.
 
 Tool schemas come from live discovery. [Read-only schemas](dist/tool-schemas.json) · [Annotation-enabled schemas](dist/tool-schemas-with-writes.json) · [MCP transport specification](https://modelcontextprotocol.io/specification/latest/basic/transports)
+
+The current OpenAI tunnel setup and custom MCP server instructions were reviewed for this release. Account-side testing requires a provisioned tunnel, workspace association and appropriate account access. Local SDK and Codex verification is recorded in the implementation report. [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)

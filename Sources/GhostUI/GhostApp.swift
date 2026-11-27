@@ -16,7 +16,7 @@ struct Preferences: View {
           Text("System").tag("System")
         }
         Picker("Next file", selection: $studio.rawMode) {
-          ForEach(["auto", "arm64", "x86_64", "x86"], id: \.self) { Text($0) }
+          ForEach(["auto", "arm64", "x86_64", "x86", "lua", "luau"], id: \.self) { Text($0) }
         }
         Picker("Instruction budget per traversal", selection: $studio.instructionBudget) {
           ForEach([8192, 32768, 65536], id: \.self) { Text(String($0)).tag($0) }
@@ -25,9 +25,15 @@ struct Preferences: View {
       }
       SwiftUI.Section("MCP access") {
         Toggle(
+          "Private offline mode",
+          isOn: Binding(
+            get: { studio.offline }, set: studio.setOffline))
+
+        Toggle(
           "Allow access to approved projects",
           isOn: Binding(
-            get: { studio.permission }, set: { studio.admin([$0 ? "enable" : "disable"]) }))
+            get: { studio.permission }, set: { studio.admin([$0 ? "enable" : "disable"]) })
+        ).disabled(studio.offline)
         Picker("Connection", selection: $transport) {
           Text("Local stdio").tag("stdio")
           Text("Streamable HTTP").tag("HTTP")

@@ -1,0 +1,10 @@
+{
+  "id": "example.functions",
+  "apiVersion": 1,
+  "kind": "report",
+  "report": {
+    "select": "functions",
+    "fields": ["id", "address", "name", "kind", "line", "provenance", "confidence"],
+    "limit": 50
+  }
+}
