@@ -7,7 +7,16 @@ python3 tests/corpus.py
 python3 tests/native_widths.py
 python3 tests/native_metadata.py
 node tests/native_widths_mcp.mjs
-node tests/lua_source.mjs
+lua_args=()
+if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then
+  lua_args=("5.1=$GHOST_LUA_COMPILERS/lua-5.1.5/src/lua"
+            "5.2=$GHOST_LUA_COMPILERS/lua-5.2.4/src/lua"
+            "5.3=$GHOST_LUA_COMPILERS/lua-5.3.6/src/lua"
+            "5.4=$GHOST_LUA_COMPILERS/lua-5.4.8/src/lua"
+            "LuaJIT=$GHOST_LUA_COMPILERS/LuaJIT-2.0/src/luajit"
+            "LuaJIT=$GHOST_LUA_COMPILERS/LuaJIT-2.1/src/luajit")
+fi
+node tests/lua_source.mjs ${lua_args[@]+"${lua_args[@]}"}
 node tests/lua-bytecode.mjs
 node tests/lua-reconstruction.mjs
 node tests/lua_correlate.mjs
@@ -54,6 +63,11 @@ node tests/audit_proof_runtime.mjs
 node tests/audit_proof_mcp.mjs
 node tests/audit_address.mjs
 node tests/audit_lua.mjs
+if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then
+  node tests/audit_lua_values.mjs
+else
+  echo "Skipped six-runtime Lua differential checks (set GHOST_LUA_COMPILERS)"
+fi
 node tests/audit_language_scope.mjs
 node tests/audit_store.mjs
 node tests/audit_mcp.mjs

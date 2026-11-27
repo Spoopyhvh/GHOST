@@ -30,3 +30,5 @@ scripts/package-integrity.sh
 ```
 
 [Payload manifest](dist/v81/bundle-manifest.json) · [Source build](scripts/build.sh) · [Release build and checksum procedure](scripts/package-integrity.sh)
+
+The release builder regenerates the per-tool coverage matrix and machine-readable audit summary from the retained run records before archiving them. Each reference digest identifies the exact log used for that summary. [Machine-readable results](dist/v81/verification.json)

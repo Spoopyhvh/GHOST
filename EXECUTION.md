@@ -55,3 +55,7 @@ python3 -I Sources/GhostTrace/fixture.py --launch-fixture
 ~~~
 
 The recorded verification reached an LLDB source breakpoint definition and macOS rejected pausing the launched process. Live stepping and watchpoints remain unverified. The harness changes no system debugger authorization settings. [Apple LLDB tutorial](https://lldb.llvm.org/use/tutorial.html)
+
+### Operation Integrity debugging verification
+
+Run `python3 -I Sources/GhostTrace/fixture.py --launch-fixture` from an authorized local development terminal with Apple's Command Line Tools. It builds the repository's own source in a temporary directory and launches it under system LLDB. In the managed audit environment the launch failed. The identical command with explicit local-debug authorization reached the breakpoint and watchpoint, inspected the target and exited with status zero. No additional configuration change was needed on this host. A failure on a different host needs its own diagnostic. Apple documents the relation between debugger authorization and target development signing. The native GHOST app was not granted a debugger entitlement for this test. [Observed run](dist/v81/lldb-authorized.json) · [Apple debugger entitlements](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.debugger)

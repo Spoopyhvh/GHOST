@@ -11,6 +11,8 @@ test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/src" dist/v81
+python3 tests/audit_tool_coverage.py dist/v81 > dist/v81/tool-coverage.json
+python3 scripts/audit-summary.py dist/v81 > dist/v81/verification.json
 git archive "$tag" | tar -xf - -C "$stage/src"
 git rev-parse "$tag^{commit}" > dist/v81/candidate-commit.txt
 git ls-tree -r --full-tree "$tag" > dist/v81/candidate-tree.txt
