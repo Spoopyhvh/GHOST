@@ -3,20 +3,24 @@ import { analyzeJavaScript } from "../GhostJavaScript/analyze.mjs";
 
 async function analyze(bytes, kind) {
   if (kind === "javascript") return analyzeJavaScript(bytes);
+  if (kind === "python")
+    return (await import("../GhostPython/analyze.mjs")).analyzePython(bytes);
+  if (kind === "jvm")
+    return (await import("../GhostJVM/analyze.mjs")).analyzeJVM(bytes);
   const { analyzeWasm } = await import("../GhostWASM/analyze.mjs");
   return analyzeWasm(bytes);
 }
 
 try {
   const [kind, path] = process.argv.slice(2);
-  if (!["javascript", "wasm"].includes(kind) || !path)
+  if (!["javascript", "wasm", "python", "jvm"].includes(kind) || !path)
     throw Error("Expected language and input file");
   const fd =
     path === "-"
       ? 0
       : openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   const storage = Buffer.alloc(
-    (kind === "wasm" ? 4 * 1024 * 1024 : 256 * 1024) + 1,
+    (kind === "javascript" ? 256 * 1024 : 4 * 1024 * 1024) + 1,
   );
   let length = 0;
   try {
@@ -39,13 +43,19 @@ try {
   if (!length || length === storage.length)
     throw Error("Language input exceeds its analysis budget or is empty");
   const language = await analyze(storage.subarray(0, length), kind);
+  const [format, architecture, decoder] = {
+    wasm: ["WebAssembly", "WASM", "GhostWASM"],
+    javascript: ["JavaScript source", "ECMAScript", "GhostJavaScript"],
+    python: ["CPython bytecode", "CPython", "GhostPython"],
+    jvm: ["JVM class", "JVM", "GhostJVM"],
+  }[kind];
   const info = {
-    format: kind === "wasm" ? "WebAssembly" : "JavaScript source",
-    architecture: kind === "wasm" ? "WASM" : "ECMAScript",
-    decoder: kind === "wasm" ? "GhostWASM" : "GhostJavaScript",
+    format,
+    architecture,
+    decoder,
     entry: null,
     instructionLimitReached: false,
-    engineRevision: "5.0.0",
+    engineRevision: "7.0.0",
   };
   const summary = {
     schema: 2,

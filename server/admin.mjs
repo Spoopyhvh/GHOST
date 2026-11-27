@@ -1,6 +1,5 @@
 import { indexAtlas } from "./atlas.mjs";
 import { handleEvidenceAdmin } from "./evidence-admin.mjs";
-import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { reportExtension } from "../sdk/report.mjs";
 import { auditLog, offline, projectIntegrity } from "./privacy.mjs";
 import { replay } from "./history.mjs";
@@ -11,7 +10,23 @@ const [action, ...args] = process.argv.slice(2);
 try {
   const evidenceResult = handleEvidenceAdmin(db, action, args);
   if (evidenceResult !== undefined) console.log(JSON.stringify(evidenceResult));
-  else if (action === "atlas-index" && args.length === 1)
+  else if (action === "knowledge-index" && args.length === 1) {
+    const { indexKnowledge } = await import("./knowledge.mjs");
+    console.log(JSON.stringify(indexKnowledge(db, args[0])));
+  } else if (["vm-map", "vm-address"].includes(action) && args[0]) {
+    const row = db
+      .prepare("SELECT report FROM projects WHERE id=?")
+      .get(args[0]);
+    if (!row) throw Error("Unknown snapshot");
+    const { mapProject } = await import("./vm.mjs");
+    const plan = mapProject(db, args[0], JSON.parse(row.report));
+    let value = plan;
+    if (action === "vm-address") {
+      const { translateImage } = await import("../Sources/GhostVM/image.mjs");
+      value = translateImage(plan, args[1], Number(args[2] ?? 1));
+    }
+    console.log(JSON.stringify(value));
+  } else if (action === "atlas-index" && args.length === 1)
     console.log(JSON.stringify(indexAtlas(db, args[0])));
   else if (
     ["save", "approve"].includes(action) &&
@@ -43,35 +58,27 @@ try {
       db.prepare("UPDATE projects SET approved=1 WHERE id=?").run(args[0])
         .changes,
     );
-  else if (action === "report-extension" && args.length === 2) {
-    const row = db
-      .prepare("SELECT report FROM projects WHERE id=?")
-      .get(args[0]);
-    if (!row) throw Error("Unknown local project");
-    const fd = openSync(args[1], constants.O_RDONLY | constants.O_NONBLOCK);
-    try {
-      const data = Buffer.alloc(16385);
-      if (!fstatSync(fd).isFile())
-        throw Error("Expected an extension JSON file");
-      let length = 0;
-      while (length < data.length) {
-        const count = readSync(fd, data, length, data.length - length, null);
-        if (!count) break;
-        length += count;
-      }
-      if (length > 16384)
-        throw Error("Expected a report extension under 16 KiB");
-      console.log(
-        JSON.stringify(
-          reportExtension(
-            JSON.parse(row.report),
-            JSON.parse(data.subarray(0, length)),
-          ),
-        ),
-      );
-    } finally {
-      closeSync(fd);
-    }
+  else if (action === "bridge-export" && args.length === 1) {
+    const { exportNotes } = await import("../sdk/bridge.mjs");
+    console.log(JSON.stringify(exportNotes(db, args[0])));
+  } else if (
+    action === "bridge-import" &&
+    (args.length === 2 || (args.length === 3 && args[2] === "--apply"))
+  ) {
+    const { bridgeFileLimit, importNotes } = await import("../sdk/bridge.mjs");
+    const { readLocalSpec } = await import("./local-spec.mjs");
+    const document = readLocalSpec(args[1], bridgeFileLimit);
+    console.log(JSON.stringify(importNotes(db, args[0], document, args[2] === "--apply")));
+  } else if (["report-extension", "script-run"].includes(action) && args.length === 2) {
+    const script = action === "script-run";
+    const query = "SELECT report FROM projects WHERE id=?" + (script ? " AND approved=1" : "");
+    const row = db.prepare(query).get(args[0]);
+    if (!row) throw Error(script ? "Choose an approved local project" : "Unknown local project");
+    const { readLocalSpec } = await import("./local-spec.mjs");
+    const operation = script
+      ? (await import("../sdk/program.mjs")).runAnalysisProgram
+      : reportExtension;
+    console.log(JSON.stringify(operation(JSON.parse(row.report), readLocalSpec(args[1]))));
   } else if (action === "inventory" || action === "diff") {
     const report = (id) => {
       const row = db.prepare("SELECT report FROM projects WHERE id=?").get(id);

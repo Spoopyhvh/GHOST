@@ -21,6 +21,8 @@ static int languageCLI(const char *input, const char *mode) {
     return 1;
   const char *helper = (strcmp(mode, "javascript") == 0) ? "GhostJavaScript"
                        : (strcmp(mode, "wasm") == 0)     ? "GhostWASM"
+                       : (strcmp(mode, "jvm") == 0)      ? "GhostJVM"
+                       : (strcmp(mode, "python") == 0)   ? "GhostPython"
                                                          : "GhostLua";
   auto launcher = resolved.parent_path() / helper;
   execl(launcher.c_str(), launcher.c_str(), input, mode, nullptr);
@@ -32,11 +34,13 @@ int main(int argc, char **argv) {
     return languageCLI(argv[2], "lua");
   if (argc >= 3 &&
       (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0 ||
-       strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0))
+       strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0 ||
+       strcmp(argv[2], "python") == 0 || strcmp(argv[2], "jvm") == 0))
     return languageCLI(argv[1], argv[2]);
   if (argc < 2 || argc > 5) {
     std::cerr << "usage: GhostCLI FILE|- "
-                 "[auto|arm64|x86_64|x86|lua|luau|javascript|wasm] "
+                 "[auto|arm64|x86_64|x86|arm|thumb|riscv32|riscv64|lua|luau|"
+                 "javascript|wasm|python|jvm] "
                  "[slice-index] "
                  "[instruction-budget]\n";
     return 2;

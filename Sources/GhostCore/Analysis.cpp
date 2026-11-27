@@ -2,34 +2,155 @@
 #include <capstone/capstone.h>
 #include <memory>
 namespace ghost {
+static bool x86Mode(const Str &arch) {
+  return arch == "x86" || arch == "x86_64";
+}
+static bool arm32Mode(const Str &arch) {
+  return arch == "arm" || arch == "thumb";
+}
+static bool riscvMode(const Str &arch) {
+  return arch == "riscv32" || arch == "riscv64";
+}
+static unsigned alignment(const Str &arch) {
+  if (arch == "arm64" || arch == "arm")
+    return 4;
+  return x86Mode(arch) ? 1 : 2;
+}
 struct Decoder {
   csh handle = 0;
-  Decoder(const Image &m) {
-    require(!m.file.big || m.arch == "arm64",
+  const bool arm64, x86, arm32, riscv, rv32;
+  const unsigned instructionAlignment;
+  Decoder(const Image &m)
+      : arm64(m.arch == "arm64"), x86(x86Mode(m.arch)),
+        arm32(arm32Mode(m.arch)), riscv(riscvMode(m.arch)),
+        rv32(m.arch == "riscv32"), instructionAlignment(alignment(m.arch)) {
+    require(!m.file.big || arm64 || arm32,
             "unsupported instruction byte order");
-    auto mode = m.arch == "x86"      ? CS_MODE_32
-                : m.arch == "x86_64" ? CS_MODE_64
-                : m.file.big         ? CS_MODE_BIG_ENDIAN
-                                     : CS_MODE_LITTLE_ENDIAN;
-    require(m.arch == "x86" || m.arch == "x86_64" || m.arch == "arm64",
+    require(x86 || arm64 || arm32 || riscv,
             "unsupported architecture");
-    require(cs_open(m.arch == "arm64" ? CS_ARCH_ARM64 : CS_ARCH_X86, mode,
-                    &handle) == CS_ERR_OK,
+    const auto arch = arm32   ? CS_ARCH_ARM
+                      : riscv ? CS_ARCH_RISCV
+                      : arm64 ? CS_ARCH_ARM64
+                              : CS_ARCH_X86;
+    unsigned bits = m.file.big ? CS_MODE_BIG_ENDIAN : CS_MODE_LITTLE_ENDIAN;
+    if (x86)
+      bits |= m.arch == "x86" ? CS_MODE_32 : CS_MODE_64;
+    if (m.arch == "thumb")
+      bits |= CS_MODE_THUMB;
+    if (riscv)
+      bits |= (rv32 ? CS_MODE_RISCV32 : CS_MODE_RISCV64) |
+              CS_MODE_RISCVC;
+    require(cs_open(arch, static_cast<cs_mode>(bits), &handle) == CS_ERR_OK,
             "decoder initialization failed");
     cs_option(handle, CS_OPT_DETAIL, CS_OPT_ON);
   }
   ~Decoder() { cs_close(&handle); }
 };
-static Ins normalize(csh h, cs_insn &i, const Image &image, U off) {
-  bool arm = image.arch == "arm64";
+static void normalizeARM32(csh h, const cs_insn &ins, Ins &row) {
+  const auto &details = ins.detail->arm;
+  if (ins.id == ARM_INS_BKPT || ins.id == ARM_INS_UDF ||
+      ins.id == ARM_INS_SVC) {
+    row.flow = "trap";
+    return;
+  }
+  const bool conditional =
+      details.cc != ARM_CC_AL && details.cc != ARM_CC_INVALID;
+  if (ins.id == ARM_INS_BX && details.op_count == 1 &&
+      details.operands[0].type == ARM_OP_REG &&
+      details.operands[0].reg == ARM_REG_LR && !conditional) {
+    row.flow = "return";
+    return;
+  }
+  if (ins.id == ARM_INS_BL || ins.id == ARM_INS_BLX)
+    row.flow = "call";
+  else if (ins.id == ARM_INS_CBZ || ins.id == ARM_INS_CBNZ ||
+           (ins.id == ARM_INS_B && conditional))
+    row.flow = "conditional";
+  else if (ins.id == ARM_INS_B || (ins.id == ARM_INS_BX && !conditional))
+    row.flow = "jump";
+  else if (cs_insn_group(h, &ins, CS_GRP_JUMP) ||
+           cs_insn_group(h, &ins, CS_GRP_RET)) {
+    row.flow = "unknown";
+    return;
+  }
+  if (row.flow != "next" && details.op_count) {
+    const auto &last = details.operands[details.op_count - 1];
+    // BLX can switch instruction sets. Preserve that transfer as unresolved.
+    if (last.type == ARM_OP_IMM && ins.id != ARM_INS_BLX) {
+      row.direct = true;
+      row.target = static_cast<uint32_t>(last.imm);
+    } else
+      row.indirectOperand = true;
+  }
+}
+static void normalizeRISCV(const cs_insn &ins, Ins &row, bool rv32) {
+  const auto &details = ins.detail->riscv;
+  const auto &name = row.mnemonic;
+  if (name == "ecall" || name == "ebreak" || name == "c.ebreak") {
+    row.flow = "trap";
+    return;
+  }
+  if (name == "ret" || (name == "c.jr" && row.operands == "ra")) {
+    row.flow = "return";
+    return;
+  }
+  if (name == "j" || name == "c.j")
+    row.flow = "jump";
+  else if (name == "jal" && (details.op_count == 1 ||
+                             (details.operands[0].type == RISCV_OP_REG &&
+                              details.operands[0].reg == RISCV_REG_RA)))
+    row.flow = "call";
+  else if (name == "c.jal")
+    row.flow = "call";
+  else if (name == "beq" || name == "bne" || name == "bge" || name == "bgeu" ||
+           name == "blt" || name == "bltu" || name == "beqz" ||
+           name == "bnez" || name == "bgez" || name == "bltz" ||
+           name == "bgtz" || name == "blez" || name == "c.beqz" ||
+           name == "c.bnez")
+    row.flow = "conditional";
+  else if (name == "jal" || name == "jalr" || name == "jr" || name == "c.jr" ||
+           name == "c.jalr" || name == "mret" || name == "sret" ||
+           name == "uret") {
+    row.flow = "unknown";
+    row.indirectOperand = name != "jal";
+    return;
+  }
+  if (row.flow == "next" || !details.op_count)
+    return;
+  const auto &last = details.operands[details.op_count - 1];
+  if (last.type != RISCV_OP_IMM)
+    return;
+  const auto delta = last.imm;
+  const U maximum = rv32 ? UINT32_MAX : UINT64_MAX;
+  if (ins.address > maximum)
+    return;
+  if (delta < 0) {
+    const U magnitude = 0 - static_cast<U>(delta);
+    if (magnitude > ins.address)
+      return;
+    row.target = ins.address - magnitude;
+  } else {
+    if (static_cast<U>(delta) > maximum - ins.address)
+      return;
+    row.target = ins.address + delta;
+  }
+  row.direct = true;
+}
+static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U off) {
+  const auto h = decoder.handle;
+  const bool arm = decoder.arm64, x86 = decoder.x86;
   static constexpr char digits[] = "0123456789abcdef";
   Ins row{i.address, off, i.size, "", i.mnemonic, i.op_str, "next"};
   for (unsigned j = 0; j < i.size; j++) {
     row.bytes += digits[i.bytes[j] >> 4];
     row.bytes += digits[i.bytes[j] & 15];
   }
-  if (row.mnemonic == "ud2" || row.mnemonic == "int3" ||
-      row.mnemonic == "hlt" || row.mnemonic == "brk")
+  if (decoder.arm32)
+    normalizeARM32(h, i, row);
+  else if (decoder.riscv)
+    normalizeRISCV(i, row, decoder.rv32);
+  else if (row.mnemonic == "ud2" || row.mnemonic == "int3" ||
+           row.mnemonic == "hlt" || row.mnemonic == "brk")
     row.flow = "trap";
   else if (cs_insn_group(h, &i, CS_GRP_CALL))
     row.flow = "call";
@@ -42,7 +163,8 @@ static Ins normalize(csh h, cs_insn &i, const Image &image, U off) {
             ? "jump"
             : "conditional";
   }
-  if (row.flow == "jump" || row.flow == "conditional" || row.flow == "call") {
+  if ((arm || x86) &&
+      (row.flow == "jump" || row.flow == "conditional" || row.flow == "call")) {
     if (arm) {
       auto &d = i.detail->arm64;
       row.indirectOperand = (i.id == ARM64_INS_BR || i.id == ARM64_INS_BLR) &&
@@ -92,7 +214,7 @@ static Ins normalize(csh h, cs_insn &i, const Image &image, U off) {
     auto &d = i.detail->arm64;
     if (d.op_count == 2 && d.operands[1].type == ARM64_OP_IMM)
       row.dataRefs.push_back(d.operands[1].imm);
-  } else if (!arm) {
+  } else if (x86) {
     auto &d = i.detail->x86;
     for (unsigned j = 0; j < d.op_count; j++)
       if (d.operands[j].type == X86_OP_MEM &&
@@ -100,7 +222,7 @@ static Ins normalize(csh h, cs_insn &i, const Image &image, U off) {
           d.operands[j].mem.index == X86_REG_INVALID)
         row.dataRefs.push_back(i.address + i.size + d.operands[j].mem.disp);
   }
-  if (!arm && i.id == X86_INS_LEA) {
+  if (x86 && i.id == X86_INS_LEA) {
     auto &x = i.detail->x86;
     if (x.op_count == 2 && x.operands[0].type == X86_OP_REG &&
         x.operands[1].type == X86_OP_MEM &&
@@ -180,12 +302,12 @@ Analysis analyze(const Image &m, unsigned limit) {
     while (left && a.ins.size() < limit) {
       U off = m.sliceOffset + s.offset + (s.fileSize - left);
       if (cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
-        auto row = normalize(d.handle, *raw, m, off);
+        auto row = normalize(d, *raw, m, off);
         if (row.direct && row.flow == "call")
           starts.emplace(row.target, "direct call");
         a.ins.push_back(std::move(row));
       } else {
-        unsigned skip = std::min<size_t>(m.arch == "arm64" ? 4 : 1, left);
+        unsigned skip = std::min<size_t>(d.instructionAlignment, left);
         Str hex;
         constexpr char chars[] = "0123456789abcdef";
         for (unsigned i = 0; i < skip; i++) {
@@ -266,7 +388,7 @@ Analysis analyze(const Image &m, unsigned limit) {
       continue;
     auto &sec = *std::prev(it)->second;
     U delta = pc - sec.va;
-    if (delta >= sec.fileSize || (m.arch == "arm64" && (pc & 3)))
+    if (delta >= sec.fileSize || pc % d.instructionAlignment)
       continue;
     auto data = m.file.range(sec.offset + delta, sec.fileSize - delta);
     auto ptr = data.data();
@@ -274,7 +396,7 @@ Analysis analyze(const Image &m, unsigned limit) {
     U next = pc;
     if (!cs_disasm_iter(d.handle, &ptr, &length, &next, raw))
       continue;
-    auto row = normalize(d.handle, *raw, m, m.sliceOffset + sec.offset + delta);
+    auto row = normalize(d, *raw, m, m.sliceOffset + sec.offset + delta);
     if (row.direct)
       work.push_back(row.target);
     if (row.flow == "next" || row.flow == "conditional" || row.flow == "call")

@@ -19,6 +19,16 @@ node tests/evidence.mjs
 node tests/javascript.mjs
 node tests/wasm.mjs
 if [ "${GHOST_TEST_EMULATION_LAB:-0}" = 1 ]; then .deps/bin/python -I tests/emulation_lab.py; fi
+python3 tests/architectures.py
+node tests/vm-image.mjs
+node tests/memory-proof.mjs
+node tests/python.mjs
+node tests/jvm.mjs
+node tests/knowledge.mjs
+node tests/program.mjs
+node tests/program-cli.mjs
+node tests/bridge.mjs
+node tests/static-language-integration.mjs dist/GHOST.app/Contents/Resources
 node tests/compat.mjs
 node tests/protocol.mjs
 if [ "${GHOST_SKIP_HTTP:-0}" != 1 ]; then node tests/protocol.mjs --http; fi

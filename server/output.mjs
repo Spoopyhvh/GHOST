@@ -1,3 +1,5 @@
+import { knowledgeOutputSchemas } from "./knowledge.mjs";
+import { vmOutputSchemas } from "./vm.mjs";
 import { languageOutputSchemas } from "./languages.mjs";
 import { atlasOutputSchemas } from "./atlas.mjs";
 import { proofOutputSchemas } from "./proof.mjs";
@@ -196,8 +198,19 @@ Object.assign(
   proofOutputSchemas(z),
   evidenceOutputSchemas(z),
   atlasOutputSchemas(z),
+  knowledgeOutputSchemas(z),
+  vmOutputSchemas(z),
   languageOutputSchemas(z),
 );
+
+result.get_engine_capabilities = z.looseObject({
+  release: z.string(),
+  architectures: z.array(
+    z.strictObject({ name: z.string(), coverage: z.string() }),
+  ),
+  nativeFormats: z.array(z.string()),
+  provenance: z.string(),
+});
 
 export function outputSchema(name) {
   const schema = name.startsWith("lua_")
@@ -211,6 +224,9 @@ export function outputSchema(name) {
             "get_privacy_status",
             "get_extension_info",
             "atlas_search",
+            "atlas_search_literals",
+            "get_engine_capabilities",
+            "proof_compare_memory_effects",
             "proof_compare_expressions",
             "sym_explore_decision_tree",
           ].includes(name)

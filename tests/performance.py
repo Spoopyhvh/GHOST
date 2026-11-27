@@ -29,6 +29,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before_root", type=pathlib.Path)
     parser.add_argument("after_root", type=pathlib.Path)
+    parser.add_argument("--allow-engine-revision", action="store_true",
+                        help="compare all report fields except the engine revision")
     args = parser.parse_args()
     roots = [p.resolve() for p in (args.before_root, args.after_root)]
     fixture = pathlib.Path("fixtures/branches-arm64").resolve()
@@ -59,7 +61,11 @@ def main():
                     else:
                         assert payloads[index] == out, (label, index, i)
                         clocks[index][label].append(elapsed)
-            assert json.loads(payloads[0]) == json.loads(payloads[1]), label
+            reports = [json.loads(payloads[index]) for index in range(2)]
+            if args.allow_engine_revision:
+                for report in reports:
+                    report["info"].pop("engineRevision", None)
+            assert reports[0] == reports[1], label
             exact_matches[label] = payloads[0] == payloads[1]
 
         stores = [sandbox / "before", sandbox / "after"]
@@ -87,6 +93,7 @@ def main():
             "before": {label: sample(times) for label, times in clocks[0].items()},
             "after": {label: sample(times) for label, times in clocks[1].items()},
             "baseline_bytes_identical": exact_matches,
+            "ignored_fields": ["info.engineRevision"] if args.allow_engine_revision else [],
         }, indent=2))
 
 

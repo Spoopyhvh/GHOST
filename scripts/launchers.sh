@@ -35,15 +35,30 @@ cat > dist/GhostEMULab <<SCRIPT
 exec "$root/.deps/bin/python" -I "$root/Sources/GhostEMU/lab.py" "\$@"
 SCRIPT
 chmod +x dist/GhostProof dist/GhostEMULab
-for name in GhostJavaScript GhostWASM; do
+for name in GhostJavaScript GhostWASM GhostPython GhostJVM; do
   kind=javascript
   if [ "$name" = GhostWASM ]; then kind=wasm; fi
+  if [ "$name" = GhostPython ]; then kind=python; fi
+  if [ "$name" = GhostJVM ]; then kind=jvm; fi
   cat > "dist/$name" <<SCRIPT
 #!/bin/sh
 exec /bin/sh "$root/Sources/GhostLanguage/launch.sh" "$node_path" "$root" $kind "\$1"
 SCRIPT
   chmod +x "dist/$name"
 done
+cat > dist/GhostLab <<SCRIPT
+#!/bin/sh
+exec "$node_path" "$root/scripts/lab-report.mjs" "\$@"
+SCRIPT
+cat > dist/GhostVM <<SCRIPT
+#!/bin/sh
+case "\$1" in
+  map|address) action="vm-\$1"; shift ;;
+  *) echo "Usage: GhostVM map PROJECT | address PROJECT VA [LENGTH]" >&2; exit 2 ;;
+esac
+exec "$root/dist/ghost-project" "\$action" "\$@"
+SCRIPT
+chmod +x dist/GhostLab dist/GhostVM
 cat > dist/codex.toml <<TOML
 [mcp_servers.ghost]
 command = "$root/dist/GhostMCP"

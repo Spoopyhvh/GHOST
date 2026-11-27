@@ -42,15 +42,27 @@ static void macho(Image &m) {
         for (U k = 0; k < nr; k++)
           m.relocations.push_back(
               {c.name(p, 16), r.num(ro + 8 * k, 4), r.num(ro + 8 * k + 4, 4)});
-        if(n(12)==MH_OBJECT)for(U k=0;k<nr;k++){U rel=r.num(ro+8*k,4);if(rel<size)m.pendingFixups.insert(m.sliceOffset+offset+rel);}
+        if (n(12) == MH_OBJECT)
+          for (U k = 0; k < nr; k++) {
+            U rel = r.num(ro + 8 * k, 4);
+            if (rel < size)
+              m.pendingFixups.insert(m.sliceOffset + offset + rel);
+          }
         bool zero = type == 1 || type == 12 || type == 18;
         m.section({c.name(p, 16), c.name(p + 16, 16), c.num(p + 32, 8), size,
                    offset, zero ? 0 : size, bool(flags & 0x80000400),
                    unsigned(perms)});
       }
-    } else if(cmd==LC_UUID){
-        const char* digits="0123456789abcdef";auto bytes=c.range(8,16);m.uuid.clear();
-        for(size_t j=0;j<16;j++){if(j==4||j==6||j==8||j==10)m.uuid+="-";m.uuid+=digits[bytes[j]>>4];m.uuid+=digits[bytes[j]&15];}
+    } else if (cmd == LC_UUID) {
+      const char *digits = "0123456789abcdef";
+      auto bytes = c.range(8, 16);
+      m.uuid.clear();
+      for (size_t j = 0; j < 16; j++) {
+        if (j == 4 || j == 6 || j == 8 || j == 10)
+          m.uuid += "-";
+        m.uuid += digits[bytes[j] >> 4];
+        m.uuid += digits[bytes[j] & 15];
+      }
     } else if (cmd == LC_SYMTAB) {
       c.range(0, 24);
       sym = off;
@@ -63,9 +75,9 @@ static void macho(Image &m) {
       U payloadOffset = c.num(8, 4), payloadSize = c.num(12, 4);
       r.range(payloadOffset, payloadSize);
       if (m.metadataCommands.size() < 32) {
-        auto name = cmd == LC_FUNCTION_STARTS ? "LC_FUNCTION_STARTS" :
-                    cmd == LC_DYLD_CHAINED_FIXUPS ? "LC_DYLD_CHAINED_FIXUPS" :
-                    "LC_DYLD_EXPORTS_TRIE";
+        auto name = cmd == LC_FUNCTION_STARTS       ? "LC_FUNCTION_STARTS"
+                    : cmd == LC_DYLD_CHAINED_FIXUPS ? "LC_DYLD_CHAINED_FIXUPS"
+                                                    : "LC_DYLD_EXPORTS_TRIE";
         m.metadataCommands.push_back({name, payloadOffset, payloadSize});
       } else {
         m.metadataCommandsTruncated = true;
@@ -139,7 +151,10 @@ static void elf(Image &m) {
   r.big = order == 2;
   m.format = "ELF64";
   auto machine = r.num(18, 2);
-  m.arch = machine == 183 ? "arm64" : machine == 62 ? "x86_64" : "unknown";
+  m.arch = machine == 183   ? "arm64"
+           : machine == 62  ? "x86_64"
+           : machine == 243 ? "riscv64"
+                            : "unknown";
   m.entry = r.num(24, 8);
   m.hasEntry = m.entry != 0;
   U table = r.num(40, 8), stride = r.num(58, 2), count = r.num(60, 2),
@@ -211,10 +226,19 @@ static void elf(Image &m) {
                   bytes / step <= 65536 - m.relocations.size(),
               "invalid ELF relocation table");
       r.range(fo, bytes);
-      if(r.num(16,2)==1){
-        U dest=r.num(p+44,4);require(dest<count,"invalid ELF relocation section");
-        U header=table+dest*stride,offset=r.num(header+24,8),len=r.num(header+32,8);
-        if(r.num(header+4,4)!=8){r.range(offset,len);for(U j=0;j<bytes/step;j++){U rel=r.num(fo+j*step,8);if(rel<len)m.pendingFixups.insert(m.sliceOffset+offset+rel);}}
+      if (r.num(16, 2) == 1) {
+        U dest = r.num(p + 44, 4);
+        require(dest < count, "invalid ELF relocation section");
+        U header = table + dest * stride, offset = r.num(header + 24, 8),
+          len = r.num(header + 32, 8);
+        if (r.num(header + 4, 4) != 8) {
+          r.range(offset, len);
+          for (U j = 0; j < bytes / step; j++) {
+            U rel = r.num(fo + j * step, 8);
+            if (rel < len)
+              m.pendingFixups.insert(m.sliceOffset + offset + rel);
+          }
+        }
       }
       for (U j = 0; j < bytes / step; j++)
         m.relocations.push_back({r.name(base + s, size - s),
@@ -232,7 +256,9 @@ Image parse(Reader r, Str mode, unsigned slice) {
   U magic = r.data.size() >= 4 ? r.num(0, 4) : 0;
   if (mode != "auto") {
     require(slice == 0, "invalid raw slice");
-    require(mode == "arm64" || mode == "x86_64" || mode == "x86",
+    require(mode == "arm64" || mode == "x86_64" || mode == "x86" ||
+                mode == "arm" || mode == "thumb" || mode == "riscv32" ||
+                mode == "riscv64",
             "invalid raw architecture");
     m.format = "Raw";
     m.arch = mode;

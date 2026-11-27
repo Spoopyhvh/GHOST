@@ -1,3 +1,4 @@
+import { installKnowledge } from "./knowledge.mjs";
 import { installEvidence } from "./evidence.mjs";
 import { installAtlas } from "./atlas.mjs";
 import { installHistory } from "./history.mjs";
@@ -66,6 +67,7 @@ if (
 installHistory(db);
 installEvidence(db);
 installAtlas(db);
+installKnowledge(db);
 db.exec("COMMIT");
 export function approve(
   path,
@@ -103,7 +105,7 @@ export function approve(
     .update(bytes)
     .digest("hex");
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
-  const revision = "5.0.0";
+  const revision = "7.0.0";
   if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db

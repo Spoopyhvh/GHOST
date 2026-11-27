@@ -335,6 +335,8 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       [reachable addObject:hex(v)];
     auto frame = list();
     auto pseudo = list();
+    const bool scalarModel =
+        m.arch == "arm64" || m.arch == "x86_64" || m.arch == "x86";
     Frame state;
     NSString *previousIR = nil;
     auto iter = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
@@ -357,7 +359,10 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
           @"mnemonic" : str(iter->mnemonic),
           @"operands" : str(iter->operands)
         }];
-      auto line = lift(*iter, m.arch == "arm64", state);
+      auto line =
+          scalarModel
+              ? lift(*iter, m.arch == "arm64", state)
+              : Lifted{"opaque", "/* scalar lift unavailable for this ISA */"};
       if (iter->needsRelocation) {
         state.values.clear();
         line = {"opaque", "/* pending object-file relocation */"};
@@ -385,7 +390,12 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     NSMutableString *hash = [NSMutableString string];
     for (auto b : digest)
       [hash appendFormat:@"%02x", b];
-    auto semantic = functionSemantics(m, a, f, successors);
+    auto semantic = scalarModel ? functionSemantics(m, a, f, successors) : @{
+      @"status" : @"unsupported",
+      @"limitations" : @[
+        @"This architecture currently supports disassembly without a scalar lift."
+      ]
+    };
     NSMutableDictionary *row = [@{
       @"semantic" : semantic,
       @"address" : hex(f.start),
@@ -420,7 +430,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       @"endianness" : m.file.big ? @"big" : @"little",
       @"entry" : m.hasEntry ? hex(m.entry) : NSNull.null,
       @"sliceOffset" : hex(m.sliceOffset),
-      @"engineRevision" : @"5.0.0",
+      @"engineRevision" : @"7.0.0",
       @"instructionBudget" : @(budget),
       @"symbolDemangleLimitReached" : @(symbolNames.limited),
       @"decoder" : @"Capstone 5.0.6",

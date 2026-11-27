@@ -4,6 +4,7 @@ struct LanguageSnapshot: Decodable {
   struct Info: Decodable { let kind, status: String }
   struct Instruction: Decodable, Identifiable {
     let index, offset: Int
+    let fileOffset: Int?
     let mnemonic: String
     var id: Int { index }
   }
@@ -39,8 +40,10 @@ struct LanguageWorkspace: View {
   @FieldState private var selected: String?
   @FieldState private var tab = ""
   private var tabs: [String] {
-    snapshot.info.kind == "wasm"
-      ? ["Sections", "Instructions"] : ["Source", "AST", "Simplified", "Edits"]
+    ["python", "jvm"].contains(snapshot.info.kind)
+      ? ["Instructions"]
+      : snapshot.info.kind == "wasm"
+        ? ["Sections", "Instructions"] : ["Source", "AST", "Simplified", "Edits"]
   }
   private var activeTab: String { tabs.contains(tab) ? tab : tabs[0] }
   private var selectedFunction: LanguageSnapshot.Function? {
@@ -72,7 +75,9 @@ struct LanguageWorkspace: View {
               }
             case "Instructions":
               ForEach(selectedFunction?.instructions ?? []) { op in
-                Text("\(op.index)   file +\(op.offset)   \(op.mnemonic)")
+                let location = op.fileOffset.map { "file +\($0)" }
+                  ?? (snapshot.info.kind == "wasm" ? "file +\(op.offset)" : "code +\(op.offset)")
+                Text("\(op.index)   \(location)   \(op.mnemonic)")
               }
             case "AST":
               ForEach(snapshot.ast ?? []) { node in

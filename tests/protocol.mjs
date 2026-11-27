@@ -1,3 +1,4 @@
+import { exerciseV67 } from "./v67-protocol.mjs";
 import { exerciseV45 } from "./v45-protocol.mjs";
 import { exerciseV3 } from "./v3-protocol.mjs";
 import assert from "node:assert/strict";
@@ -34,7 +35,7 @@ async function exercise(client) {
     return r.structuredContent.data;
   };
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 80);
+  assert.equal(tools.length, 88);
   assert(
     tools.every(
       (t) => t.annotations.readOnlyHint && t.inputSchema.type === "object",
@@ -321,6 +322,7 @@ try {
   await exercise(client);
   await exerciseV3(client, run, env.GHOST_STORE);
   await exerciseV45(client, run, env.GHOST_STORE);
+  await exerciseV67(client, run);
   run("revoke", id);
   assert(
     (

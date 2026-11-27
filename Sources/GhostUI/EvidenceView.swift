@@ -58,10 +58,27 @@ private func records<Row: Decodable>(_ command: [String], as: Row.Type) async th
   return try JSONDecoder().decode(Row.self, from: data)
 }
 
+struct ResearchWindowContext: Codable, Hashable {
+  let project: String
+  let documentName: String
+  let anchor: String
+}
+
+struct EvidenceWindow: View {
+  let context: ResearchWindowContext
+  @Environment(\.dismissWindow) private var dismissWindow
+
+  var body: some View {
+    EvidenceView(
+      project: context.project, documentName: context.documentName,
+      initialAnchor: context.anchor, close: { dismissWindow(id: "research", value: context) })
+  }
+}
+
 struct EvidenceView: View {
   let project, documentName, initialAnchor: String
 
-  @Environment(\.dismiss) private var dismiss
+  let close: () -> Void
   @FieldState private var section = "Evidence"
   @FieldState private var author = ""
 
@@ -90,7 +107,7 @@ struct EvidenceView: View {
           .frame(maxWidth: 320)
           .help("A local attribution label recorded with each edit")
         Spacer()
-        Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Done", action: close).keyboardShortcut(.cancelAction)
       }
     }.padding(18).frame(minWidth: 790, minHeight: 510)
   }
@@ -123,7 +140,7 @@ private struct EvidenceBrowser: View {
   private var lookup: String { query + "#" + String(offset) }
 
   var body: some View {
-    HSplitView {
+    HStack(alignment: .top, spacing: 14) {
       VStack(spacing: 8) {
         HStack {
           TextField("Search notes or locations", text: $search).onSubmit(searchNotes)
@@ -151,14 +168,15 @@ private struct EvidenceBrowser: View {
           Spacer()
           Button("Next") { if let next = page?.next { offset = next } }.disabled(page?.next == nil)
         }
-      }.padding(.trailing, 10).frame(minWidth: 300, idealWidth: 320)
+      }.frame(width: 308)
       ScrollView {
         VStack(alignment: .leading, spacing: 12) {
           if let record { detail(record) }
           Text("Capture observation").font(.headline)
           TextField("Instruction address or Lua syntax node ID", text: $anchor)
             .font(.body.monospaced())
-          TextField("Optional annotation", text: $note, axis: .vertical).lineLimit(2...4)
+          TextEditor(text: $note).frame(minHeight: 45, maxHeight: 64).accessibilityLabel(
+            "Optional annotation")
           Button("Capture", action: capture).disabled(busy || !hasAuthor || anchor.isEmpty)
           if !failure.isEmpty { Text(failure).foregroundStyle(.secondary).textSelection(.enabled) }
         }.padding(.leading, 14).frame(maxWidth: .infinity, alignment: .leading)
@@ -202,7 +220,8 @@ private struct EvidenceBrowser: View {
       Divider()
       Text("Analyst annotation").font(.headline)
       Text("Revision \(row.revision) by \(row.author)").font(.caption).foregroundStyle(.secondary)
-      TextField("Annotation", text: $revisionNote, axis: .vertical).lineLimit(2...4)
+      TextEditor(text: $revisionNote).frame(minHeight: 45, maxHeight: 64).accessibilityLabel(
+        "Annotation")
       HStack {
         Button("Save revision") { revise(row) }
           .disabled(busy || !hasAuthor || revisionNote == row.note)
@@ -315,7 +334,7 @@ private struct InvestigationBrowser: View {
   private var requestKey: String { (selected ?? "") + "#" + String(detailOffset) }
 
   var body: some View {
-    HSplitView {
+    HStack(alignment: .top, spacing: 14) {
       VStack(alignment: .leading, spacing: 8) {
         if page?.items.isEmpty == true {
           ContentUnavailableView("No investigations", systemImage: "folder")
@@ -331,7 +350,8 @@ private struct InvestigationBrowser: View {
           }
         }
         TextField("Investigation title", text: $title)
-        TextField("Objective", text: $objective, axis: .vertical).lineLimit(2...4)
+        TextEditor(text: $objective).frame(minHeight: 45, maxHeight: 64).accessibilityLabel(
+          "Objective")
         Button("Create investigation", action: create)
           .disabled(busy || title.isEmpty || objective.isEmpty || !hasAuthor)
       }.padding(.trailing, 10).frame(minWidth: 290, idealWidth: 310)

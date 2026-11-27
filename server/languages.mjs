@@ -2,6 +2,7 @@ const groups = [
   "ast",
   "bindings",
   "references",
+  "constants",
   "transformations",
   "sections",
   "types",
@@ -16,7 +17,9 @@ const groups = [
 export function registerLanguageTools(tool, { project, page, z, windowOf }) {
   function language(report) {
     if (!report.language)
-      throw Error("Choose an approved JavaScript or WebAssembly project");
+      throw Error(
+        "Choose an approved JavaScript, Python, JVM or WebAssembly project",
+      );
     return report.language;
   }
   const evidence = (r) => ({
@@ -25,7 +28,7 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
   });
   tool(
     "language_get_info",
-    "Inspect JavaScript or WebAssembly reader metadata and diagnostics",
+    "Inspect JavaScript, Python, JVM or WebAssembly reader metadata and diagnostics",
     { project, ...page },
     (a, r) => ({
       ...evidence(r),
@@ -35,13 +38,13 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
   );
   tool(
     "language_list_functions",
-    "Page static JavaScript functions or WebAssembly function declarations",
+    "Page static language functions and code object declarations",
     { project, ...page },
     (a, r) => ({
       ...evidence(r),
       ...windowOf(
         language(r).functions.map(
-          ({ instructions, cfg, pseudocode, ...brief }) => brief,
+          ({ instructions, cfg, pseudocode, constants, sourceLines, locals, exceptions, ...brief }) => brief,
         ),
         a,
       ),
@@ -63,14 +66,16 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
       const current = language(r);
       let records;
       if (["instructions", "control-flow", "pseudocode"].includes(a.view)) {
-        if (current.info.kind !== "wasm")
+        if (!["wasm", "python", "jvm"].includes(current.info.kind))
           throw Error(
-            "Instruction, pseudocode and control-flow rows require a Wasm snapshot",
+            "Instruction, pseudocode and control-flow rows require a Wasm, JVM or CPython snapshot",
           );
         const selected = current.functions.find(
           (row) => row.id === a.functionId,
         );
         if (!selected) throw Error("Choose a functionId in this project");
+        if (a.view === "pseudocode" && current.info.kind === "jvm")
+          throw Error("JVM pseudocode is unavailable");
         records =
           a.view === "instructions"
             ? selected.instructions

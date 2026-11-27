@@ -192,7 +192,8 @@ struct Workbench: View {
   @ObservedObject var studio: Studio
   @FieldState private var showDiff = false
   @FieldState private var showActivity = false
-  @FieldState private var showEvidence = false
+  @FieldState private var showMemoryProof = false
+  @Environment(\.openWindow) private var openWindow
   @FieldState private var showDependencies = false
   @FieldState private var address = ""
   @AppStorage("appearance") var appearance = "Graphite"
@@ -337,14 +338,15 @@ struct Workbench: View {
         ).padding(.horizontal, 10).padding(.bottom, 6)
       }
     }.frame(minWidth: 850, minHeight: 530)
+      .sheet(isPresented: $showMemoryProof) { MemoryProofView() }
       .sheet(isPresented: $showDependencies) { DependencyView(studio: studio) }
       .sheet(isPresented: $showActivity) { ActivityView() }
-      .sheet(isPresented: $showEvidence) {
-        if let id = studio.savedID {
-          EvidenceView(project: id, documentName: studio.documentName, initialAnchor: studio.active)
-        }
-      }
       .toolbar {
+        Button {
+          showMemoryProof = true
+        } label: {
+          Label("Memory Proof", systemImage: "checkmark.seal")
+        }
         Button {
           showActivity = true
         } label: {
@@ -353,7 +355,13 @@ struct Workbench: View {
 
         Button(action: studio.pick) { Label("Open", systemImage: "folder") }
         Button {
-          showEvidence = true
+          if let project = studio.savedID {
+            openWindow(
+              id: "research",
+              value:
+                ResearchWindowContext(
+                  project: project, documentName: studio.documentName, anchor: studio.active))
+          }
         } label: {
           Label("Evidence", systemImage: "tray.full")
         }

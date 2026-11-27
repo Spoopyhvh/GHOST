@@ -17,7 +17,10 @@ struct Preferences: View {
         }
         Picker("Next file", selection: $studio.rawMode) {
           ForEach(
-            ["auto", "arm64", "x86_64", "x86", "lua", "luau", "javascript", "wasm"], id: \.self
+            [
+              "auto", "arm64", "x86_64", "x86", "arm", "thumb", "riscv32", "riscv64", "lua", "luau",
+              "javascript", "wasm", "python", "jvm",
+            ], id: \.self
           ) { Text($0) }
         }
         Picker("Instruction budget per traversal", selection: $studio.instructionBudget) {
@@ -111,6 +114,9 @@ struct Preferences: View {
           studio.file == nil)
       }
     }
+    WindowGroup("Research Records", id: "research", for: ResearchWindowContext.self) { $context in
+      if let context { EvidenceWindow(context: context) }
+    }.defaultSize(width: 940, height: 620)
     Settings { Preferences(studio: studio) }
   }
 }

@@ -1,3 +1,5 @@
+import { compareMemory } from "../Sources/GhostProof/memory.mjs";
+import { memoryProofOutputSchema } from "../Sources/GhostProof/memory-schema.mjs";
 import { compareNativeProjections } from "../Sources/GhostProof/native.mjs";
 import {
   compareExpressions,
@@ -34,6 +36,12 @@ export function registerProofTools(
     },
     exploreDecisionTree,
   );
+  tool(
+    "proof_compare_memory_effects",
+    "Compare pure finite-array transformations and replay any counterexample",
+    { spec: z.json() },
+    ({ spec }) => compareMemory(spec),
+  );
   const carrierList = z.array(z.string().max(24)).max(8);
   tool(
     "proof_compare_functions",
@@ -67,6 +75,7 @@ export function proofOutputSchemas(z) {
   };
   const values = z.record(z.string(), z.string());
   return {
+    proof_compare_memory_effects: memoryProofOutputSchema(z),
     proof_compare_functions: z.looseObject({
       scope: z.string(),
       status: z.enum([
