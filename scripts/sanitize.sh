@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 cap=$(.deps/bin/python -c 'import pathlib,capstone;print(pathlib.Path(capstone.__file__).parent)')
 flags="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
-.deps/bin/cmake -S . -B build/sanitized -DCAPSTONE_DIR="$cap" -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_OBJCXX_FLAGS=$flags"
-.deps/bin/cmake --build build/sanitized -j 4
+.deps/bin/python -m cmake -S . -B build/sanitized -DCAPSTONE_DIR="$cap" -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_OBJCXX_FLAGS=$flags"
+.deps/bin/python -m cmake --build build/sanitized -j 4
 cp dist/libcapstone.5.dylib build/sanitized/
 GHOST_TEST_CLI="$PWD/build/sanitized/GhostCLI" python3 tests/engine.py
 

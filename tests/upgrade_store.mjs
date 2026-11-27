@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const baseline = process.argv[2];
-if (!baseline) throw Error("Pass the built 7.0 checkout path");
+if (!baseline) throw Error("Pass the built baseline checkout path");
 const folder = mkdtempSync(join(tmpdir(), "ghost-8-upgrade-"));
 const call = (launcher, ...args) => execFileSync(launcher, args, {
   env: { ...process.env, GHOST_STORE: folder }, encoding: "utf8", timeout: 30000,
@@ -21,16 +21,16 @@ try {
   const snapshot = JSON.parse(old("inspect", id));
   const entry = snapshot.instructions[0].address;
   old("note", id, entry, "comment", "retained review");
-  assert.equal(snapshot.info.engineRevision, "7.0.0");
+  assert(["7.0.0", "8.0.0"].includes(snapshot.info.engineRevision));
   assert.equal(now("save", fixture), id);
   assert.equal(now("save", privateFile), privateId);
   const refreshed = JSON.parse(now("inspect", id));
-  assert.equal(refreshed.info.engineRevision, "8.0.0");
+  assert.equal(refreshed.info.engineRevision, "8.1.0");
   assert.equal(refreshed.notes.find((row) => row.address === entry).text, "retained review");
   const list = JSON.parse(now("list"));
   assert(list.some((row) => row.id === id));
   assert(!list.some((row) => row.id === privateId));
-  console.log("PASS saved 7.0 snapshots refresh in place with original IDs, annotations and private/approved grants");
+  console.log("PASS saved " + snapshot.info.engineRevision + " snapshots refresh in place with original IDs, annotations and private/approved grants");
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

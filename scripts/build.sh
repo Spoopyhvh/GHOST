@@ -36,8 +36,8 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>studio.ghost.mac</string>
 <key>CFBundleName</key><string>GHOST</string>
 <key>CFBundleExecutable</key><string>GHOST</string>
-<key>CFBundleShortVersionString</key><string>8.0.0</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>8.1.0</string>
+<key>CFBundleVersion</key><string>81</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>

@@ -55,7 +55,7 @@ try {
     decoder,
     entry: null,
     instructionLimitReached: false,
-    engineRevision: "8.0.0",
+    engineRevision: "8.1.0",
   };
   const summary = {
     schema: 2,
