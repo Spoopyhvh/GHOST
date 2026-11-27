@@ -49,3 +49,18 @@ These durations include action dispatch, possible window activation and macOS ac
 To repeat, open independent copies of both versions on the ARM64 O2 object built from `fixtures/native_stack.c` with `-fomit-frame-pointer -fno-stack-protector`. Select the start of `_stack_wide` in each. Pass their native CUA bindings to `measureGraph(before, after)` in the helper below.
 
 [Per-trial measurements](dist/v81/desktop/graph-times.json) · [Benchmark helper](tests/audit_graph_desktop.mjs)
+
+## Fresh process startup
+
+A compiled macOS probe launched each test copy five times with a new temporary registry and HOME. It timed the interval from immediately before Process.run() to AppKit launch completion and to the first accessible window owned by that PID. It verified the child PID, bundle identifier and executable path before querying the window attribute. The probe took no screenshots and requested no permission changes. It terminated and waited for each child before starting the next trial. All ten PIDs were distinct and were verified gone after the test.
+
+| Metric | 8.0 median (range), ms | 8.1 median (range), ms |
+|---|---:|---:|
+| AppKit isFinishedLaunching | 123.93 (119.65–124.58) | 123.03 (119.42–125.01) |
+| First accessible window of the child PID | 349.18 (342.00–367.30) | 363.69 (357.30–381.25) |
+
+Trial order alternated by pair. The macOS disk and shared-library caches were left under system control. Each launch opened an empty workspace. The first-window metric includes accessibility availability and polling. Five same-host runs cannot attribute the 14.51 ms higher first-window median to a product change.
+
+Compile `tests/audit_native_startup.swift` with `/usr/bin/swiftc -O` and pass two isolated signed bundle copies in 8.0, 8.1 order. The probe requires their bundle identifiers to be `studio.ghost.integrity81.graphbefore` and `studio.ghost.integrity81.graphafter`, respectively. The first-window observation requires existing accessibility access. AppKit launch completion is collected independently.
+
+[Raw startup observations](dist/v81/desktop/startup-times.json) · [Startup probe](tests/audit_native_startup.swift)
