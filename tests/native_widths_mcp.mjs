@@ -65,6 +65,37 @@ try {
   console.log(
     "PASS authorized 64-bit SSA, constants, signatures, types and decompile over MCP",
   );
+
+  const image = join(store, "metadata");
+  execFileSync("clang", [
+    "-arch",
+    "arm64",
+    "-fobjc-arc",
+    "-Wl,-fixup_chains",
+    "fixtures/native_metadata.m",
+    "-lobjc",
+    "-o",
+    image,
+  ]);
+  const metadataProject = manage("approve", image);
+  const metadataQuery = { project: metadataProject };
+  const selectors = await verified("ghost_get_native_metadata", {
+    ...metadataQuery,
+    view: "selectors",
+  });
+  assert(selectors.items.some((row) => row.name === "sum:with:"));
+  const commands = await verified("ghost_get_native_metadata", {
+    ...metadataQuery,
+    view: "linkedit",
+    limit: 1,
+  });
+  assert.equal(commands.items.length, 1);
+  assert(commands.total > 1 && commands.next === 1);
+  manage("revoke", metadataProject);
+  assert((await call("ghost_get_native_metadata", metadataQuery)).isError);
+  console.log(
+    "PASS native metadata schema, pagination, selector evidence and live revocation over MCP",
+  );
 } finally {
   await client.close();
   rmSync(store, { recursive: true, force: true });

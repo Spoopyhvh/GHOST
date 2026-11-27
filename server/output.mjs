@@ -9,6 +9,15 @@ const page = (item) =>
     next: z.int().nullable(),
   });
 const result = {
+  get_native_metadata: page(
+    object({
+      name: z.string(),
+      offset: addr,
+      address: addr.optional(),
+      size: addr.optional(),
+      status: z.string().optional(),
+    }),
+  ),
   get_indirect_branches: page(
     object({ address: addr, flow: z.string(), resolution: z.string() }),
   ),
@@ -125,6 +134,10 @@ const luaMeta = {
 };
 const luaPage = page(object({})).extend(luaMeta);
 const luaOutputs = {
+  correlate_source: page(object({})).extend({
+    status: z.string(),
+    provenance: z.string(),
+  }),
   get_info: object({
     ...luaMeta,
     info: object({}),
@@ -146,6 +159,13 @@ for (const name of [
   "get_transformation_log",
 ])
   luaOutputs[name] = luaPage;
+result.get_native_metadata = page(object({})).extend({
+  format: z.string(),
+  view: z.string(),
+  status: z.string(),
+  provenance: z.string(),
+  limitations: strings,
+});
 result.get_privacy_status = object({
   telemetry: z.literal(false),
   networkByAnalysisWorkers: z.literal(false),

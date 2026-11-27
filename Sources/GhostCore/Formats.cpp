@@ -57,9 +57,21 @@ static void macho(Image &m) {
     } else if (cmd == LC_MAIN) {
       entryOff = c.num(8, 8);
       main = true;
-    } else if (cmd == LC_FUNCTION_STARTS) {
+    } else if (cmd == LC_FUNCTION_STARTS || cmd == LC_DYLD_CHAINED_FIXUPS ||
+               cmd == LC_DYLD_EXPORTS_TRIE) {
       c.range(0, 16);
-      starts = off;
+      U payloadOffset = c.num(8, 4), payloadSize = c.num(12, 4);
+      r.range(payloadOffset, payloadSize);
+      if (m.metadataCommands.size() < 32) {
+        auto name = cmd == LC_FUNCTION_STARTS ? "LC_FUNCTION_STARTS" :
+                    cmd == LC_DYLD_CHAINED_FIXUPS ? "LC_DYLD_CHAINED_FIXUPS" :
+                    "LC_DYLD_EXPORTS_TRIE";
+        m.metadataCommands.push_back({name, payloadOffset, payloadSize});
+      } else {
+        m.metadataCommandsTruncated = true;
+      }
+      if (cmd == LC_FUNCTION_STARTS)
+        starts = off;
     } else if (cmd == LC_LOAD_DYLIB || cmd == LC_LOAD_WEAK_DYLIB ||
                cmd == LC_REEXPORT_DYLIB) {
       U s = c.num(8, 4);

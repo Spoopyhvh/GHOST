@@ -62,6 +62,12 @@ struct Image {
   bool hasEntry = false;
   Vec<Str> slices, libraries;
   Vec<Section> sections, segments;
+  struct LinkeditRecord {
+    Str command;
+    U offset, size;
+  };
+  Vec<LinkeditRecord> metadataCommands;
+  bool metadataCommandsTruncated = false;
   struct Relocation {
     Str section;
     U offset, info;

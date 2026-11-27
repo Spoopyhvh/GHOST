@@ -15,6 +15,119 @@ static NSString *hex(U v) {
       [NSString stringWithFormat:@"0x%llx", static_cast<unsigned long long>(v)];
 }
 static NSMutableArray *list() { return [NSMutableArray array]; }
+static NSDictionary *machoMetadata(const Image &image) {
+  auto sections = list(), selectors = list(), classNames = list(),
+       linkedit = list();
+  U scanRemaining = 1024 * 1024;
+  bool truncated = false;
+  size_t malformed = 0;
+  for (const auto &section : image.sections) {
+    const auto &name = section.name;
+    bool selectorList = name == "__objc_methname";
+    bool classNameList = name == "__objc_classname";
+    NSString *kind = name.starts_with("__objc_")     ? @"objective-c"
+                     : name.starts_with("__swift5_") ? @"swift"
+                     : name == "__unwind_info" || name == "__eh_frame" ||
+                             name == "__compact_unwind"
+                         ? @"unwind"
+                     : section.segment == "__DWARF" ? @"dwarf"
+                                                    : nil;
+    if (!kind)
+      continue;
+    [sections addObject:@{
+      @"kind" : kind,
+      @"name" : str(name),
+      @"segment" : str(section.segment),
+      @"offset" : hex(section.offset + image.sliceOffset),
+      @"address" : hex(section.va),
+      @"size" : hex(section.fileSize),
+      @"status" : selectorList || classNameList ? @"cstring pool" : @"observed"
+    }];
+    if (!selectorList && !classNameList)
+      continue;
+    auto collection = selectorList ? selectors : classNames;
+    auto bytes = image.file.range(section.offset,
+                                  std::min(section.fileSize, scanRemaining));
+    scanRemaining -= bytes.size();
+    truncated |= bytes.size() < section.fileSize;
+    for (size_t start = 0; start < bytes.size();) {
+      if (collection.count >= 4096) {
+        truncated = true;
+        break;
+      }
+      auto zero = std::find(bytes.begin() + start, bytes.end(), 0);
+      if (zero == bytes.end()) {
+        if (bytes.size() == section.fileSize)
+          malformed++;
+        break;
+      }
+      auto size = size_t(zero - bytes.begin()) - start;
+      if (size) {
+        NSString *display =
+            size <= 512 ? [[NSString alloc] initWithBytes:bytes.data() + start
+                                                   length:size
+                                                 encoding:NSUTF8StringEncoding]
+                        : nil;
+        if (display)
+          [collection addObject:@{
+            @"name" : display,
+            @"address" : hex(section.va + start),
+            @"offset" : hex(section.offset + image.sliceOffset + start),
+            @"section" : str(name),
+            @"segment" : str(section.segment)
+          }];
+        else
+          malformed++;
+      }
+      start += size + 1;
+    }
+  }
+  for (const auto &command : image.metadataCommands) {
+    NSMutableDictionary *item = [@{
+      @"name" : str(command.command),
+      @"offset" : hex(command.offset + image.sliceOffset),
+      @"size" : hex(command.size),
+      @"status" : command.command == "LC_FUNCTION_STARTS" ? @"decoded"
+                                                          : @"observed"
+    } mutableCopy];
+    if (command.command == "LC_DYLD_CHAINED_FIXUPS") {
+      if (command.size < 28) {
+        item[@"status"] = @"malformed header";
+      } else {
+        Reader header{image.file.range(command.offset, command.size),
+                      image.file.big};
+        U version = header.num(0, 4);
+        U starts = header.num(4, 4), imports = header.num(8, 4),
+          names = header.num(12, 4), count = header.num(16, 4);
+        item[@"status"] = version ? @"unsupported header version"
+                          : starts >= command.size || imports > command.size ||
+                                  names > command.size
+                              ? @"malformed header offsets"
+                              : @"header decoded";
+        item[@"header"] = @{
+          @"version" : @(version),
+          @"startsOffset" : hex(starts),
+          @"importsOffset" : hex(imports),
+          @"symbolsOffset" : hex(names),
+          @"importCount" : @(count),
+          @"importFormat" : @(header.num(20, 4)),
+          @"symbolsFormat" : @(header.num(24, 4))
+        };
+      }
+    }
+    [linkedit addObject:item];
+  }
+  return @{
+    @"status" : @"observed",
+    @"sections" : sections,
+    @"selectors" : selectors,
+    @"classNames" : classNames,
+    @"linkedit" : linkedit,
+    @"stringPoolsTruncated" : @(truncated),
+    @"malformedOrOverlongStrings" : @(malformed),
+    @"loadCommandsTruncated" : @(image.metadataCommandsTruncated)
+  };
+}
 struct SymbolNames {
   NSMutableDictionary *cache = [NSMutableDictionary dictionary];
   size_t attempts = 0;
@@ -293,6 +406,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
   }
   return @{
     @"schema" : @2,
+    @"metadata" : m.format == "Mach-O 64" ? machoMetadata(m) : NSNull.null,
     @"info" : @{
       @"abiHint" : m.arch == "arm64" && m.format == "Mach-O 64" ? @"Apple ARM64"
       : m.arch == "x86_64" && m.format.starts_with("PE") ? @"Microsoft x64"
