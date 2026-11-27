@@ -178,6 +178,7 @@ function select(report, source) {
     source: {
       group,
       function: fn ? atom(fn.address, "address") : null,
+      functionEnd: fn ? atom(fn.end, "end") : null,
       scanned,
       observedRows: available,
       clipped: scanned < items.length || available > limit,

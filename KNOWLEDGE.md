@@ -22,7 +22,7 @@ Use the returned project ID with the MCP tools.
 
 Start by querying functions with prefix \_main. Pass the returned ID to the relationship tool with outgoing direction and relation calls. The dependency traversal defaults to outgoing call relationships. To follow modeled value operands, select a value node and use the depends-on relation. Traversal can include a starting node at depth zero, up to 128 visited nodes, depth eight and 512 examined edges. The results identify whether the traversal was cut short. Larger pages are rejected.
 
-Literal search uses SQLite indexes over normalized decoded strings or modeled constants. Matching is case-insensitive and literal, including percent and underscore characters. Constants are rendered in canonical hexadecimal without leading zeroes. A full global page provides a next offset that can resolve to an empty page if there are no more visible results. The global search omits a cross-project result count.
+Literal search uses SQLite indexes over normalized decoded strings or modeled constants. Matching is case-insensitive and literal, including percent and underscore characters. Constants are rendered in canonical hexadecimal without leading zeroes. A full global page provides a next offset that can resolve to an empty page if there are no more visible results. Offsets are bounded at 131,072. Use a narrower prefix or a selected project to refine large global searches. The global search omits a cross-project result count.
 
 ## Observation model
 

@@ -35,6 +35,8 @@ const inspect = program(source("instructions", { function: main.address }), [
   { op: "project", fields: ["address", "mnemonic", "target"] },
 ]);
 const calls = runAnalysisProgram(native, inspect);
+assert.equal(calls.source.function, main.address);
+assert.equal(calls.source.functionEnd, main.end);
 assert(calls.rows.length >= 2);
 assert(
   calls.rows.every((row) =>

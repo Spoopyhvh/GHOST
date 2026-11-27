@@ -172,6 +172,21 @@ const extracted = invoke("atlas_search_literals", {
 assert.equal(extracted.items[0].project, first);
 assert.equal(extracted.items[0].label, "GHOST compiler fixture");
 assert(extracted.items.every((row) => row.project !== privateProject));
+assert.equal(
+  invoke("atlas_search_literals", {
+    kind: "string",
+    prefix: "GHOST compiler",
+    offset: 131072,
+  }).next,
+  null,
+);
+assert.throws(() =>
+  invoke("atlas_search_literals", {
+    kind: "string",
+    prefix: "GHOST compiler",
+    offset: 131073,
+  }),
+);
 assert(
   invoke("atlas_search_literals", {
     kind: "constant",

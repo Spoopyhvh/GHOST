@@ -25,6 +25,7 @@ const limits = {
   values: 16384,
   edges: 131072,
 };
+const maxPageOffset = limits.edges;
 
 export function installKnowledge(db) {
   db.exec(
@@ -606,7 +607,10 @@ export function searchLiterals(db, a) {
     // that a full page has a continuation under that request's live grants.
     return {
       items,
-      next: items.length === a.limit ? a.offset + a.limit : null,
+      next:
+        items.length === a.limit && a.offset + a.limit <= maxPageOffset
+          ? a.offset + a.limit
+          : null,
       provenance,
     };
   });
@@ -631,7 +635,7 @@ export function revalidateKnowledge(db, name, args, data) {
 
 export function registerKnowledgeTools(tool, { db, project, z }) {
   const pagination = {
-    offset: z.int().min(0).max(100000).default(0),
+    offset: z.int().min(0).max(maxPageOffset).default(0),
     limit: z.int().min(1).max(64).default(24),
   };
   const node = z
