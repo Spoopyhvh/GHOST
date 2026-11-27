@@ -246,7 +246,9 @@ export function analyzeJVM(bytes) {
     });
     const requiresCode = (method.accessFlags & 0x0500) === 0;
     if (requiresCode !== Boolean(code)) reader.fail("violates Code presence for the method access flags");
-    const diagnostics = code?.cfg.status === "partial" ? ["The CFG exhausted its edge budget."] : [];
+    const diagnostics = code?.cfg.status === "partial"
+      ? [{ code: "edge-budget", offset: method.fileOffset, message: "The CFG exhausted its edge budget." }]
+      : [];
     return { ...method, ...(code ?? { instructions: [], cfg: { status: "unavailable", nodes: [], edges: [] } }),
       declaredExceptions: declaredExceptions ?? [], diagnostics };
   });
@@ -265,6 +267,8 @@ export function analyzeJVM(bytes) {
     info: { kind: "jvm", status: "partial", version, major, minor, name, superClass, sourceFile: sourceFile ?? null,
       accessFlags, interfaces, size: reader.bytes.length, functionCount: functions.length,
       instructionCount: budget.instructions, provenance: "JVM class-file records and bytecode", confidence: "decoded" },
-    fields, functions, constants, attributes: classAttributes, diagnostics: [...unresolved],
+    fields, functions, constants, attributes: classAttributes,
+    diagnostics: unresolved.map((message) => ({ code: "unsupported-semantics", message })),
+    limitations: [...unresolved],
   };
 }
