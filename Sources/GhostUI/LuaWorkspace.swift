@@ -176,7 +176,10 @@ struct LuaWorkspace: View {
                   Text("No decompiled statements for this prototype").foregroundStyle(.secondary)
                 }
               }
-            }.padding(8).font(.system(.body, design: .monospaced))
+            }
+            // Each prototype and representation has its own set of virtual rows.
+            .id([activeTab, current?.id ?? ""])
+            .padding(8).font(.system(.body, design: .monospaced))
           }
           .onChange(of: line) { _, value in
             if let value, activeTab == "Source" { scroll.scrollTo(value, anchor: .center) }
