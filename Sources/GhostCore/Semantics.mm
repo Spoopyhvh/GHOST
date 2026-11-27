@@ -2,8 +2,10 @@
 #include "Flow.hpp"
 #include "ScalarIR.hpp"
 #include <CommonCrypto/CommonDigest.h>
+#include <bit>
 #include <functional>
 #include <optional>
+#include <ranges>
 namespace {
 using namespace ghost;
 using namespace ghost::scalar;
@@ -48,7 +50,7 @@ struct Program {
   std::map<Str, size_t> index;
   std::map<U, Vec<Str>> uses;
   Names inputs, variables;
-  std::map<int, unsigned> stackSlots;
+  bool byteStack = false;
   bool wide = false;
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -63,32 +65,71 @@ struct Program {
                     operationBits ? operationBits : width(var)});
   }
   unsigned width(const Str &var) const {
+    if (var.starts_with("stack_byte_"))
+      return 8;
     return wide && (!var.starts_with("stack_") || var.ends_with("_u64")) ? 64 : 32;
   }
-  bool bindStackSlot(Op &op, int offset) {
-    const unsigned bytes = op.valueBits / 8;
-    const auto next = stackSlots.lower_bound(offset);
-    if (next != stackSlots.end() && next->first == offset &&
-        next->second == bytes) {
-      // An exact access to an existing object keeps the same SSA variable.
-    } else if ((next != stackSlots.end() && next->first < offset + int(bytes)) ||
-               (next != stackSlots.begin() &&
-                std::prev(next)->first + int(std::prev(next)->second) > offset)) {
-      issue(op.address, "Overlapping stack accesses require a byte-level alias model");
-      return false;
-    } else {
-      stackSlots.emplace_hint(next, offset, bytes);
+  void materializeStack(bool bigEndian) {
+    Vec<Op *> accesses;
+    std::set<std::pair<int, unsigned>> ranges;
+    for (auto &block : blocks)
+      for (auto &op : block.ops)
+        if (op.frameOffset) {
+          accesses.push_back(&op);
+          ranges.emplace(*op.frameOffset, op.valueBits / 8);
+        }
+    int end = std::numeric_limits<int>::min();
+    for (auto [start, bytes] : ranges) {
+      byteStack |= start < end;
+      end = std::max(end, start + static_cast<int>(bytes));
     }
-    Str slot = "stack_" + std::to_string(-offset);
-    if (bytes == 8)
-      slot += "_u64";
-    if (stackLoad(op.code))
-      op.args = {slot};
-    else if (stackStore(op.code))
-      op.dest = slot;
-    else
-      op.args.push_back(slot);
-    return true;
+    if (byteStack) {
+      std::set<int> addresses;
+      for (auto [start, bytes] : ranges)
+        for (unsigned i = 0; i < bytes; i++)
+          addresses.insert(start + static_cast<int>(i));
+      if (addresses.size() > 256) {
+        issue(accesses.front()->address, "Overlapping local frame exceeds the 256-byte SSA budget");
+        return;
+      }
+    }
+    if (byteStack)
+      for (auto *op : accesses)
+        if (!stackLoad(op->code) && !stackStore(op->code)) {
+          issue(op->address, "Overlapping stack accesses include a memory arithmetic or comparison operation outside the byte model");
+          return;
+        }
+
+    for (auto *op : accesses) {
+      const int offset = *op->frameOffset;
+      const int size = op->valueBits / 8;
+      if (!byteStack) {
+        Str slot = "stack_" + std::to_string(-offset);
+        if (size == 8)
+          slot += "_u64";
+        if (stackLoad(op->code))
+          op->args = {slot};
+        else if (stackStore(op->code))
+          op->dest = slot;
+        else
+          op->args.at(op->stackOperand) = slot;
+        continue;
+      }
+      // The SSA byte variables are in numeric significance order. Their
+      // names retain the actual byte addresses relative to entry SP/RSP.
+      Vec<Str> bytes;
+      for (int i = 0; i < size; i++) {
+        const int address = offset + (bigEndian ? size - 1 - i : i);
+        bytes.push_back("stack_byte_" + std::to_string(-address));
+      }
+      if (stackStore(op->code)) {
+        op->code = "store.bytes";
+        op->storedBytes = std::move(bytes);
+      } else {
+        op->code = "assemble.bytes";
+        op->args = std::move(bytes);
+      }
+    }
   }
   Str phi(int b, const Str &v) const { return v + "_phi" + std::to_string(b); }
   bool join(int b) const {
@@ -149,13 +190,12 @@ struct Program {
           fail();
           return;
         } else if (stackLoad(op.code) || stackStore(op.code) ||
-                   op.code == "frame.add32") {
+                   op.stackOperand >= 0) {
           if (stage != 2) {
             fail();
             return;
           }
-          if (!bindStackSlot(op, op.displacement - 8))
-            return;
+          op.frameOffset = op.displacement - 8;
         } else if (stage) {
           auto frameRegister = [](const Str &v) {
             return v == "esp" || v == "ebp" || v == "rsp" || v == "rbp";
@@ -220,8 +260,7 @@ struct Program {
             issue(op.address, "Access outside an aligned bounded local slot");
             return;
           }
-          if (!bindStackSlot(op, static_cast<int>(off)))
-            return;
+          op.frameOffset = static_cast<int>(off);
         }
         if (op.code == "return" && depth != 0) {
           issue(op.address, "Return has unbalanced stack depth");
@@ -240,6 +279,93 @@ struct Program {
           }
         }
     }
+  }
+  // A byte write preserves the other bits of the physical register. Drop
+  // that dependency only if no reachable full-register read can observe
+  // those bits before the next full write. Byte operations still read their
+  // explicit low-byte sources and consume ordinary reaching flag values.
+  void constrainByteWrites() {
+    auto partial = [](const Op &op) {
+      return op.code == "setcc8" || op.code == "or8";
+    };
+    auto transfer = [&](const Op &op, Names &upper) {
+      if (partial(op))
+        return;
+      if (!op.dest.empty())
+        upper.erase(op.dest);
+      for (const auto &arg : op.args)
+        if (!immediate(arg))
+          upper.insert(arg);
+    };
+    const int n = blocks.size();
+    Vec<Names> in(n);
+    auto after = [&](int b) {
+      Names visible;
+      for (int to : succ[b])
+        if (to < n)
+          visible.insert(in[to].begin(), in[to].end());
+      return visible;
+    };
+    bool changed;
+    do {
+      changed = false;
+      for (int b = n - 1; b >= 0; b--) {
+        if (!dom.visited[b])
+          continue;
+        auto live = after(b);
+        for (const auto &op : blocks[b].ops | std::views::reverse)
+          transfer(op, live);
+        changed |= in[b] != live;
+        in[b] = std::move(live);
+      }
+    } while (changed);
+    for (int b = 0; b < n; b++) {
+      if (!dom.visited[b])
+        continue;
+      auto live = after(b);
+      for (auto &op : blocks[b].ops | std::views::reverse) {
+        if (partial(op) && !live.contains(op.dest)) {
+          op.preserveUpper = false;
+          if (op.code == "setcc8")
+            op.args[0] = "#0";
+        }
+        transfer(op, live);
+      }
+    }
+  }
+  std::optional<U> uninitializedStackLoad() const {
+    if (std::none_of(inputs.begin(), inputs.end(),
+                     [](const Str &name) { return name.starts_with("stack_"); }))
+      return {};
+    for (size_t b = 0; b < blocks.size(); b++) {
+      if (!dom.visited[b])
+        continue;
+      for (const auto &op : blocks[b].ops) {
+        if (!op.frameOffset || stackStore(op.code) || op.code == "store.bytes")
+          continue;
+        Names seen;
+        Vec<Str> pending;
+        for (size_t k = 0; k < op.args.size(); k++)
+          if (op.args[k].starts_with("stack_"))
+            pending.push_back(uses.at(op.address)[k]);
+        while (!pending.empty()) {
+          auto id = pending.back();
+          pending.pop_back();
+          if (!seen.insert(id).second)
+            continue;
+          const auto &value = defs.at(index.at(id));
+          if (value.op == "input")
+            return op.address;
+          if (value.op == "phi")
+            for (const auto &operand : value.args)
+              if (!immediate(operand))
+                pending.push_back(operand);
+        }
+      }
+    }
+    // This protects incomplete lifts if a future memory operation does not
+    // appear among the normalized loads above.
+    return blocks.front().va;
   }
   void dataflow() {
     for (auto &b : blocks) {
@@ -308,16 +434,16 @@ struct Program {
         for (auto &arg : op.args)
           args.push_back(immediate(arg) ? arg : env.at(arg));
         uses[op.address] = args;
-        auto out = writes(op);
-        for (size_t k = 0; k < out.size(); k++) {
-          auto &r = out[k];
-          Str id = r + "_" + std::to_string(op.address);
-          if (op.code == "compare")
-            definition(id, "copy", r, op.address, {args[k]}, {}, op.valueBits);
-          else
-            definition(id, op.code, r, op.address, args, {}, op.valueBits);
-          env[r] = id;
+        for (const auto &effect : effects(op)) {
+          Vec<Str> sources;
+          for (const auto &source : effect.args)
+            sources.push_back(immediate(source) ? source : env.at(source));
+          Str id = effect.dest + "_" + std::to_string(op.address);
+          definition(id, effect.code, effect.dest, op.address, sources, {},
+                     effect.bits);
         }
+        for (const auto &r : writes(op))
+          env[r] = r + "_" + std::to_string(op.address);
       }
     }
     // Sparse monotone lattice. Each value can change at most twice.
@@ -364,6 +490,8 @@ struct Program {
         args.push_back(value);
         state = Definition::constant;
       }
+      if ((d.op == "select" || d.op == "setcc8") && state == Definition::constant)
+        state = Definition::unknown;
       if (state == Definition::constant && args.size() == 2 && d.op != "phi") {
         auto a = args[0], b = args[1];
         if (d.op == "add" || d.op == "frame.add32")
@@ -376,6 +504,12 @@ struct Program {
           value = a ^ b;
         else if (d.op == "or")
           value = a | b;
+        else if (d.op == "or.low8")
+          value = (a | b) & 0xff;
+        else if (d.op == "or8")
+          value = a | (b & 0xff);
+        else if (d.op == "extract.byte")
+          value = (a >> b) & 0xff;
         else if (d.op == "and")
           value = a & b;
         else if (d.op == "shl")
@@ -396,6 +530,11 @@ struct Program {
       if (state == Definition::constant &&
           (d.op == "address.low32" || d.op == "address.u64"))
         value = args[0] + args[1] * args[2] + args[3];
+      if (state == Definition::constant && d.op == "assemble.bytes") {
+        value = 0;
+        for (unsigned byte = 0; byte < args.size(); byte++)
+          value |= (args[byte] & 0xff) << (8 * byte);
+      }
       if (state == Definition::constant && d.op == "insert16")
         value = (args[0] & ~(U{0xffff} << args[2])) | (args[1] << args[2]);
       value = truncate(value, d.operationBits);
@@ -442,61 +581,66 @@ struct Printer {
     for (auto &op : p.blocks[i].ops) {
       const auto bits = op.valueBits;
       const auto suffix = bits == 64 ? ".u64" : ".u32";
-      auto arg = [&](size_t i) { return cValue(op.args[i], bits); };
-      auto out = writes(op);
-      if (out.empty()) {
-        if (op.code == "return") {
-          Str v = op.args.front();
-          auto &defs = p.uses.at(op.address);
-          const auto &d = p.defs.at(p.index.at(defs[0]));
-          if (d.state == Definition::constant)
-            v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
-          line(op.address, "return " + v + ";", Str("return") + suffix);
-        }
+      if (op.code == "return") {
+        Str v = op.args.front();
+        const auto &defs = p.uses.at(op.address);
+        const auto &d = p.defs.at(p.index.at(defs[0]));
+        if (d.state == Definition::constant)
+          v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
+        line(op.address, "return " + v + ";", Str("return") + suffix);
         continue;
       }
-      if (op.code == "compare") {
-        for (int k = 0; k < 2; k++)
-          if (p.defs[p.index.at(out[k] + "_" + std::to_string(op.address))]
-                  .used)
-            line(op.address,
-                 out[k] + " = " + (p.wide && bits == 32 ? "(uint32_t)" : "") +
-                     arg(k) + ";",
-                 Str("copy") + suffix);
-      } else {
-        auto &d =
-            p.defs[p.index.at(op.dest + "_" + std::to_string(op.address))];
+      for (const auto &effect : effects(op)) {
+        const auto &d = p.defs.at(p.index.at(
+            effect.dest + "_" + std::to_string(op.address)));
         if (!d.used)
           continue;
+        const auto &opcode = effect.code;
+        auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
         Str expression = arg(0);
         if (d.state == Definition::constant)
           expression = cLiteral(d.value, bits);
-        else if (extension(op.code)) {
-          auto sign = signBit(extensionBits(op.code));
+        else if (opcode == "select")
+          expression = condition(op) + " ? " + arg(0) + " : " + arg(1);
+        else if (opcode == "setcc8")
+          expression = "(" + arg(0) + " & ~" + cLiteral(0xff, bits) +
+                       ") | (" + condition(op) + " ? 1u : 0u)";
+        else if (opcode == "or8")
+          expression = arg(0) + " | " + widthCast(arg(1), 8);
+        else if (opcode == "or.low8")
+          expression = widthCast(arg(0) + " | " + arg(1), 8);
+        else if (opcode == "extract.byte")
+          expression = widthCast("(" + widthCast(arg(0), bits) + " >> " + arg(1) + ")", 8);
+        else if (opcode == "assemble.bytes") {
+          expression = widthCast(arg(0), bits);
+          for (unsigned byte = 1; byte < effect.args.size(); byte++)
+            expression += " | (" + widthCast(arg(byte), bits) + " << " +
+                          std::to_string(8 * byte) + ")";
+        }
+        else if (extension(opcode)) {
+          const auto sign = signBit(extensionBits(opcode));
           expression =
               "(" + expression + " & " + cLiteral(sign * 2 - 1, bits) + ")";
-          if (op.code.starts_with("s"))
+          if (opcode.starts_with("s"))
             expression = "((" + expression + " ^ " + cLiteral(sign, bits) +
                          ") - " + cLiteral(sign, bits) + ")";
-        } else if (op.code == "address.low32" || op.code == "address.u64")
+        } else if (opcode == "address.low32" || opcode == "address.u64")
           expression =
               arg(0) + " + " + arg(1) + " * " + arg(2) + " + " + arg(3);
-        else if (op.code == "insert16")
+        else if (opcode == "insert16")
           expression = "(" + arg(0) + " & ~(" + cLiteral(0xffff, bits) +
                        " << " + arg(2) + ")) | (" + arg(1) + " << " + arg(2) +
                        ")";
-        else if (op.code == "ashr") {
-          auto sign = cLiteral(signBit(bits), bits);
-          auto source = bits == 32 && p.wide ? "(uint32_t)" + arg(0) : arg(0);
-          expression = "((" + source + " ^ " + sign + ") >> " + arg(1) +
-                       ") - (" + sign + " >> " + arg(1) + ")";
-        } else if (op.args.size() == 2)
-          expression =
-              (p.wide && bits == 32 && op.code == "shr" ? "(uint32_t)" : "") +
-              expression + " " + binary(op.code) + " " + arg(1);
+        else if (opcode == "ashr") {
+          const auto sign = cLiteral(signBit(bits), bits);
+          expression = "((" + widthCast(arg(0), bits) + " ^ " + sign +
+                       ") >> " + arg(1) + ") - (" + sign + " >> " + arg(1) + ")";
+        } else if (effect.args.size() == 2)
+          expression = (opcode == "shr" ? widthCast(arg(0), bits) : expression) +
+                       " " + binary(opcode) + " " + arg(1);
         if (p.wide && bits == 32)
-          expression = "(uint32_t)(" + expression + ")";
-        line(op.address, op.dest + " = " + expression + ";", op.code + suffix);
+          expression = widthCast(expression, bits);
+        line(op.address, effect.dest + " = " + expression + ";", opcode + suffix);
       }
     }
   }
@@ -515,7 +659,7 @@ struct Printer {
         if (taken == fall)
           return false;
         int body = taken ? b.taken : b.fall, exit = taken ? b.fall : b.taken;
-        auto pred = condition(op, p.wide);
+        auto pred = condition(op);
         if (body == i) {
           line(b.va, "do {", "loop");
           indent++;
@@ -549,7 +693,7 @@ struct Printer {
         int merge = p.post.parent[i];
         if (merge < 0)
           return false;
-        line(op.address, "if (" + condition(op, p.wide) + ") {", "branch");
+        line(op.address, "if (" + condition(op) + ") {", "branch");
         indent++;
         if (!region(b.taken, merge))
           return false;
@@ -578,7 +722,7 @@ struct Printer {
         statements(i);
         if (op.code == "branch")
           line(op.address,
-               "if (" + condition(op, p.wide) + ") goto block_" +
+               "if (" + condition(op) + ") goto block_" +
                    std::to_string(b.taken) + ";",
                "branch");
         if (op.code != "return")
@@ -681,56 +825,85 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
   }
   if ((p.dom.visited & ~p.post.visited).any())
     p.closed = false;
-  // A condition derived from flags needs a comparison of the same width on
-  // every incoming path. Track possible reaching flag widths to a fixed point.
-  constexpr unsigned unresolvedFlags = 1, narrowFlags = 2, wideFlags = 4;
-  Vec<unsigned> flagsOut(n, 0);
-  auto incomingFlags = [&](int block) {
-    unsigned flags = block == 0 ? unresolvedFlags : 0;
-    for (int from : p.pred[block])
-      if (p.dom.visited[from])
-        flags |= flagsOut[from];
-    return flags;
+  // A predicate is meaningful only when every reaching producer agrees on
+  // its operation family and width. Values may still merge through SSA phis.
+  auto observesFlags = [&]() {
+    for (int i = 0; i < n; i++)
+      if (p.dom.visited[i] &&
+          std::any_of(p.blocks[i].ops.begin(), p.blocks[i].ops.end(), consumesFlags))
+        return true;
+    return false;
   };
-  auto updateFlags = [&](const Op &op, unsigned flags) {
-    if (op.code == "compare")
-      return op.valueBits == 64 ? wideFlags : narrowFlags;
-    if (op.flagsClobbered || op.code == "opaque")
-      return unresolvedFlags;
-    return flags;
-  };
-  bool flagsChanged = true;
-  while (flagsChanged) {
-    flagsChanged = false;
+  if (observesFlags()) {
+    constexpr unsigned unresolved = 1;
+    auto flagState = [](const Op &op) {
+      const auto kind = op.code == "compare" ? Flags::subtract : op.flagOutput;
+      const auto bits = op.flagBits ? op.flagBits : op.valueBits;
+      return 1u << (1 + (static_cast<unsigned>(kind) - 1) * 3 +
+                    (bits == 8 ? 0 : bits == 32 ? 1 : 2));
+    };
+    Vec<unsigned> flagsOut(n, 0);
+    auto incoming = [&](int block) {
+      unsigned flags = block == 0 ? unresolved : 0;
+      for (int from : p.pred[block])
+        if (p.dom.visited[from])
+          flags |= flagsOut[from];
+      return flags;
+    };
+    auto update = [&](const Op &op, unsigned flags) {
+      if (op.code == "compare" || op.flagOutput != Flags::unchanged)
+        return flagState(op);
+      return op.flagsClobbered || op.code == "opaque" ? unresolved : flags;
+    };
+    bool changed = true;
+    while (changed) {
+      changed = false;
+      for (int i = 0; i < n; i++)
+        if (p.dom.visited[i]) {
+          auto flags = incoming(i);
+          for (const auto &op : p.blocks[i].ops)
+            flags = update(op, flags);
+          if (flagsOut[i] != flags) {
+            flagsOut[i] = flags;
+            changed = true;
+          }
+        }
+    }
     for (int i = 0; i < n; i++)
       if (p.dom.visited[i]) {
-        auto flags = incomingFlags(i);
-        for (auto &op : p.blocks[i].ops)
-          flags = updateFlags(op, flags);
-        if (flagsOut[i] != flags) {
-          flagsOut[i] = flags;
-          flagsChanged = true;
+        auto flags = incoming(i);
+        for (auto &op : p.blocks[i].ops) {
+          if (consumesFlags(op)) {
+            if (flags > unresolved && std::has_single_bit(flags)) {
+              const unsigned code = std::countr_zero(flags) - 1;
+              op.flagInput = static_cast<Flags>(code / 3 + 1);
+              op.predicateBits = std::array{8u, 32u, 64u}[code % 3];
+              if (op.code == "branch")
+                op.valueBits = op.predicateBits;
+            } else {
+              p.issue(op.address, "Reaching flags lack a modeled producer with one width and condition family");
+            }
+          }
+          flags = update(op, flags);
         }
       }
+  } else {
+    for (auto &block : p.blocks)
+      for (auto &op : block.ops)
+        op.flagOutput = Flags::unchanged;
   }
-  for (int i = 0; i < n; i++)
-    if (p.dom.visited[i]) {
-      auto flags = incomingFlags(i);
-      for (auto &op : p.blocks[i].ops) {
-        if (op.code == "branch" && op.args[0] == "cmp_l") {
-          if (flags == wideFlags || flags == narrowFlags)
-            op.valueBits = flags == wideFlags ? 64 : 32;
-          else
-            p.issue(op.address,
-                    "Reaching flags lack a modeled comparison of one width");
-        }
-        flags = updateFlags(op, flags);
-      }
-    }
   if (arm)
     p.promoteStack();
   else
     p.promoteAMD64Frame();
+  if (p.complete)
+    p.materializeStack(m.file.big);
+  if (p.complete && !arm && std::any_of(p.blocks.begin(), p.blocks.end(), [](const Block &block) {
+        return std::any_of(block.ops.begin(), block.ops.end(), [](const Op &op) {
+          return op.code == "setcc8" || op.code == "or8";
+        });
+      }))
+    p.constrainByteWrites();
   auto ir = array(), trees = array(), loops = array(), ssa = array(),
        links = array(), live = array();
   for (int i = 0; i < n; i++) {
@@ -751,7 +924,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     for (auto &o : x.ops) {
       if (p.dom.visited[i] && o.code == "opaque")
         p.issue(o.address, o.reason);
-      [ir addObject:@{
+      NSMutableDictionary *row = [@{
         @"address" : addr(o.address),
         @"block" : addr(x.va),
         @"op" : ns(o.code),
@@ -762,20 +935,47 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
         @"writes" : strings(writes(o)),
         @"operands" : strings(o.args),
         @"predicate" : ns(o.relation),
-        @"flags" : o.flagsClobbered ? @"unresolved arithmetic flags"
-        : o.code == "compare"       ? @"comparison operands"
-                                    : @"unchanged or outside model",
+        @"flags" : o.flagOutput != Flags::unchanged ? ns(flagKind(o.flagOutput))
+        : o.flagsClobbered ? @"unresolved arithmetic flags"
+        : o.code == "compare" ? @"comparison operands"
+                              : @"unchanged or outside model",
         @"valueBits" : o.code == "opaque" ? NSNull.null : @(o.valueBits),
         @"displacement" : @(o.displacement),
-        @"memory" : (o.code == "load32" || o.code == "frame.add32")
-            ? @"read four bytes from local stack storage"
-        : o.code == "load64"  ? @"read eight bytes from local stack storage"
-        : o.code == "store32" ? @"write four bytes to local stack storage"
-        : o.code == "store64" ? @"write eight bytes to local stack storage"
+        @"memory" : o.stackOperand >= 0 || stackLoad(o.code) || o.code == "assemble.bytes"
+            ? (o.valueBits == 64 ? @"read eight bytes from local stack storage"
+                                  : @"read four bytes from local stack storage")
+        : stackStore(o.code) || o.code == "store.bytes"
+            ? (o.valueBits == 64 ? @"write eight bytes to local stack storage"
+                                  : @"write four bytes to local stack storage")
         : o.code == "opaque"  ? @"unknown"
                               : @"unmodeled ABI return or register-only",
         @"reachable" : @(p.dom.visited.test(i))
-      }];
+      } mutableCopy];
+      if (o.frameOffset) {
+        row[@"memoryAccess"] = @{
+          @"object" : @"local-stack",
+          @"entryRelativeOffset" : @(*o.frameOffset),
+          @"bytes" : @(o.valueBits / 8),
+          @"endian" : m.file.big ? @"big" : @"little",
+          @"access" : stackStore(o.code) || o.code == "store.bytes" ? @"write" : @"read",
+          @"representation" : p.byteStack ? @"byte-ssa" : @"slot-ssa"
+        };
+      }
+      if (o.flagOutput != Flags::unchanged || o.code == "or8" || !o.storedBytes.empty()) {
+        auto output = array();
+        for (const auto &effect : effects(o))
+          [output addObject:@{@"destination" : ns(effect.dest),
+                              @"op" : ns(effect.code),
+                              @"operands" : strings(effect.args),
+                              @"valueBits" : @(effect.bits)}];
+        row[@"writeEffects"] = output;
+      }
+      if (consumesFlags(o) && o.flagInput != Flags::unchanged) {
+        row[@"predicateFlags"] = ns(flagKind(o.flagInput));
+        row[@"predicateBits"] = @(o.predicateBits);
+        row[@"predicateArchitecture"] = o.armCondition ? @"arm64" : @"x86";
+      }
+      [ir addObject:row];
     }
   }
   for (int i = 0; i < n; i++) {
@@ -807,9 +1007,8 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
   Str style = "partial";
   if (p.complete) {
     p.dataflow();
-    if (std::any_of(p.inputs.begin(), p.inputs.end(),
-                    [](const Str &r) { return r.starts_with("stack_"); }))
-      p.issue(f.start, "Stack slot may be read before initialization");
+    if (auto load = p.uninitializedStackLoad())
+      p.issue(*load, "Stack storage may be read before initialization");
     if (p.inputs.contains("cmp_l") || p.inputs.contains("cmp_r"))
       p.issue(f.start, "incoming flags have no modeled comparison");
     for (auto &d : p.defs) {
@@ -911,6 +1110,17 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                     std::to_string(op.displacement);
         if (p.wide)
           encoding += " " + std::to_string(op.valueBits);
+        if (op.flagOutput != Flags::unchanged ||
+            (op.flagInput != Flags::unchanged && op.flagInput != Flags::subtract))
+          encoding += " flags=" + flagKind(op.flagOutput) + "/" +
+                      flagKind(op.flagInput);
+        if (op.code == "select" || op.code == "setcc8")
+          encoding += " predicateWidth=" + std::to_string(op.predicateBits);
+        if (op.code == "or8")
+          encoding += op.preserveUpper ? " preserves-upper" : " upper-unused";
+        if (op.code == "store.bytes")
+          for (const auto &cell : op.storedBytes)
+            encoding += " " + cell;
         for (const auto &operand : op.args)
           encoding += " " + operand;
         encoding += "\n";
@@ -936,6 +1146,12 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
         : @"low 32-bit integer return and register flow on observed direct "
           @"edges",
     @"style" : ns(style),
+    @"controlModel" : p.closed ? @"closed-direct-graph" : @"open-or-unresolved",
+    @"memoryModel" : !p.complete ? @"partial" : p.byteStack ? @"local-byte-ssa" :
+        std::any_of(p.blocks.begin(), p.blocks.end(), [](const Block &block) {
+          return std::any_of(block.ops.begin(), block.ops.end(),
+                             [](const Op &op) { return op.frameOffset.has_value(); });
+        }) ? @"local-slot-ssa" : @"register-projection",
     @"inputs" : strings(p.inputs),
     @"ir" : ir,
     @"ssa" : ssa,
@@ -946,7 +1162,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     @"lines" : code,
     @"diagnostics" : p.diagnostics,
     @"limitations" : @[
-      @"Source-level types, floating point, memory beyond promoted aligned four- and eight-byte stack slots, exceptions and indirect destinations remain unresolved."
+      @"Source-level types, floating point, memory outside confined initialized stack storage, exceptions and indirect destinations remain unresolved."
     ]
   };
 }

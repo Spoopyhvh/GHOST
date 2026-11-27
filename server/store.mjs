@@ -66,10 +66,10 @@ if (
   db.exec(
     "ALTER TABLE projects ADD COLUMN report_revision INTEGER NOT NULL DEFAULT 0",
   );
-installGrantReview(db);
 installHistory(db);
 installEvidence(db);
 installVisibilityRevision(db);
+installGrantReview(db);
 installAtlas(db);
 installKnowledge(db);
 db.exec("COMMIT");
@@ -109,7 +109,7 @@ export function approve(
     .update(bytes)
     .digest("hex");
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
-  const revision = "8.1.0";
+  const revision = "9.0.0";
   if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db
@@ -139,13 +139,20 @@ export function approve(
     throw Error(detail || "GhostCore could not analyze the input");
   }
   const report = JSON.parse(job.stdout);
+  // Older identities used the caller's exact slice spelling. Retain it for
+  // uncommon but valid padded indices when binding proof replay to that ID.
+  let serialized = job.stdout.toString();
+  if (report.info.sliceIndex !== undefined && String(report.info.sliceIndex) !== slice) {
+    report.info.captureSlice = slice;
+    serialized = JSON.stringify(report);
+  }
   db.prepare(
     "INSERT INTO projects(id,name,info,report,source,approved,source_hash) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET approved=max(approved,excluded.approved),info=excluded.info,report=excluded.report,source=excluded.source,source_hash=excluded.source_hash,report_revision=projects.report_revision+1",
   ).run(
     id,
     basename(path),
     JSON.stringify(report.info),
-    job.stdout.toString(),
+    serialized,
     bytes,
     Number(share),
     sourceHash,

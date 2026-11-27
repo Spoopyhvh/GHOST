@@ -167,7 +167,14 @@ def check_ssa(fn, graph, pred, active):
             args = [r if r.startswith("#") else last(b, i, r) for r in op["operands"]]
             for k, reg in enumerate(op["writes"]):
                 d = plain[a, reg]
-                expected = [args[k]] if op["op"] == "compare" else args
+                if "writeEffects" in op:
+                    effect = op["writeEffects"][k]
+                    assert effect["destination"] == reg and effect["op"] == d["op"]
+                    assert d["operationBits"] == effect["valueBits"]
+                    expected = [a if a.startswith("#") else last(b, i, a)
+                                for a in effect["operands"]]
+                else:
+                    expected = [args[k]] if op["op"] == "compare" else args
                 assert d["operands"] == expected, (fn["name"], a, reg, "reaching write")
                 links(a, d["id"], expected)
             if op["op"] in ("branch", "return"):

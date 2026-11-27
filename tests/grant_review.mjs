@@ -55,7 +55,8 @@ for (const hasApproval of [false, true]) {
     assert.equal(initial.total, hasApproval ? 4 : 0);
     assert.equal(initial.held, 0);
     assert.equal(initial.unreviewed, initial.total);
-    assert.equal(json("list").length, initial.total);
+    assert.deepEqual(json("list"), []);
+    assert(initial.items.every((row) => !row.approved));
     assert.deepEqual(
       initial.items.map((x) => x.id),
       hasApproval ? ids.slice(0, 2) : [],
@@ -79,6 +80,7 @@ for (const hasApproval of [false, true]) {
       json("grant-review", "2", "2").items.map((x) => x.id),
       ids.slice(2, 4),
     );
+    assert.match(fails("grant", ids[0]), /explicit local review/i);
     assert.match(fails("grant-review", "-1", "1"), /page/i);
     assert.match(fails("grant-review", "0", "9999"), /page/i);
     const fresh = call("approve", bin);
@@ -110,7 +112,7 @@ for (const hasApproval of [false, true]) {
       decision: "hold",
       approved: false,
     });
-    assert(revision() > before);
+    assert.equal(revision(), before, "Reviewing an already paused grant leaves delivery scope intact");
     assert.match(fails("grant", ids[0]), /held/i);
     assert.deepEqual(json("grant-review-hold-all"), { held: 3 });
     assert.deepEqual(json("grant-review-hold-all"), { held: 0 });
@@ -181,7 +183,7 @@ for (const hasApproval of [false, true]) {
     results.push(
       "one_time_inventory_private_and_new_grant_exclusion",
       "independent_record_permissions_and_offline",
-      "atomic_hold_visibility_revision_and_idempotent_bulk_hold",
+      "default_denial_atomic_and_idempotent_hold",
       "stale_request_and_concurrent_decisions",
       "ordinary_revoke_resolves_held_queue_and_preserves_projects",
     );
@@ -216,6 +218,10 @@ if (legacyCheckout) {
       ),
     );
     assert.equal(current("grant-review").total, 2);
+    assert.deepEqual(JSON.parse(old("list")), []);
+    const previousApproval = spawnSync(process.execPath, [oldEntry, "grant", shared], { env, encoding: "utf8" });
+    assert.equal(previousApproval.status, 1);
+    assert.match(previousApproval.stderr, /explicit local review/i);
     assert.equal(
       current("grant-review").items.some((row) => row.id === hidden),
       false,

@@ -1,3 +1,4 @@
+import { captureVerifier, proofRevision } from "./proof-capture.mjs";
 import { compareMemory } from "../Sources/GhostProof/memory.mjs";
 import { memoryProofOutputSchema } from "../Sources/GhostProof/memory-schema.mjs";
 import { compareNativeProjections } from "../Sources/GhostProof/native.mjs";
@@ -8,7 +9,7 @@ import {
 
 export function registerProofTools(
   tool,
-  { z, project, address, findFunction, load },
+  { z, project, address, findFunction, load, db, verifyTrustedInput },
 ) {
   const shared = {
     width: z.union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)]),
@@ -56,23 +57,26 @@ export function registerProofTools(
       assume: shared.assume,
     },
     (a, r) => {
-      const otherReport = load(a.other);
-      // Older saved projects remain readable. Only lifts from the audited
-      // producer can serve as premises for a new machine-code proof.
-      if ([r, otherReport].some((report) => report.info?.engineRevision !== "8.1.0"))
-        return {
-          status: "unsupported",
-          scope: "Native scalar return projection",
-          diagnostics: ["Reanalyze and save both inputs with the current native engine before comparing their return values."],
-          counterexample: null,
-        };
-      return compareNativeProjections(
-        findFunction(r, a.address),
-        findFunction(otherReport, a.otherAddress),
-        a.leftCarriers,
-        a.rightCarriers,
-        a.assume,
-      );
+      const other = load(a.other);
+      try {
+        if ([r, other].some((report) => report.info?.engineRevision !== proofRevision))
+          throw Error("Reanalyze and save both inputs with the current native engine before comparing their return values.");
+        const verify = verifyTrustedInput ?? captureVerifier(db, findFunction);
+        const result = compareNativeProjections(
+          verify(a.project, r, a.address),
+          verify(a.other, other, a.otherAddress),
+          a.leftCarriers, a.rightCarriers, a.assume,
+        );
+        return Promise.resolve(result).then((value) => ({
+          ...value,
+          provenanceVerification: verifyTrustedInput
+            ? "Explicitly trusted semantic input"
+            : "Re-lifted approved source blobs, matched capture identities and instruction-indexed IR/SSA",
+        }));
+      } catch (error) {
+        return { status: "unsupported", scope: "Native scalar return projection",
+          diagnostics: [error.message], counterexample: null };
+      }
     },
   );
 }

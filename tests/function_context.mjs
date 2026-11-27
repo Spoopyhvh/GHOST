@@ -127,6 +127,8 @@ try {
     assert(!reply.isError, JSON.stringify(reply));
     return reply.structuredContent.data;
   };
+  assert.equal((await request({ project: legacyId, address: legacyReport.functions[0].address })).isError, true);
+  assert.equal(json("grant-review-decide", legacyId, "unreviewed", "keep").approved, true);
   const historical = await data({
     project: legacyId,
     address: legacyReport.functions[0].address,

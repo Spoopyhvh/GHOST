@@ -169,7 +169,7 @@ struct SymbolNames {
   }
 };
 static NSDictionary *snapshot(const Image &m, const Analysis &a,
-                              unsigned budget) {
+                              unsigned budget, const char *mode, unsigned slice) {
   auto sections = list(), symbols = list(), ins = list(), functions = list(),
        strings = list(), libs = list(), archs = list(), refs = list();
   std::map<U, const Ins *> byEnd;
@@ -430,7 +430,9 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       @"endianness" : m.file.big ? @"big" : @"little",
       @"entry" : m.hasEntry ? hex(m.entry) : NSNull.null,
       @"sliceOffset" : hex(m.sliceOffset),
-      @"engineRevision" : @"8.1.0",
+      @"engineRevision" : @"9.0.0",
+      @"analysisMode" : str(mode),
+      @"sliceIndex" : @(slice),
       @"instructionBudget" : @(budget),
       @"symbolDemangleLimitReached" : @(symbolNames.limited),
       @"decoder" : @"Capstone 5.0.6",
@@ -461,7 +463,7 @@ extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
       auto image = parse({{bytes, size}}, mode ? mode : "auto", slice);
       require(limit > 0 && limit <= 65536,
               "instruction budget must be between 1 and 65536");
-      result = snapshot(image, analyze(image, limit), limit);
+      result = snapshot(image, analyze(image, limit), limit, mode ? mode : "auto", slice);
     } catch (const std::exception &e) {
       result = @{@"error" : str(e.what())};
     }

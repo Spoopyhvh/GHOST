@@ -55,12 +55,20 @@ with tempfile.TemporaryDirectory() as folder:
     raw=d/"raw";raw.write_bytes(bytes.fromhex("1f2003d5")*5)
     assert len(report(raw,"arm64","0","2")["instructions"])==2
     assert subprocess.run([cli,raw,"arm64","0","65537"],capture_output=True).returncode!=0
+    # ADD now contributes its own operands. The earlier CMP must not be reused.
+    flags = d/"new_flags.S"
+    obj = d/"new_flags.o"
+    flags.write_text(".intel_syntax noprefix\n.text\n.globl _edge\n_edge:\ncmp edi, 0\nadd esi, 1\nje 1f\nmov eax, 1\n1: ret\n")
+    run("clang","-arch","x86_64","-c",flags,"-o",obj)
+    modeled=report(obj)["functions"][0]["semantic"]
+    assert modeled["status"]=="modeled"
+    assert next(op for op in modeled["ir"] if op["op"]=="branch")["predicateFlags"]=="add"
     # Reject stale flags, an overwritten ARM return address, and unbalanced frames.
     for arch,source in [
         ("arm64","mov w30, w0\nret"),
         ("arm64","sub sp, sp, #16\nldr w0, [sp, #4]\nadd sp, sp, #16\nret"),
         ("x86_64","push rbp\nmov rbp, rsp\nret"),
-        ("x86_64","cmp edi, 0\nadd esi, 1\nje 1f\nmov eax, 1\n1: ret"),
+        ("x86_64","cmp edi, 0\nshl esi, 1\nje 1f\nmov eax, 1\n1: ret"),
         ("x86_64","push rbp\nmov rbp, rsp\nmov dword ptr [rbp], eax\npop rbp\nret")]:
         src=d/"reject.S";obj=d/"reject.o"
         prefix=".intel_syntax noprefix\n" if arch=="x86_64" else ""

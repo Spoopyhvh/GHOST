@@ -258,21 +258,28 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
   // SysV AMD64 red-zone slots below a conventional saved frame pointer.
   if (image.arch == "x86_64" &&
       (image.format == "Mach-O 64" || image.format == "ELF64") &&
-      (i.id == X86_INS_MOV || i.id == X86_INS_ADD)) {
+      (i.id == X86_INS_MOV || i.id == X86_INS_CMP || i.id == X86_INS_ADD ||
+       i.id == X86_INS_SUB || i.id == X86_INS_XOR || i.id == X86_INS_AND ||
+       i.id == X86_INS_OR)) {
     const auto &x = i.detail->x86;
     if (x.op_count == 2 && x.addr_size == 8) {
-      bool store = x.operands[0].type == X86_OP_MEM;
-      const auto &mem = x.operands[store ? 0 : 1];
-      const auto &reg = x.operands[store ? 1 : 0];
-      if (mem.type == X86_OP_MEM && reg.type == X86_OP_REG &&
-          (mem.size == 4 || (mem.size == 8 && i.id == X86_INS_MOV)) &&
-          reg.size == mem.size && mem.mem.segment == X86_REG_INVALID &&
+      bool memFirst = x.operands[0].type == X86_OP_MEM;
+      const auto &mem = x.operands[memFirst ? 0 : 1];
+      const auto &value = x.operands[memFirst ? 1 : 0];
+      bool moves = i.id == X86_INS_MOV;
+      bool compares = i.id == X86_INS_CMP;
+      if (mem.type == X86_OP_MEM && (mem.size == 4 || mem.size == 8) &&
+          ((value.type == X86_OP_REG && value.size == mem.size) ||
+           (value.type == X86_OP_IMM && memFirst && (moves || compares))) &&
+          mem.mem.segment == X86_REG_INVALID &&
           mem.mem.base == X86_REG_RBP && mem.mem.index == X86_REG_INVALID &&
           mem.mem.disp >= -120 && mem.mem.disp <= -int(mem.size) &&
-          mem.mem.disp % mem.size == 0 && (!store || i.id == X86_INS_MOV))
-        row.stack = Ins::StackAccess{cs_reg_name(h, reg.reg),
-                                     static_cast<int>(mem.mem.disp), store,
-                                     mem.size};
+          mem.mem.disp % mem.size == 0 && (!memFirst || moves || compares)) {
+        Str source = value.type == X86_OP_REG ? cs_reg_name(h, value.reg)
+                                             : std::to_string(value.imm);
+        row.stack = Ins::StackAccess{source, static_cast<int>(mem.mem.disp),
+                                     memFirst && moves, mem.size, memFirst};
+      }
     }
   }
   auto relocation = image.pendingFixups.lower_bound(off);

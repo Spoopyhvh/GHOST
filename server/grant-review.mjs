@@ -1,37 +1,41 @@
-// Called inside the store migration transaction. Historical affirmative flags
-// had no per-grant provenance. Capture the original population exactly once.
+// The historical affirmative bit carries no provenance. Preserve its
+// presence in the review inventory and clear effective access in the same
+// transaction. This also gates an older server opened on the migrated store.
 export function installGrantReview(db) {
-  if (
-    db
-      .prepare(
-        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='legacy_grant_review'",
-      )
-      .get()
-  )
+  if (db.prepare("SELECT 1 FROM settings WHERE key='legacy-review-default-deny'").get())
     return;
+  const hadInventory = db.prepare(
+    "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='legacy_grant_review'",
+  ).get();
+  if (!hadInventory)
+    db.exec(`
+      CREATE TABLE legacy_grant_review(
+        project TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        state TEXT NOT NULL CHECK(state IN ('held','unreviewed'))
+      );
+      CREATE TABLE legacy_grant_decisions(
+        sequence INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        previous_state TEXT NOT NULL, decision TEXT NOT NULL,
+        decided_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      INSERT INTO legacy_grant_review SELECT id,'unreviewed' FROM projects WHERE approved=1;
+    `);
   db.exec(`
-    CREATE TABLE legacy_grant_review(
-      project TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
-      state TEXT NOT NULL CHECK(state IN ('held','unreviewed'))
-    );
-    CREATE TABLE legacy_grant_decisions(
-      sequence INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      previous_state TEXT NOT NULL, decision TEXT NOT NULL,
-      decided_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    );
-    INSERT INTO legacy_grant_review SELECT id,'unreviewed' FROM projects WHERE approved=1;
+    DROP TRIGGER IF EXISTS legacy_hold_blocks_grant;
+    DROP TRIGGER IF EXISTS legacy_revoke_resolves_review;
+    UPDATE projects SET approved=0 WHERE approved=1 AND id IN (SELECT project FROM legacy_grant_review);
     CREATE TRIGGER legacy_hold_blocks_grant BEFORE UPDATE OF approved ON projects
-      WHEN NEW.approved=1 AND EXISTS(SELECT 1 FROM legacy_grant_review WHERE project=NEW.id AND state='held')
-      BEGIN SELECT RAISE(ABORT,'Legacy grant is held. Review the held grant locally.'); END;
+      WHEN NEW.approved=1 AND EXISTS(SELECT 1 FROM legacy_grant_review WHERE project=NEW.id)
+      BEGIN SELECT RAISE(ABORT,'Legacy grant access is held for explicit local review.'); END;
     CREATE TRIGGER legacy_revoke_resolves_review AFTER UPDATE OF approved ON projects
-      WHEN NEW.approved=0 AND EXISTS(SELECT 1 FROM legacy_grant_review WHERE project=NEW.id
-        AND ((state='unreviewed' AND OLD.approved=1) OR
-             (state='held' AND OLD.approved=0 AND OLD.report_revision=NEW.report_revision)))
+      WHEN NEW.approved=0 AND OLD.approved=0 AND OLD.report_revision=NEW.report_revision
+        AND EXISTS(SELECT 1 FROM legacy_grant_review WHERE project=NEW.id)
       BEGIN
         INSERT INTO legacy_grant_decisions(project,previous_state,decision)
           SELECT project,state,'revoke' FROM legacy_grant_review WHERE project=NEW.id;
         DELETE FROM legacy_grant_review WHERE project=NEW.id;
       END;
+    INSERT INTO settings VALUES('legacy-review-default-deny',1);
   `);
 }
 
@@ -103,7 +107,7 @@ export function decideGrant(db, id, expected, decision) {
       .get(id);
     if (
       row?.state !== expected ||
-      row.approved !== Number(expected === "unreviewed")
+      row.approved !== 0
     )
       throw Error(
         "Legacy grant review changed or is unavailable. Refresh the list.",
@@ -115,10 +119,8 @@ export function decideGrant(db, id, expected, decision) {
       ).run(id);
     else db.prepare("DELETE FROM legacy_grant_review WHERE project=?").run(id);
     const approved = decision === "keep";
-    db.prepare("UPDATE projects SET approved=? WHERE id=?").run(
-      Number(approved),
-      id,
-    );
+    if (approved)
+      db.prepare("UPDATE projects SET approved=1 WHERE id=?").run(id);
     return { id, decision, approved };
   });
 }
@@ -134,10 +136,6 @@ export function holdAllGrants(db) {
         "UPDATE legacy_grant_review SET state='held' WHERE state='unreviewed'",
       )
       .run();
-    db.prepare(
-      "UPDATE projects SET approved=0 WHERE approved=1 AND id IN" +
-        " (SELECT project FROM legacy_grant_review WHERE state='held')",
-    ).run();
     return { held };
   });
 }

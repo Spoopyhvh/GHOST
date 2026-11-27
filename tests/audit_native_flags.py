@@ -21,11 +21,18 @@ def check(directory, arch):
     run("clang", "-arch", arch, "-c", FIXTURE, "-o", obj)
     image = json.loads(run(CLI, obj))
     functions = {f["name"]: f["semantic"] for f in image["functions"]}
-    partial = ["_audit_flag_clobber", "_audit_unsupported", "_audit_conditional_write"]
+    partial = ["_audit_unsupported"]
+    if arch == "x86_64":
+        partial.append("_audit_flag_clobber")
     for name in partial:
         sem = functions[name]
         assert sem["status"] == "partial" and sem["diagnostics"] and not sem["lines"], (name, sem)
     supported = {"audit_mix": "((uint32_t)x | UINT32_C(0x80000000)) >> 3"}
+    if arch == "arm64":
+        supported["audit_flag_clobber"] = "x == 1 ? 7 : x - UINT64_C(1)"
+        supported["audit_conditional_write"] = "((x ^ (UINT64_C(1)<<63)) < (y ^ (UINT64_C(1)<<63))) ? x : y"
+    else:
+        supported["audit_conditional_write"] = "(x & ~UINT64_C(255)) | (x < y)"
     if arch == "x86_64":
         supported["audit_zero_shift"] = "(uint32_t)x == 0 ? 7 : x - UINT64_C(1)"
     result = {"architecture": arch, "correctPartial": partial, "unexpectedPartial": [],
@@ -37,15 +44,17 @@ def check(directory, arch):
         if sem["status"] != "modeled":
             result["unexpectedPartial"].append({"function": name, "diagnostics": sem["diagnostics"]})
             continue
-        assert len(sem["inputs"]) == 1
-        harness.extend([f"extern uint64_t {name}(uint64_t);",
-                        f"static uint64_t lifted_{name}(uint64_t in_{sem['inputs'][0]}) {{",
+        signature = ",".join("uint64_t in_" + r for r in sem["inputs"])
+        carriers = {"x0": "x", "x1": "y", "rdi": "x", "rsi": "y"}
+        args = ",".join(carriers[r] for r in sem["inputs"])
+        harness.extend([f"extern uint64_t {name}(uint64_t,uint64_t);",
+                        f"static uint64_t lifted_{name}({signature}) {{",
                         *[row["text"] for row in sem["lines"]], "}"])
-        checks.append(f"if (lifted_{name}(x) != ({expected}) || {name}(x) != ({expected})) return 1;")
+        checks.append(f"if (lifted_{name}({args}) != ({expected}) || {name}(x,y) != ({expected})) return 1;")
     harness.extend(["int main(void) {",
                     "  uint64_t samples[] = {" + ", ".join(str(x) + "ULL" for x in SAMPLES) + "};",
                     "  for (unsigned i = 0; i < sizeof(samples)/sizeof(samples[0]); ++i) {",
-                    "    uint64_t x = samples[i];", *checks, "  }", "  return 0;", "}"])
+                    "    uint64_t x = samples[i], y = samples[sizeof(samples)/sizeof(samples[0])-1-i];", *checks, "  }", "  return 0;", "}"])
     code = directory / "check.c"
     code.write_text("\n".join(harness))
     oracle = directory / "test"

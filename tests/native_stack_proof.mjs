@@ -59,9 +59,10 @@ try {
       generated.push(...lift(isa, name, fn));
     }
     const alias = get("stack_alias");
-    assert.equal(alias.semantic.status, "partial");
-    assert(alias.semantic.diagnostics.some((row) => /Overlapping stack/.test(row.reason)));
-    assert.equal(alias.semantic.lines.length, 0);
+    assert.equal(alias.semantic.status, "modeled");
+    assert.equal(alias.semantic.memoryModel, "local-byte-ssa");
+    assert(alias.semantic.ssa.some((row) => row.op === "extract.byte" && row.width === 8));
+    generated.push(...lift(isa, "stack_alias", alias));
     builds[isa] = { get, carriers };
   }
 
@@ -85,6 +86,7 @@ try {
     "  }",
     "  const uint64_t samples[] = {" + constants.map((value) => value + "ULL").join(",") + "};",
     "  for (unsigned i = 0; i < sizeof samples / sizeof samples[0]; i++) {",
+    "    if (lift_arm64_stack_alias(samples[i]) != (uint32_t)samples[i] || lift_x86_64_stack_alias(samples[i]) != (uint32_t)samples[i]) return 4;",
     "    for (unsigned j = 0; j < sizeof samples / sizeof samples[0]; j++) {",
     "      uint64_t a = samples[i]; uint32_t b = (uint32_t)samples[j];",
     "      uint64_t expected = a + b;",
@@ -102,7 +104,7 @@ try {
   const witness = inequivalence.counterexample;
   const oracle = run(executable, [witness.inputs.arg0, witness.inputs.arg1]).trim().split(" ");
   assert.deepEqual(oracle, [witness.left, witness.right]);
-  console.log("PASS native stack widths, overlap rejection, 256 compiled reconstruction comparisons, cross-ISA proof, and independent native counterexample replay");
+  console.log("PASS native stack widths, byte-level overlap reconstruction, 256 compiled reconstruction comparisons, cross-ISA proof, and independent native counterexample replay");
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

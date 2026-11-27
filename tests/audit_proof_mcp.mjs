@@ -45,6 +45,15 @@ try {
   await check("unedited separate return values","proven-different");
   patch(0, r => { delete r.functions[0].semantic.ssa.find(row => row.op==="copy").operationBits; });
   await check("damaged operand-width evidence","unsupported");
+  // A consistently edited copy must still disagree with the saved capture.
+  patch(0, r => {
+    const model = r.functions[0].semantic;
+    model.ir.find(row => row.op === "copy").valueBits = 64;
+    model.ssa.find(row => row.op === "copy").operationBits = 64;
+  });
+  await check("coherently edited IR and SSA are not instruction evidence", "unsupported");
+  patch(0, r => { r.info.analysisMode = "x86_64"; });
+  await check("changed decoding profile cannot replace capture identity", "unsupported");
   patch(0, r => { r.info.engineRevision="7.0.0"; });
   await check("stale left snapshot","unsupported");
   update.run(original[0],projects[0]);

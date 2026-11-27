@@ -3,6 +3,17 @@
 #include <charconv>
 #include <optional>
 namespace ghost::scalar {
+enum class Flags { unchanged, subtract, add, armLogic, x86Logic };
+inline Str flagKind(Flags flags) {
+  switch (flags) {
+  case Flags::subtract: return "subtract";
+  case Flags::add: return "add";
+  case Flags::armLogic: return "arm-logical";
+  case Flags::x86Logic: return "x86-logical";
+  case Flags::unchanged: return "unchanged";
+  }
+  return "unchanged";
+}
 struct Op {
   U address;
   Str code = "opaque", dest;
@@ -11,6 +22,13 @@ struct Op {
   int displacement = 0;
   Str relation, reason = "instruction outside the integer model";
   unsigned valueBits = 32;
+  Flags flagOutput = Flags::unchanged, flagInput = Flags::unchanged;
+  unsigned predicateBits = 0, flagBits = 0;
+  bool preserveUpper = false;
+  int stackOperand = -1;
+  std::optional<int> frameOffset;
+  Vec<Str> storedBytes;
+  bool armCondition = false;
 };
 inline bool stackLoad(const Str &code) {
   return code == "load32" || code == "load64";
@@ -49,7 +67,7 @@ inline Str register64(const Str &s, bool arm) {
   return {};
 }
 inline U truncate(U value, unsigned bits) {
-  return bits == 32 ? static_cast<uint32_t>(value) : value;
+  return bits < 64 ? value & ((U{1} << bits) - 1) : value;
 }
 inline bool isWideRegister(const Str &name, bool arm) {
   return (arm && name == "xzr") ||
@@ -101,8 +119,49 @@ inline Str operand(Str s, bool arm, bool wide = false) {
   return "#" +
          std::to_string(truncate(negative ? U{0} - n : n, wide ? 64 : 32));
 }
+inline Str relationFor(Str condition, bool arm) {
+  if (arm) {
+    if (condition.starts_with("b."))
+      condition.erase(0, 2);
+    static const std::map<Str, Str> relations = {
+        {"eq", "eq"}, {"ne", "ne"}, {"lt", "slt"}, {"ge", "sge"},
+        {"gt", "sgt"}, {"le", "sle"}, {"lo", "ult"}, {"cc", "ult"},
+        {"hs", "uge"}, {"cs", "uge"}, {"ls", "ule"}, {"hi", "ugt"}};
+    if (auto entry = relations.find(condition); entry != relations.end())
+      return entry->second;
+  } else {
+    static const std::map<Str, Str> relations = {
+        {"e", "eq"}, {"ne", "ne"}, {"l", "slt"}, {"ge", "sge"},
+        {"g", "sgt"}, {"le", "sle"}, {"b", "ult"}, {"ae", "uge"},
+        {"be", "ule"}, {"a", "ugt"}};
+    if (auto entry = relations.find(condition); entry != relations.end())
+      return entry->second;
+  }
+  return {};
+}
+inline Str lowByteParent(const Str &name, bool wide) {
+  static const std::map<Str, Str> parents = {
+      {"al", "eax"}, {"bl", "ebx"}, {"cl", "ecx"}, {"dl", "edx"},
+      {"sil", "esi"}, {"dil", "edi"}, {"r8b", "r8d"}, {"r9b", "r9d"},
+      {"r10b", "r10d"}, {"r11b", "r11d"}, {"r12b", "r12d"},
+      {"r13b", "r13d"}, {"r14b", "r14d"}, {"r15b", "r15d"}};
+  auto p = parents.find(name);
+  if (p == parents.end())
+    return {};
+  return wide ? register64(p->second, false) : p->second;
+}
+inline const std::map<Str, Str> x86Binary = {
+    {"add", "add"}, {"sub", "sub"}, {"imul", "mul"}, {"xor", "xor"},
+    {"or", "or"}, {"and", "and"}};
+inline Flags x86Flags(const Str &op) {
+  if (op == "sub") return Flags::subtract;
+  if (op == "add") return Flags::add;
+  if (op == "and" || op == "or" || op == "xor") return Flags::x86Logic;
+  return Flags::unchanged;
+}
 inline Op decode(const Ins &i, bool arm, bool wide = false) {
   Op op{i.va};
+  op.armCondition = arm;
   if (i.needsRelocation) {
     op.reason = "pending object-file relocation";
     return op;
@@ -178,14 +237,27 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     if (!arm && (reg == "esp" || reg == "ebp" || reg == "rsp" || reg == "rbp"))
       return op;
     op.displacement = i.stack->offset;
-    if (!arm && !reg.empty() && m == "add") {
-      op.flagsClobbered = true;
-      return set("frame.add32", reg, {reg});
+    if (reg.empty())
+      return op;
+    if (i.stack->store)
+      return set(op.valueBits == 64 ? "store64" : "store32", "", {reg});
+    // A local slot replaces this marker once the frame has been validated.
+    if (!arm && m == "cmp") {
+      op.stackOperand = i.stack->memoryFirst ? 0 : 1;
+      return set("compare", "", i.stack->memoryFirst ? Vec<Str>{"", reg}
+                                                      : Vec<Str>{reg, ""});
     }
-    if (!reg.empty() && (i.stack->store || !immediate(reg)))
-      return i.stack->store
-                 ? set(op.valueBits == 64 ? "store64" : "store32", "", {reg})
-                 : set(op.valueBits == 64 ? "load64" : "load32", reg, {});
+    if (!arm && x86Binary.contains(m) && !immediate(reg)) {
+      op.stackOperand = 1;
+      op.flagOutput = x86Flags(m);
+      op.flagsClobbered = true;
+      return set(m == "add" && op.valueBits == 32 ? "frame.add32"
+                                                       : x86Binary.at(m),
+                 reg, {reg, ""});
+    }
+    if (!immediate(reg))
+      return set(op.valueBits == 64 ? "load64" : "load32", reg, {});
+    return op;
   }
   if (arm && (m == "add" || m == "sub") &&
       i.operands.starts_with("sp, sp, #") && args.size() == 3 &&
@@ -211,18 +283,28 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       op.relation = m == "cbz" ? "eq" : "ne";
       return set("branch", "", {args[0], "#0"});
     }
-    static const std::map<Str, Str> conditions = {
-        {"b.eq", "eq"},  {"je", "eq"},    {"b.ne", "ne"},  {"jne", "ne"},
-        {"b.lt", "slt"}, {"jl", "slt"},   {"b.ge", "sge"}, {"jge", "sge"},
-        {"b.gt", "sgt"}, {"jg", "sgt"},   {"b.le", "sle"}, {"jle", "sle"},
-        {"b.lo", "ult"}, {"b.cc", "ult"}, {"jb", "ult"},   {"b.hs", "uge"},
-        {"b.cs", "uge"}, {"jae", "uge"},  {"b.ls", "ule"}, {"jbe", "ule"},
-        {"b.hi", "ugt"}, {"ja", "ugt"}};
-    auto c = conditions.find(m);
-    if (c != conditions.end()) {
-      op.relation = c->second;
-      return set("branch", "", {"cmp_l", "cmp_r"});
+    if (arm && (m == "tbz" || m == "tbnz") && args.size() == 3 &&
+        !args[0].empty() && immediate(args[1]) &&
+        std::stoull(args[1].substr(1)) < op.valueBits) {
+      op.relation = m == "tbz" ? "bit-eq" : "bit-ne";
+      return set("branch", "", {args[0], args[1]});
     }
+    op.relation = relationFor(arm ? m : m.substr(1), arm);
+    if (!op.relation.empty())
+      return set("branch", "", {"cmp_l", "cmp_r"});
+  }
+  if (arm && m == "csel" && args.size() == 4 && !args[0].empty() &&
+      !immediate(args[0]) && !args[1].empty() && !args[2].empty()) {
+    op.relation = relationFor(raw[3], true);
+    if (!op.relation.empty())
+      return set("select", args[0], {args[1], args[2], "cmp_l", "cmp_r"});
+  }
+  if (!arm && m.starts_with("cmov") && args.size() == 2 &&
+      !args[0].empty() && !args[1].empty() && !immediate(args[0]) &&
+      !immediate(args[1])) {
+    op.relation = relationFor(m.substr(4), false);
+    if (!op.relation.empty())
+      return set("select", args[0], {args[1], args[0], "cmp_l", "cmp_r"});
   }
   if (!wide && arm && m == "mov" && i.operands.starts_with("x")) {
     auto split = i.operands.find(", x");
@@ -251,6 +333,30 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       return set("insert16", args[0],
                  {args[0], args[1], "#" + std::to_string(shift)});
   }
+  if (!arm && !raw.empty()) {
+    const auto dest = lowByteParent(raw[0], wide);
+    if (!dest.empty() && raw.size() == 1 && m.starts_with("set")) {
+      op.relation = relationFor(m.substr(3), false);
+      if (!op.relation.empty()) {
+        op.valueBits = wide ? 64 : 32;
+        op.preserveUpper = true;
+        return set("setcc8", dest, {dest, "cmp_l", "cmp_r"});
+      }
+    }
+    if (!dest.empty() && raw.size() == 2 && m == "or") {
+      auto src = lowByteParent(raw[1], wide);
+      if (src.empty() && immediate(args[1]) &&
+          std::stoull(args[1].substr(1)) <= 0xff)
+        src = args[1];
+      if (!src.empty()) {
+        op.valueBits = wide ? 64 : 32;
+        op.flagBits = 8;
+        op.flagOutput = Flags::x86Logic;
+        op.preserveUpper = true;
+        return set("or8", dest, {dest, src});
+      }
+    }
+  }
   if (std::any_of(args.begin(), args.end(),
                   [](const Str &a) { return a.empty(); }))
     return op;
@@ -278,16 +384,12 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       }
     }
   }
-  if (!arm && args.size() == 2 && !immediate(args[0])) {
-    static const std::map<Str, Str> ops = {{"add", "add"},  {"sub", "sub"},
-                                           {"imul", "mul"}, {"xor", "xor"},
-                                           {"or", "or"},    {"and", "and"}};
-    if (ops.contains(m)) {
-      op.flagsClobbered = true;
-      if (m == "xor" && args[0] == args[1])
-        return set("copy", args[0], {"#0"});
-      return set(ops.at(m), args[0], args);
-    }
+  if (!arm && args.size() == 2 && !immediate(args[0]) && x86Binary.contains(m)) {
+    op.flagsClobbered = true;
+    op.flagOutput = x86Flags(m);
+    if (m == "xor" && args[0] == args[1])
+      return set("copy", args[0], {"#0"});
+    return set(x86Binary.at(m), args[0], args);
   }
   if (!arm && args.size() == 1 && !immediate(args[0]) && args[0] != "esp" &&
       (m == "inc" || m == "dec")) {
@@ -298,6 +400,24 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     return set("compare", "", {args[0], "#0"});
   if (m == "cmp" && args.size() == 2)
     return set("compare", "", args);
+  if (args.size() == 2 && ((arm && m == "tst") || (!arm && m == "test"))) {
+    op.flagOutput = arm ? Flags::armLogic : Flags::x86Logic;
+    return set("and", "", args);
+  }
+  if (arm && args.size() == 2 && m == "cmn") {
+    op.flagOutput = Flags::add;
+    return set("add", "", args);
+  }
+  if (arm && args.size() == 3 && !immediate(args[0])) {
+    if (m == "adds" || m == "subs") {
+      op.flagOutput = m == "adds" ? Flags::add : Flags::subtract;
+      return set(m == "adds" ? "add" : "sub", args[0], {args[1], args[2]});
+    }
+    if (m == "ands") {
+      op.flagOutput = Flags::armLogic;
+      return set("and", args[0], {args[1], args[2]});
+    }
+  }
   if ((m == "mov" || (!arm && wide && m == "movabs")) && args.size() == 2 &&
       !immediate(args[0]))
     return set("copy", args[0], {args[1]});
@@ -309,12 +429,48 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     return set(a->second, args[0], {args[1], args[2]});
   return op;
 }
-inline Vec<Str> writes(const Op &op) {
-  if (op.code == "compare")
-    return {"cmp_l", "cmp_r"};
+struct Effect {
+  Str dest, code;
+  Vec<Str> args;
+  unsigned bits;
+};
+inline bool logical(Flags flags) {
+  return flags == Flags::armLogic || flags == Flags::x86Logic;
+}
+inline bool consumesFlags(const Op &op) {
+  return op.code == "select" || op.code == "setcc8" ||
+         (op.code == "branch" && op.args.front() == "cmp_l");
+}
+inline Vec<Effect> effects(const Op &op) {
+  Vec<Effect> result;
+  auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
+    result.push_back({dest, code, args, bits ? bits : op.valueBits});
+  };
+  if (op.code == "compare" || op.flagOutput != Flags::unchanged) {
+    if (logical(op.flagOutput)) {
+      const bool byteOr = op.code == "or8";
+      append("cmp_l", byteOr ? "or.low8" : op.code, op.args, op.flagBits);
+      append("cmp_r", "copy", {"#0"}, op.flagBits);
+    } else {
+      append("cmp_l", "copy", {op.args[0]});
+      append("cmp_r", "copy", {op.args[1]});
+    }
+  }
   if (!op.dest.empty())
-    return {op.dest};
-  return {};
+    append(op.dest, op.code == "or8" && !op.preserveUpper ? "or.low8" : op.code, op.args);
+  for (unsigned i = 0; i < op.storedBytes.size(); i++)
+    append(op.storedBytes[i], "extract.byte",
+           {op.args[0], "#" + std::to_string(i * 8)});
+  return result;
+}
+inline Vec<Str> writes(const Op &op) {
+  Vec<Str> out;
+  if (op.code == "compare" || op.flagOutput != Flags::unchanged)
+    out = {"cmp_l", "cmp_r"};
+  if (!op.dest.empty())
+    out.push_back(op.dest);
+  out.insert(out.end(), op.storedBytes.begin(), op.storedBytes.end());
+  return out;
 }
 inline Str binary(const Str &op) {
   static const std::map<Str, Str> symbols = {
@@ -330,19 +486,45 @@ inline Str cValue(const Str &arg, unsigned bits = 32) {
              ? cLiteral(truncate(std::stoull(arg.substr(1)), bits), bits)
              : arg;
 }
-inline Str condition(const Op &op, bool wide) {
-  Str lhs = cValue(op.args[0], op.valueBits),
-      rhs = cValue(op.args[1], op.valueBits);
-  if (wide && op.valueBits == 32) {
-    lhs = "(uint32_t)" + lhs;
-    rhs = "(uint32_t)" + rhs;
+inline Str widthCast(const Str &value, unsigned bits) {
+  return "(uint" + std::to_string(bits) + "_t)(" + value + ")";
+}
+inline Str condition(const Op &op) {
+  const unsigned bits = op.predicateBits ? op.predicateBits : op.valueBits;
+  const size_t start = op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
+  const auto l = widthCast(cValue(op.args[start], bits), bits);
+  const auto r = widthCast(cValue(op.args[start + 1], bits), bits);
+  if (op.relation == "bit-eq" || op.relation == "bit-ne")
+    return "((" + l + " >> " + r + ") & 1u) " +
+           (op.relation == "bit-eq" ? "==" : "!=") + " 0u";
+  const auto sign = cLiteral(signBit(bits), bits);
+  const auto signedIf = [&](const Str &value) { return "(" + value + " ^ " + sign + ")"; };
+  if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract) {
+    const bool signedRelation = op.relation.starts_with("s");
+    return (signedRelation ? signedIf(l) : l) + " " + binary(op.relation) +
+           " " + (signedRelation ? signedIf(r) : r);
   }
-  if (op.relation.starts_with("s")) {
-    const auto bit =
-        op.valueBits == 64 ? "0x8000000000000000ull" : "0x80000000u";
-    lhs = "(" + lhs + " ^ " + bit + ")";
-    rhs = "(" + rhs + " ^ " + bit + ")";
-  }
-  return lhs + " " + binary(op.relation) + " " + rhs;
+  bool addition = op.flagInput == Flags::add;
+  Str res = addition ? widthCast(l + " + " + r, bits) : l;
+  Str zero = "(" + res + " == 0u)";
+  Str negative = "((" + res + " & " + sign + ") != 0u)";
+  Str carry = addition ? "(" + res + " < " + l + ")" : "0";
+  Str overflow = addition ? "((~(" + l + " ^ " + r + ") & (" + res +
+                                " ^ " + l + ") & " + sign + ") != 0u)"
+                          : "0";
+  // The canonical unsigned relations use borrow. For ARM addition and
+  // logical flag producers, the architecture's C flag is the inverse.
+  Str borrow = op.flagInput == Flags::armLogic ||
+                       (addition && op.armCondition)
+                   ? "!(" + carry + ")"
+                   : carry;
+  Str less = "(" + negative + " != " + overflow + ")";
+  if (op.relation == "eq") return zero;
+  if (op.relation == "ne") return "!" + zero;
+  const auto family = op.relation.front() == 's' ? less : "(" + borrow + ")";
+  if (op.relation.ends_with("lt")) return family;
+  if (op.relation.ends_with("ge")) return "!" + family;
+  if (op.relation.ends_with("le")) return "(" + family + " || " + zero + ")";
+  return "(!" + family + " && !" + zero + ")";
 }
 } // namespace ghost::scalar

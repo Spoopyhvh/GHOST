@@ -100,6 +100,7 @@ struct Ins {
     int offset;
     bool store;
     unsigned bytes;
+    bool memoryFirst = false;
   };
   std::optional<StackAccess> stack;
   struct EffectiveAddress {

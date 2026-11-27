@@ -48,6 +48,9 @@ try {
   const call = async (name) =>
     (await c.callTool({ name: "ghost_" + name, arguments: args }))
       .structuredContent.data;
+  assert((await c.callTool({ name: "ghost_get_ir", arguments: args })).isError);
+  assert(JSON.parse(admin("grant-review")).items.some((row) => row.id === id && !row.approved));
+  admin("grant-review-decide", id, "unreviewed", "keep");
   assert.equal((await call("get_ir")).status, "legacy");
   assert.deepEqual((await call("decompile")).items, fn.pseudocode.slice(0, 64));
   assert.equal(admin("save", "fixtures/branches-arm64"), id);

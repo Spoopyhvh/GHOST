@@ -141,12 +141,13 @@ await check("stored native proof rejects an outdated lift on either side", async
     let other;
     registerProofTools((name, desc, shape, run) => operations.set(name, run), {
       z, project:z.string(), address:z.string(), findFunction:r=>r.functions.find(f=>f.name==="_inc"), load:()=>other,
+      verifyTrustedInput:(_,r)=>r.functions.find(f=>f.name==="_inc"),
     });
     const invoke = operations.get("proof_compare_functions");
     const args = {address:"0x0",other:"second",otherAddress:"0x0",leftCarriers:["x0"],rightCarriers:["x0"],assume:[]};
     // The semantic records remain valid. Only their producer identity changes.
     const legacy = { ...snapshot, info:{...snapshot.info,engineRevision:"8.0.0"} };
-    const current = { ...snapshot, info:{...snapshot.info,engineRevision:"8.1.0"} };
+    const current = { ...snapshot, info:{...snapshot.info,engineRevision:snapshot.info.engineRevision} };
     other=current;
     assert.equal((await invoke(args,current)).status,"proven-equivalent");
     assert.equal((await invoke(args,legacy)).status,"unsupported");

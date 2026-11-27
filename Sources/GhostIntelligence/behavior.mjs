@@ -105,19 +105,22 @@ function observeStack(operations, semantic) {
     byAddress.get(row.address).push(row);
   }
   return operations
-    .filter((row) => memoryOperations.has(row.op))
+    .filter((row) => row.memoryAccess || memoryOperations.has(row.op))
     .map((row) => {
-      const kind = memoryOperations.get(row.op);
+      const kind = row.memoryAccess
+        ? "stack-" + row.memoryAccess.access
+        : memoryOperations.get(row.op);
       const candidates = kind === "stack-write" ? row.writes : row.operands;
-      const slot =
-        candidates.find((label) => label.startsWith("stack_")) ?? null;
+      const slots = candidates.filter((label) => label.startsWith("stack_"));
+      const slot = slots.length === 1 ? slots[0] : null;
+      const seen = new Set();
       const reachingDefinitions = [];
-      if (slot && kind === "stack-read") {
+      if (slots.length && kind === "stack-read") {
         for (const definition of byAddress.get(row.address) ?? []) {
-          if (definition.op !== row.op) continue;
           for (const operand of definition.operands) {
             const reaching = definitions.get(operand);
-            if (reaching?.register === slot) {
+            if (reaching && slots.includes(reaching.register) && !seen.has(reaching.id)) {
+              seen.add(reaching.id);
               reachingDefinitions.push({
                 id: reaching.id,
                 address: reaching.address,
@@ -132,9 +135,10 @@ function observeStack(operations, semantic) {
         address: row.address,
         operation: row.op,
         slot,
-        width: slot ? row.valueBits : null,
+        width: slots.length ? row.valueBits : null,
         reachingDefinitions,
-        confidence: slot ? "modeled-stack-slot" : "observed-frame-operation",
+        confidence: slots.length > 1 ? "modeled-local-bytes"
+          : slot ? "modeled-stack-slot" : "observed-frame-operation",
       };
     });
 }
