@@ -1,3 +1,13 @@
+# Operation Integrity checkpoint
+
+| Workstream | Dependency | Acceptance and current record |
+|---|---|---|
+| Preservation and baseline | Clean 8.0 tag | Detached rebuild, reproducible fixtures, hashes and original suite recorded in dist/v81/baseline. |
+| Proof, parser and semantic remediation | Independent failure before repair | Preserve original code and expectations, add counterexamples, reject inconsistent evidence, validate against independent CPU, compiler and language oracles. See AUDIT_TRACKER.md and SEMANTIC_CORRECTNESS_REPORT.md. |
+| Authorization, privacy and storage | Disposable 7.0/8.0 copies and transport clients | Validate negative access, late withdrawal, atomic edits, interrupted writes, backup restore and offline behavior. See STORAGE_AUDIT.md and SECURITY_AUDIT.md. |
+| Application and distribution | Matched native/helper build | Validate actual signed desktop views, Unicode relocation, relative launchers and sorted payload hashes. See DESKTOP_AUDIT.md and PACKAGING_VERIFICATION.md. |
+| Operational release gates | Independent user, hardware or account access | Historical grant review, production signing, older hardware/OS testing and account-side ChatGPT call remain open. See RELEASE_READINESS.md. |
+
 # GHOST 8.0 engineering roadmap
 
 The input was independently audited at **ghost-7.0-audited-input**. GHOST 8.0 is an engineering preview. Each result below records the scope that ran and what still prevents the full acceptance target. [Implementation report](IMPLEMENTATION_REPORT.md)

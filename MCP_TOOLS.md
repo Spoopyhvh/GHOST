@@ -1,5 +1,7 @@
 # GhostMCP tool reference
 
+The audit preserved the 8.0 schemas and checked all 93 tools with opt-in writes enabled. See the [per-tool verification](MCP_VERIFICATION_REPORT.md).
+
 Each read call takes an approved snapshot ID when the result concerns a project. Copy the ID from ghost_list_projects. Addresses use 0x-prefixed hexadecimal strings of at most 16 digits. Approval, registry location and local import paths belong to the local application or project manager.
 
 Paginated tools accept an offset and a limit. By default they return up to 64 items. The maximum limit is 256. Use the returned next offset to continue. A CFG page includes the outgoing edges of its nodes, so an edge can refer to a destination on a later page. A function address parameter identifies its start. Disassembly uses a half-open address interval.

@@ -1,5 +1,7 @@
 # GhostEMU, GhostSYM and GhostProof
 
+In 8.1 the fixed LLDB workflow completed in an authorized shell on macOS 27.2.1. Both Unicorn labs now scope snapshots to their creator and preserve lifetime execution budgets on replay. See [Independent audit](INDEPENDENT_AUDIT_REPORT.md).
+
 ## Two execution models
 
 GhostEMU retains its local scalar IR interpreter. The separate Unicorn lab runs the exact machine code of fixtures/emulation_lab.S for ARM64 and x86-64. It has an RX text page, RW stack and scratch pages, and an explicit return sentinel. Each step records the guest PC, changed registers and observed memory accesses. Breakpoints stop before an instruction. Watchpoints report after an access in the requested mapped region. The local test API saves CPU context and the two writable pages for deterministic replay.

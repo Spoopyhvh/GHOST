@@ -1,5 +1,7 @@
 # Upgrade a GHOST workspace to 5.0 Preview
 
+For the 8.1 upgrade, review previously migrated approvals while offline and refresh native proof inputs from the original binary. Detailed SQLite backup, verified restoration and recovery steps are in [Storage audit](STORAGE_AUDIT.md).
+
 GHOST 5.0 reads earlier native snapshots and preserves the existing content ID, approval state, debug attachments and annotation history. The project registry adds audit, privacy, content digest and cache-revision fields in a SQLite transaction. New research records and Atlas indexes use additive tables. As with earlier releases, the traversal budget, format mode and selected slice affect the ID.
 
 1. Keep a closed-workspace backup of the registry before replacing the app. An alternate GHOST_STORE also lets you try the new build on a copy.

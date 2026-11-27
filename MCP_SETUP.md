@@ -1,5 +1,7 @@
 # Connect GhostMCP
 
+For the 8.1 transport results, per-tool matrix and outstanding private ChatGPT connection steps, see [MCP verification](MCP_VERIFICATION_REPORT.md).
+
 ## Approve a project
 
 Open a binary in GHOST and click **Approve for MCP**, or run the following from the checkout. This authorizes a fixed snapshot for clients in the local GHOST registry. Run the command again after rebuilding a binary to create another snapshot.
@@ -91,7 +93,7 @@ The local host had no tunnel-client on PATH, TUNNEL_ID or CONTROL_PLANE_API_KEY 
 1. The workspace operator must select the ChatGPT workspace and corresponding Platform organization. Enable custom MCP servers for the user. Create or select a tunnel associated with **both** contexts. The provisioning operator needs **Tunnels Read + Manage**.
 2. Provide a scoped **Tunnels Read + Use** runtime key to the locally authorized tunnel service through secure secret input. The user selecting the tunnel in ChatGPT also needs **Read + Use**.
 3. Install the official tunnel client, configure the **stdio** launch profile above for the local checkout or packaged GhostMCP launcher, run doctor, and confirm active polling. The host needs outbound HTTPS to the documented OpenAI endpoint.
-4. In that ChatGPT workspace, select **Plugins → + → Add custom MCP server → Tunnel**, choose the associated tunnel and the authentication allowed by workspace policy, and finish private plugin creation.
+4. In that ChatGPT workspace, select **Plugins → + → Add custom MCP server → Tunnel**, choose the associated tunnel and the authentication allowed by workspace policy, then create and install the private plugin.
 5. Approve only the local fixture snapshot and ask ChatGPT to call ghost_list_projects, ghost_search_functions and ghost_get_cfg. Verify the call in Ghost's request audit. Revoke the fixture and check the same project now returns an access error.
 
 [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) · [Custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)

@@ -1,5 +1,7 @@
 # GHOST engineering preview
 
+**8.1 Operation Integrity · Engineering Preview.** The [independent audit](INDEPENDENT_AUDIT_REPORT.md) and [release decision](RELEASE_READINESS.md) document the verified scope. Review inherited grants in older migrated registries using [the operator recovery instructions](STORAGE_AUDIT.md).
+
 GHOST is a native macOS workspace for native executables, Lua source and Lua bytecode. Open a compiled program, select a function, and follow its instructions, direct references and control flow. A headless MCP server presents the same analysis to external clients.
 
 ## First inspection

@@ -1,3 +1,7 @@
+# GHOST 8.1 Operation Integrity
+
+This engineering preview stabilizes existing code paths. It repairs proof certification, grant migration and atomic delivery, source and evidence integrity, instruction and language semantics, snapshot replay, solver relocation and a blank native workspace. The earlier release records below describe their historical checkpoints. For current scope and measurements consult the [independent audit](INDEPENDENT_AUDIT_REPORT.md), [remediation record](AUDIT_TRACKER.md) and [release decision](RELEASE_READINESS.md).
+
 # GHOST 8.0 engineering preview
 
 This checkpoint preserves the 7.0 repository and project storage. It improves executable-backed verification, local stack lifting, Lua semantics, packaging and security. The working branch retains the reproducible baseline at ghost-7.0-audited-input. Verified on Apple M4, macOS 27.2.1, Apple Clang 21 and Apple LLDB 2103.
