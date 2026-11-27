@@ -55,3 +55,7 @@ node tests/function_context.mjs --http
 ```
 
 The compatible SDK client checks actual production responses for an independently built ARM64 object under a temporary project registry. The HTTP case tests bearer authentication on loopback. Both transports exercise independent pagination, private project and evidence exclusion, byte disagreements and live withdrawals. A held SQLite writer lock prevents successful delivery from racing ahead of the test's committed record, project, offline and emergency withdrawals. The configuration neither enables remote access nor configures ChatGPT account permissions.
+
+The retained schema-1 project report was also served with block-local output and explicit missing historical digest information. Thin ARM64 and x86-64 executables and both slices of a universal executable returned file offsets that matched their original instruction bytes. The 93 default tool definitions with writes enabled matched the captured 8.1 input and output schemas, descriptions and annotations.
+
+For a small compiled object, 15 alternating pairs of warm local stdio requests took a median of 2.952 ms for six sequential existing calls and 0.838 ms for one compound call. Sample p90 was 3.710 ms and 1.142 ms respectively. The comparison checks matching output fields and includes client/server serialization. The existing calls also returned other fields. These measurements cover one fixture and one machine. [Timing harness](tests/function_context_bench.mjs) · [Raw samples](dist/v90/permissions/context-latency.json)

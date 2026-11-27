@@ -33,6 +33,24 @@ let child, db;
 try {
   const fixture = "fixtures/joins-arm64.o",
     bytes = readFileSync(fixture);
+  const legacyReport = JSON.parse(readFileSync("tests/data/legacy-arm64.json"));
+  const legacyBytes = readFileSync("fixtures/branches-arm64");
+  const legacyId = createHash("sha256")
+    .update("auto|0|")
+    .update(legacyBytes)
+    .digest("hex");
+  db = new DatabaseSync(join(folder, "projects.sqlite3"));
+  db.exec(
+    "CREATE TABLE projects(id TEXT PRIMARY KEY,name TEXT NOT NULL,info TEXT NOT NULL," +
+      "report TEXT NOT NULL, source BLOB NOT NULL,approved INTEGER NOT NULL DEFAULT 0)",
+  );
+  db.prepare("INSERT INTO projects VALUES(?,?,?,?,?,1)").run(
+    legacyId,
+    "v1",
+    JSON.stringify(legacyReport.info),
+    JSON.stringify(legacyReport),
+    legacyBytes,
+  );
   const project = admin("approve", fixture),
     privateId = admin("save", "fixtures/joins-x64.o");
   const report = json("inspect", project),
@@ -109,6 +127,21 @@ try {
     assert(!reply.isError, JSON.stringify(reply));
     return reply.structuredContent.data;
   };
+  const historical = await data({
+    project: legacyId,
+    address: legacyReport.functions[0].address,
+  });
+  assert.equal(historical.decompilation.status, "legacy");
+  assert.equal(historical.snapshot.recordedSourceSha256, null);
+  assert.equal(historical.snapshot.engineRevision, null);
+  assert.equal(
+    historical.snapshot.sourceSha256,
+    createHash("sha256").update(legacyBytes).digest("hex"),
+  );
+  assert.deepEqual(
+    historical.pseudocode.items,
+    legacyReport.functions[0].pseudocode.slice(0, 8),
+  );
   const first = await data({ limit: 1 });
   assert.equal(
     first.snapshot.recordedSourceSha256,
@@ -201,7 +234,6 @@ try {
       current.semantic.limitations.length,
     );
   }
-  db = new DatabaseSync(join(folder, "projects.sqlite3"));
   db.exec("PRAGMA busy_timeout=5000");
   // Reserve the writer lock so a successful MCP delivery cannot commit until
   // the local revocation transaction commits. The warmed worker can read WAL.
@@ -269,6 +301,7 @@ try {
         discovered: tools.length,
         checked: [
           "strict_schema",
+          "historical_v1_snapshot_with_null_source_hash_and_no_semantic_model",
           "sha_and_provenance",
           "instruction_and_pseudocode_ground_truth",
           "cfg_edges",
