@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyzeBytecode } from "../Sources/GhostLua/bytecode.mjs";
 
@@ -208,4 +209,102 @@ console.log(
     " seeded mutations, " +
     differential +
     " live compiler listing comparisons.",
+);
+
+// These chunks were compiled from the checked-in arity fixture. Observe argument
+// and return arity separately; open variants retain unresolved stack effects.
+for (const [name, version] of dialects.filter(([name]) =>
+  name.startsWith("lua-"),
+)) {
+  const bytes = fixture(name + "-arity.luac");
+  const report = analyzeBytecode(bytes);
+  assertReport(report, bytes);
+  assert.deepEqual(report.diagnostics, []);
+  const [main, pair, pass] = report.functions;
+  const fixed = main.instructions.find((i) => i.opcode === "CALL");
+  assert.equal(fixed.ir.operation, "call");
+  assert.equal(fixed.ir.argumentCount, 3);
+  assert.equal(fixed.ir.resultCount, 2);
+  assert.deepEqual(fixed.ir.outputs, [
+    { kind: "register-range", index: fixed.fields.a, count: 2 },
+  ]);
+  const read = pair.instructions.find((i) => i.opcode === "VARARG");
+  assert.equal(read.ir.operation, "read-varargs");
+  assert.equal(read.ir.count, 2);
+  assert.equal(read.ir.missing, "nil");
+  assert(
+    pair.pseudocode.lines.some((line) =>
+      line.text.includes("vararg values (pad with nil)"),
+    ),
+  );
+  assert(
+    pass.instructions.some(
+      (i) => i.opcode === "VARARG" && i.semantics === "unresolved",
+    ),
+  );
+  assert(
+    pass.pseudocode.lines.some((line) =>
+      line.text.includes("[unresolved VARARG"),
+    ),
+  );
+  if (version === "5.4") {
+    const layout = pair.instructions[0];
+    assert.equal(layout.ir.operation, "prepare-varargs");
+    assert.deepEqual(layout.ir.inputs, [{ kind: "immediate", value: 1 }]);
+    const arrayWrite = main.instructions.find((i) => i.opcode === "SETLIST");
+    assert.equal(arrayWrite.ir.operation, "set-array-prefix");
+    assert.equal(arrayWrite.ir.start, 1);
+    assert.equal(arrayWrite.ir.count, 3);
+    assert(main.pseudocode.lines.some((line) => line.text.includes("[1..3]")));
+    const oversized = Buffer.from(bytes);
+    const badCall = (oversized.readUInt32LE(fixed.offset) | (0xff << 16)) >>> 0;
+    oversized.writeUInt32LE(badCall, fixed.offset);
+    const malformedCall =
+      analyzeBytecode(oversized).functions[0].instructions[fixed.pc];
+    assert.equal(malformedCall.semantics, "unresolved");
+    assert.equal(malformedCall.ir, undefined);
+
+    if (compilerRoot) {
+      const dir = mkdtempSync(join(tmpdir(), "ghost-setlist-"));
+      try {
+        const source = join(dir, "list.lua"),
+          chunk = join(dir, "list.luac");
+        writeFileSync(
+          source,
+          "return {" +
+            Array.from({ length: 301 }, (_, i) => i + 1).join(",") +
+            "}",
+        );
+        execFileSync(
+          join(compilerRoot, name, "src/luac"),
+          ["-o", chunk, source],
+          { timeout: 5000 },
+        );
+        const extended = analyzeBytecode(readFileSync(chunk)).functions[0]
+          .instructions;
+        const stores = extended.filter((i) => i.opcode === "SETLIST");
+        assert(stores.some((i) => i.fields.k === 1 && i.ir.start > 256));
+        let next = 1;
+        for (const item of stores) {
+          assert.equal(item.ir.start, next);
+          next += item.ir.count;
+        }
+        assert.equal(next, 302);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  }
+  if (compilerRoot) {
+    const checks =
+      "local f=assert(loadfile('fixtures/lua-bytecode/arity.lua')); " +
+      "local a,b,c,d,e,f,g=f(); assert(a==11 and b==2 and c==4 and d==11 and e==9 and f==11 and g==nil)";
+    execFileSync(join(compilerRoot, name, "src/lua"), ["-e", checks], {
+      timeout: 5000,
+      stdio: "pipe",
+    });
+  }
+}
+console.log(
+  "GhostLua: fixed call results, variadic slots, open-count fallback and 5.4 table stores verified",
 );

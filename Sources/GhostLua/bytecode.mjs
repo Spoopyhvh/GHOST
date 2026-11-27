@@ -304,6 +304,67 @@ function decodeStock(fn, functions, version) {
         });
         fallback.fallbackOf = pc;
       } else set([reg(a), ...inputs]);
+    } else if (m === "CALL") {
+      // A zero count uses the runtime stack top. Only model fixed slots.
+      if (b > 0 && c > 0 && a + Math.max(b, c - 1) <= fn.maxStack) {
+        const inputs = [reg(a), ...registers(a + 1, b - 1)];
+        const outputs = registers(a, c - 1);
+        set([...inputs, ...outputs], {
+          operation: "call",
+          inputs,
+          outputs,
+          argumentCount: b - 1,
+          resultCount: c - 1,
+        });
+      }
+    } else if (m === "VARARG") {
+      const count = (modern ? c : b) - 1;
+      if (
+        fn.variadic &&
+        count >= 0 &&
+        a < fn.maxStack &&
+        a + count <= fn.maxStack
+      ) {
+        const outputs = registers(a, count);
+        set([...outputs, imm(count)], {
+          operation: "read-varargs",
+          inputs: [],
+          outputs,
+          count,
+          missing: "nil",
+        });
+      }
+    } else if (
+      m === "VARARGPREP" &&
+      modern &&
+      pc === 0 &&
+      fn.variadic &&
+      a === fn.parameters
+    )
+      set([imm(a)], {
+        operation: "prepare-varargs",
+        inputs: [imm(a)],
+        outputs: [],
+      });
+    else if (m === "SETLIST" && modern) {
+      const extra = instructions[next];
+      if (
+        b > 0 &&
+        a + b < fn.maxStack &&
+        (!k || extra?.opcode === "EXTRAARG")
+      ) {
+        const start = c + 1 + (k ? extra.fields.ax * 256 : 0);
+        if (start + b - 1 <= 0xffffffff) {
+          const inputs = [reg(a), ...registers(a + 1, b)];
+          set([...inputs, imm(start)], {
+            operation: "set-array-prefix",
+            inputs,
+            outputs: [],
+            start,
+            count: b,
+          });
+        }
+      }
     } else if (m === "RETURN0")
       set([], { operation: "return", inputs: [], outputs: [] });
     else if (m === "RETURN" || m === "RETURN1") {
@@ -558,6 +619,30 @@ function listing(instructions) {
       const input = ir.inputs.map(fmt);
       if (ir.operation === "return")
         text = "return" + (input.length ? " " + input.join(", ") : "");
+      else if (ir.operation === "call") {
+        const args = input.slice(1).join(", ");
+        const call = input[0] + "(" + args + ")";
+        text =
+          ir.resultCount === 0
+            ? call + " [discard results]"
+            : output + " = " + call;
+      } else if (ir.operation === "read-varargs") {
+        text =
+          ir.count === 0
+            ? "[discard varargs]"
+            : output + " = take " + ir.count + " vararg values (pad with nil)";
+      } else if (ir.operation === "prepare-varargs")
+        text = "[adjust variadic frame, " + input[0] + " fixed parameters]";
+      else if (ir.operation === "set-array-prefix")
+        text =
+          "raw array write " +
+          input[0] +
+          "[" +
+          ir.start +
+          ".." +
+          (ir.start + ir.count - 1) +
+          "] = " +
+          input[1];
       else if (ir.operation === "new-table") text = output + " = {}";
       else if (ir.operation === "index")
         text = output + " = " + input[0] + "[" + input[1] + "]";
@@ -711,8 +796,8 @@ export function analyzeBytecode(bytes) {
         } else if (operand.kind === "prototype" && operand.id === null) {
           diagnostic(i, "closure references an absent child prototype");
         } else if (
-          operand.kind === "register" &&
-          operand.index >= fn.maxStack
+          (operand.kind === "register" || operand.kind === "register-range") &&
+          operand.index + (operand.count ?? 1) > fn.maxStack
         ) {
           diagnostic(i, "register index exceeds function frame");
           i.ir = null;
