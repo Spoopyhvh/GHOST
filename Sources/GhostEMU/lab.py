@@ -50,6 +50,15 @@ def registers(arch):
     }, ("rdi", "rsi", "rdx"), "rax"
 
 
+@dataclass(frozen=True)
+class GuestSnapshot:
+    owner: object
+    context: object
+    writable: tuple
+    steps: int
+    fault: tuple = ()
+
+
 class Guest:
     def __init__(self, arch, left, right):
         if arch not in PROGRAMS or any(type(value) is not int or not 0 <= value < 1 << 64
@@ -64,14 +73,17 @@ class Guest:
             self.engine.mem_map(region.start, PAGE, uc.UC_PROT_READ | uc.UC_PROT_WRITE)
         self.engine.mem_write(CODE, PROGRAMS[arch])
         self.engine.mem_protect(CODE, PAGE, uc.UC_PROT_READ | uc.UC_PROT_EXEC)
-        sp = STACK + PAGE - 16
+        sp = STACK + PAGE
         if arch == "arm64":
             self.engine.reg_write(self.ids["x30"], EXIT)
         else:
+            sp -= 8
             self.engine.mem_write(sp, EXIT.to_bytes(8, "little"))
         for key, value in zip((*carriers, "pc", "sp"), (left, right, SCRATCH, CODE, sp)):
             self.engine.reg_write(self.ids[key], value)
         self.executed = 0
+        self._charged_steps = 0
+        self._owner = object()
         self.events = []
         self.fault = None
         self.engine.hook_add(uc.UC_HOOK_MEM_READ | uc.UC_HOOK_MEM_WRITE, self.memory)
@@ -101,27 +113,36 @@ class Guest:
         return False
 
     def snapshot(self):
-        return (self.engine.context_save(),
-                bytes(self.engine.mem_read(STACK, PAGE)),
-                bytes(self.engine.mem_read(SCRATCH, PAGE)))
+        memory = tuple(bytes(self.engine.mem_read(start, PAGE)) for start in (STACK, SCRATCH))
+        return GuestSnapshot(self._owner, self.engine.context_save(), memory,
+                             self.executed, tuple((self.fault or {}).items()))
 
     def restore(self, state):
-        context, stack, scratch = state
-        self.engine.context_restore(context)
-        self.engine.mem_write(STACK, stack)
-        self.engine.mem_write(SCRATCH, scratch)
-        self.fault = None
+        if not isinstance(state, GuestSnapshot) or state.owner is not self._owner:
+            raise ValueError("The snapshot belongs to a different guest")
+        self.engine.context_restore(state.context)
+        for start, data in zip((STACK, SCRATCH), state.writable):
+            self.engine.mem_write(start, data)
+        self.executed = state.steps
+        self.fault = dict(state.fault) or None
+        self.events = []
 
     def run(self, steps, break_pc=None, watch_region=None):
-        if not 1 <= steps <= MAX_STEPS:
+        if type(steps) is not int or not 1 <= steps <= MAX_STEPS:
             raise ValueError("Step budget is between 1 and 64")
         trace = []
         status = "step-limit"
-        for _ in range(min(steps, MAX_STEPS - self.executed)):
+        for _ in range(steps):
             before = self.read_registers()
             pc = int(before["pc"], 16)
+            if self.fault:
+                status = "fault"
+                break
             if pc == EXIT:
                 status = "returned"
+                break
+            if self._charged_steps >= MAX_STEPS:
+                status = "lifetime-instruction-budget"
                 break
             if pc == break_pc:
                 status = "breakpoint"
@@ -130,11 +151,15 @@ class Guest:
                 status = "invalid-guest-pc"
                 break
             self.events = []
+            self._charged_steps += 1
             try:
                 self.engine.emu_start(pc, EXIT, timeout=50_000, count=1)
             except uc.UcError as error:
                 self.fault = self.fault or {"message": str(error)}
                 status = "fault"
+                break
+            if self.engine.query(uc.UC_QUERY_TIMEOUT):
+                status = "time-budget"
                 break
             self.executed += 1
             after = self.read_registers()
@@ -153,7 +178,7 @@ class Guest:
         return {
             "backend": "Unicorn " + uc.__version__, "architecture": self.arch,
             "status": status, "registers": registers_after, "trace": trace,
-            "executed": self.executed, "fault": self.fault,
+            "executed": self.executed, "fault": dict(self.fault) if self.fault else None,
             "return": registers_after[self.return_reg] if status == "returned" else None,
             "mappings": [{"name": r.name, "address": hex(r.start), "size": PAGE, "permissions": r.permissions}
                          for r in REGIONS],

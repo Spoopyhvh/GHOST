@@ -14,7 +14,7 @@ from time import monotonic
 
 # The launcher isolates Python from ambient paths. Import only our trusted sibling.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lab import registers, uc, unsigned
+from lab import GuestSnapshot as Snapshot, registers, uc, unsigned
 sys.path.pop(0)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,14 +47,6 @@ class Mapping:
     permissions: str
     offset: int = 0
     backed: int = 0
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    owner: object
-    context: object
-    writable: tuple
-    steps: int
 
 
 @dataclass(frozen=True)
@@ -225,7 +217,7 @@ class ImageGuest:
     def snapshot(self):
         return Snapshot(self._owner, self.engine.context_save(),
                         tuple(bytes(self.engine.mem_read(row.start, row.size)) for row in self.writable),
-                        self.executed)
+                        self.executed, tuple((self.fault or {}).items()))
 
     def restore(self, snapshot):
         if not isinstance(snapshot, Snapshot) or snapshot.owner is not self._owner:
@@ -234,7 +226,8 @@ class ImageGuest:
         for region, contents in zip(self.writable, snapshot.writable):
             self.engine.mem_write(region.start, contents)
         self.executed = snapshot.steps
-        self.fault = None
+        self.fault = dict(snapshot.fault) or None
+        self.events = []
 
     def _interrupt(self, engine, number, _data):
         self.fault = {"code": "unsupported-interrupt", "number": number}
@@ -332,7 +325,7 @@ class ImageGuest:
             "format": "Mach-O 64", "fileSHA256": sha256(self.image.bytes).hexdigest(),
             "sourceSHA256": SOURCE_HASH, "entry": hex(self.image.entry), "architecture": self.arch,
             "status": status, "instructionCount": self.executed, "registers": state,
-            "trace": trace, "traceTruncated": truncated, "fault": self.fault,
+            "trace": trace, "traceTruncated": truncated, "fault": dict(self.fault) if self.fault else None,
             "result": state[self.return_reg] if status == "returned" else None,
             "sample": [hex(value) for value in unpack("<QQQ", self.read_memory("heap", 0, 24))],
             "mappings": [{"name": row.name, "address": hex(row.start), "size": row.size,
