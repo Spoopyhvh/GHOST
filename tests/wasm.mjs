@@ -175,6 +175,37 @@ assert.throws(
   /declared size/,
 );
 
+const bounded = analyzeWasm(
+  module(
+    typeSection,
+    importSection,
+    functionSection,
+    exportSection,
+    code([...Array(8200).fill(1), 0x0b]),
+  ),
+);
+assert.equal(bounded.info.status, "partial");
+assert.equal(bounded.functions[1].instructions.length, 8192);
+assert.equal(bounded.functions[1].cfg.status, "unavailable");
+assert.match(bounded.functions[1].diagnostics[0].message, /instruction budget/);
+const nested = analyzeWasm(
+  module(
+    typeSection,
+    importSection,
+    functionSection,
+    exportSection,
+    code([
+      ...Array.from({ length: 130 }, () => [2, 0x40]).flat(),
+      ...Array(131).fill(0x0b),
+    ]),
+  ),
+);
+assert.match(nested.functions[1].diagnostics[0].message, /nesting exceeds/);
+assert.throws(
+  () => analyzeWasm(Buffer.alloc(2 * 1024 * 1024 + 1)),
+  /analysis limit/,
+);
+
 let mutated = 123456,
   settled = 0;
 for (let i = 0; i <= fixture.length; i++) {
