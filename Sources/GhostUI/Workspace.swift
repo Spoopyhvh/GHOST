@@ -282,6 +282,7 @@ struct Workbench: View {
                       if let definitions = studio.current?.semantic?.ssa, !definitions.isEmpty {
                         ForEach(definitions, id: \.id) { d in
                           Button(d.address + "   " + d.expression) { studio.go(d.address) }
+                            .fixedSize(horizontal: true, vertical: false)
                             .font(mono).foregroundStyle(
                               d.address == studio.active ? violet : .primary
                             )
@@ -301,7 +302,7 @@ struct Workbench: View {
                               row.address + "   " + row.op + "   "
                                 + row.writes.joined(separator: ", ") + "   "
                                 + row.operands.joined(separator: ", ")
-                            ).font(mono)
+                            ).font(mono).fixedSize(horizontal: true, vertical: false)
                               .foregroundStyle(row.address == studio.active ? violet : .primary)
                           }.buttonStyle(.plain).id(row.address)
                         }
@@ -314,6 +315,7 @@ struct Workbench: View {
                         Array((studio.current?.displayLines ?? []).enumerated()), id: \.offset
                       ) { row, line in
                         Text(line.address + "   " + line.text).font(mono)
+                          .fixedSize(horizontal: true, vertical: false)
                           .padding(3).background(
                             line.address == studio.active ? violet.opacity(0.17) : Color.clear
                           )
@@ -338,7 +340,12 @@ struct Workbench: View {
                           } else {
                             Text("file " + i.offset)
                           }
-                        }.font(mono).padding(.horizontal, 10).padding(.vertical, 3).frame(
+                        }
+                        // Rows sit in a two-axis ScrollView. Without a fixed
+                        // single-line width, the lazy stack proposed the first
+                        // row's width and later addresses and operands wrapped.
+                        .fixedSize(horizontal: true, vertical: false)
+                        .font(mono).padding(.horizontal, 10).padding(.vertical, 3).frame(
                           maxWidth: .infinity, alignment: .leading
                         )
                         .background(i.address == studio.active ? violet.opacity(0.17) : Color.clear)
