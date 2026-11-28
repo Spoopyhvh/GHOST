@@ -13,6 +13,18 @@ try {
   const env = { ...process.env, GHOST_STORE: join(dir, "store") };
   const obj = join(dir, "frame.o");
   execFileSync("clang", ["-arch", "arm64", "-c", "fixtures/holdout/native_flags_and_bytes.S", "-o", obj]);
+  const universal = resolve("fixtures/branches-fat");
+  const slices = readFileSync(universal);
+  for (const slice of ["0", "1"]) {
+    const capture = JSON.parse(execFileSync(join(root, "GhostCLI"), [universal, "auto", slice]));
+    const rows = capture.functions.flatMap((f) => f.semantic.ir ?? []);
+    assert(rows.length);
+    for (const row of rows) {
+      const offset = Number(row.fileOffset);
+      assert(offset >= Number(capture.info.sliceOffset));
+      assert.equal(row.bytes, slices.subarray(offset, offset + row.bytes.length / 2).toString("hex"));
+    }
+  }
   const data = readFileSync(obj);
   const report = JSON.parse(execFileSync(join(root, "GhostCLI"), [obj]));
   const fn = report.functions.find((f) => f.name === "_held_stack_phi");
