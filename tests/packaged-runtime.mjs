@@ -54,7 +54,8 @@ const run = (program, args, cwd = home) => execFileSync(program, args, {
 const bundled = (program, ...args) => run(join(resources, program), args);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const call = async (name, args = {}, allowed = true) => {
-  const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 10_000 });
+  // callTool(params, options): the timeout was previously passed as an ignored third argument.
+  const result = await client.callTool({ name, arguments: args }, { timeout: 10_000 });
   assert.equal(Boolean(result.isError), !allowed, JSON.stringify(result));
   return result.structuredContent?.data;
 };
@@ -136,6 +137,22 @@ try {
   assert.match(nativeProof.provenanceVerification, /Re-lifted approved source/);
   const luaInfo = await call("ghost_lua_get_info", { project: luaProject });
   assert.equal(luaInfo.info.version, "5.4");
+  // 9.2 compound tools from the relocated bundle: compact text-only results,
+  // formal comparison with re-lifting, Lua analysis, bundled skill.
+  const compact = async (name, args) => {
+    const r = await client.callTool({ name, arguments: args }, { timeout: 15_000 });
+    assert(!r.isError, JSON.stringify(r));
+    assert.equal(r.structuredContent, undefined);
+    return JSON.parse(r.content[0].text);
+  };
+  const analysis = await compact("ghost_analyze", { project, targets: [answer.address] });
+  assert.equal(analysis.functions[0].id, "fn:" + answer.address);
+  const formal = await compact("ghost_compare", { project, address: answer.address, otherAddress: answer.address, formal: true });
+  assert.equal(formal.formal.status, "proven-equivalent", JSON.stringify(formal));
+  assert.match(formal.formal.provenance, /Re-lifted approved source/);
+  assert.equal((await compact("ghost_analyze", { project: luaProject, targets: ["f0"] })).functions[0].id, "lua:f0");
+  assert(existsSync(join(resources, "skills", "codex", "ghost-analysis", "SKILL.md")));
+  console.log("PASS compound tools from the relocated bundle");
   bundled("ghost-project", "revoke", project);
   await call("ghost_open_project", { project }, false);
   assert(!existsSync(preloadMarker), "the packaged service loaded an inherited Node module");

@@ -109,6 +109,13 @@ if [ -n "${GHOST_AUDIT_FUZZ_SECONDS:-}" ]; then
   python3 tests/claude_audit/parser_fuzz.py --seconds "$GHOST_AUDIT_FUZZ_SECONDS" \
     --cli build/claude-asan/GhostCLI --findings build/claude-fuzz-findings
 fi
+# GHOST 9.2 Operation Efficiency (tests/efficiency): compound tools, profiles,
+# cache, references and batching. Results land in dist/v92.
+node tests/efficiency/settings.mjs
+node tests/efficiency/security_regression.mjs
+node tests/efficiency/proof_gate.mjs "${GHOST_PROOF_GATE_REQUESTS:-600}"
+GHOST_AB_STRICT=1 node tests/efficiency/ab_benchmark.mjs
+node tests/efficiency/cache_benchmark.mjs
 dist/GHOST.app/Contents/Resources/ghost-node tests/packaged-runtime.mjs
 codesign --verify --deep --strict dist/GHOST.app
 plutil -lint dist/GHOST.app/Contents/Info.plist

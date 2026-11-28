@@ -19,7 +19,7 @@ mkdir -p "$app/MacOS" "$app/Resources/dist"
 cp .build/release/GhostUI "$app/MacOS/GHOST"
 cp dist/{GhostCLI,libcapstone.5.dylib} "$app/Resources/"
 cp dist/{GhostCLI,libcapstone.5.dylib} "$app/Resources/dist/"
-cp -R server node_modules sdk "$app/Resources/"
+cp -R server node_modules sdk skills "$app/Resources/"
 mkdir -p "$app/Resources/Sources"
 cp -R Sources/GhostLua Sources/GhostExec Sources/GhostProof Sources/GhostIntelligence Sources/GhostLanguage Sources/GhostJavaScript Sources/GhostWASM Sources/GhostPython Sources/GhostJVM Sources/GhostVM "$app/Resources/Sources/"
 for name in GhostMCP ghost-project GhostProof GhostEMU GhostSYM GhostVM; do
