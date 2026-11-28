@@ -11,6 +11,8 @@ native function on boundary and random inputs. x86_64 runs under Rosetta.
 
 Classification for every (function, arch, opt) build:
   complete-correct   modeled and every sample matched native execution
+  correct-partial-projection  modeled in the low 32-bit projection of a 64-bit
+                     return; every sample matched on the projected bits
   partial            GHOST declined (status partial) and published no code
   unsupported        no analysis row for the symbol or an empty function
   incorrect          modeled, but at least one sample disagreed with native
@@ -193,7 +195,9 @@ def evaluate(funcs, arch, opt, work, rng):
         vals = ["a", "b", "c"]
         args = ", ".join(f"(uint{vb}_t){vals[i]}" for i in idx)
         checks.append((f["name"], mask, args))
-        results[f["name"]] = {"class": "complete-correct", "valueBits": vb, "style": s["style"],
+        # A low-word reconstruction of a 64-bit return is correct but partial.
+        cls = "correct-partial-projection" if retbits > vb else "complete-correct"
+        results[f["name"]] = {"class": cls, "valueBits": vb, "style": s["style"],
                               "memoryModel": s["memoryModel"]}
     if checks:
         body = ["int main(void) {", "  static const uint64_t S[][3] = {"]

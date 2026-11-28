@@ -1,3 +1,31 @@
+# Semantic correctness report
+
+## GHOST 9.1 independent audit
+
+### Native decompiler
+
+New held-out corpus: `tests/claude_audit/native_differential.py` generates scalar C functions that were not available to the previous implementation agent (mixed 32/64-bit, signed and unsigned, narrowing and widening casts, constant shifts, `~` and unary minus, comparison-driven ternaries, nested `if`, bounded loops, local spills at -O0). Each function is compiled for arm64 and x86-64 at -O0, -O1, -O2 and -Os. Every reconstruction GHOST marks `modeled` is compiled as C and executed against the native function (x86-64 under Rosetta) on about 470 inputs: boundary values (0, 1, 0x7f, 0x80, 0xff, 0x7fffffff, 0x80000000, 0xffffffff, 2^32, 2^63−1, 2^63, 2^64−1, …), random 64-bit values and small values. The harness itself was mutation-tested: corrupting operators in the emitted reconstructions was detected in 11 and 18 functions respectively.
+
+| Classification (seeds 0x5eed01–04, 400 functions × 8 builds) | Count |
+|---|---:|
+| Complete and correct | 6,414 |
+| Correct but partial (low 32-bit reconstruction of a 64-bit return; all projected bits matched) | 800 |
+| Declined (`partial`, no code published, diagnostics name the blocking instruction) | 5,585 |
+| Unsupported (no function row) | 1 |
+| **Incorrect** | **0** |
+
+The original evaluations were reproduced on 9.1: 20 of 30 builds modeled with 1,280 matching inputs (`tests/audit_native_flow.py`) and 11 of 42 independent C holdout builds correct on their test domain (`tests/ascension_holdout_c.py`). Those suites use 64 inputs per build; the 9.1 campaign uses ~470.
+
+Assessment: the lifter is conservative. Instruction forms outside its model (shifted or extended register operands, `madd`, `neg`, sub-word registers, memory outside a confined frame) are declined rather than approximated. Flag polarity for ARM add/logical producers, x86 carry, shift-count masking, zero extension of 32-bit writes and partial byte writes were each checked against the source and found correct. The one semantic defect found is in how the proof layer *used* the low-word projection (CA-01, see `FORMAL_PROOF_AUDIT.md`), not in the reconstructed code.
+
+### Proofs
+
+5,640 generated function pairs, 0 false certificates after the CA-01 repair. See `FORMAL_PROOF_AUDIT.md`.
+
+### Lua
+
+8,388 simplification edits, 3,556 executions across six runtimes, 0 value or effect differences. See `LUA_VERIFICATION_REPORT.md`.
+
 # Semantic correctness audit
 
 ## Native return proofs

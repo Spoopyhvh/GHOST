@@ -1,3 +1,39 @@
+# Operation Integrity II release gate (9.1)
+
+**Decision: GHOST 9.1 remains an Engineering Preview for local research on Apple Silicon. It is not production-ready and not distribution-ready.**
+
+The audit found one critical defect (CA-01, a false equivalence certificate) and two high-severity availability defects in the proof runtime (CA-02, CA-08). All three are repaired with failing-first regressions and independent campaigns. The release is materially safer than 9.0, but a critical soundness defect of a previously fixed class (GI-02) recurring through a new path means the proof subsystem should not be treated as certified beyond its tested scope.
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Existing project compatibility | Pass | Full suite; 8.1 store upgrade test; 9.0 reports readable (proofs require a re-save). |
+| Existing MCP schemas | Pass | No schema changes; 88 + 5 tools. |
+| Proof provenance | Pass | Re-lift gate retested with forgeries. |
+| Proof soundness | Pass within scope | 0 false certificates in 5,640 pairs after CA-01. |
+| Legacy grant protection | Pass | Real 8.1 store, default deny. |
+| Independent evidence sharing | Pass | Private evidence hidden on approved projects. |
+| Original file integrity | Pass | Existing `verify_project_integrity` and bridge tests; tamper test. |
+| Offline privacy | Pass | Kernel network denial. |
+| Guest isolation | Pass within scope | Restricted leaf emulation only. |
+| Reproducible packaging | Pass on one host | 2,075 identical manifest entries. |
+| Distribution signing / notarization | **Not met** | Ad hoc signature; Gatekeeper rejects. |
+| Desktop coverage | **Partial** | Launch, load, navigation, assembly and inspector verified with window captures; one layout defect fixed (CA-09). Pseudocode/SSA/CFG/Lua/Memory Proof/Evidence/Backup/Grant review/Privacy/MCP panes were not driven interactively: this session lacked macOS Accessibility permission. |
+| Live ChatGPT | **Not met** | Requires the user's workspace and Platform authorization. |
+| Platforms | **Not met** | One Apple M4, macOS 27.2.1. |
+
+## Remaining user actions
+
+1. **Desktop pass:** grant Accessibility permission to the terminal used for testing (System Settings → Privacy & Security → Accessibility) or run a computer-use session, then drive the remaining panes against a disposable store.
+2. **Distribution:** sign with a Developer ID Application certificate, enable the hardened runtime, notarize and staple; re-run `spctl --assess`.
+3. **ChatGPT (current OpenAI documentation, rechecked 2026-11-27):** get permission from the ChatGPT workspace admin to add and use custom MCP servers; get Platform **Tunnels Read + Manage** (create) and **Tunnels Read + Use** (run/select) from an organization owner or RBAC admin, with the tunnel associated to that workspace; install `tunnel-client` from Platform tunnel settings or its GitHub releases; set `CONTROL_PLANE_API_KEY`; run `tunnel-client init --sample sample_mcp_stdio_local --profile ghost --tunnel-id … --mcp-command "/path/to/GHOST.app/Contents/Resources/GhostMCP"`, then `doctor --profile ghost --explain` and `run --profile ghost`; in ChatGPT go to **Plugins → + → Add custom MCP server → Connection: Tunnel**, create and install the plugin; approve only a fixture project and verify the call in GHOST's request audit. Only outbound HTTPS to `api.openai.com:443` is needed; the Mac is never exposed.
+4. **Before relying on proofs from 9.0 projects:** re-save them (engine revision 9.1.0).
+
+```sh
+scripts/build.sh
+GHOST_LUA_COMPILERS=/path/to/lua-trees GHOST_TEST_EMULATION_LAB=1 \
+  GHOST_BASELINE_ROOT=/path/to/built-8.1 GHOST_AUDIT_FUZZ_SECONDS=120 scripts/test.sh
+```
+
 # Operation Ascension release gate
 
 **Engineering Preview on Apple Silicon.** The candidate met the 20-of-30 native coverage target with zero mismatches on the modeled test inputs. The independent C corpus, Lua compiler listings, native byte proof, optional guest leaves, local LLDB run, default-deny migration, both MCP transports and packaged Codex calls provide separate verification. Broader program semantics, deployment platforms, developer distribution credentials and live ChatGPT access remain pending.

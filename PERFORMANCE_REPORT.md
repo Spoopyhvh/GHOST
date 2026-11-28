@@ -1,3 +1,28 @@
+# Operation Integrity II performance (9.1)
+
+Apple M4, macOS 27.2.1, packaged 9.1 bundle. `tests/claude_audit/benchmark.py`; medians; peak RSS from `/usr/bin/time -l` per command.
+
+| Workload | Result |
+|---|---|
+| App launch to first window | 0.66 s |
+| GhostCLI startup, small Mach-O | 11.5 ms, 9 MiB |
+| GHOST executable (3.6 MB), 32,768-instruction budget | 0.88 s, 37 k instructions/s, 699 functions (793/s), 13 modeled, 23 MiB JSON, 119 MiB peak |
+| Same, 65,536 budget | 1.72 s, 38 k instructions/s, 1,573 functions, 45 MiB JSON, 213 MiB peak |
+| libcapstone (7.3 MB), 65,536 budget | 1.19 s, 55 k instructions/s, 504 functions, 155 MiB peak |
+| Lua source, 44 KB / 380 functions | 0.19 s, 128 MiB |
+| Lua 5.4 bytecode (small) | 113 ms |
+| Project save (analysis + SQLite), 3.6 MB executable | 1.17 s, 237 MiB; cached re-save 0.11 s |
+| MCP connect / small queries | 192 ms / p50 0.4–1.9 ms |
+| Z3 proofs over MCP | 100 in 4.0 s (9.0: 3.8 s); flat memory (9.0 exhausted the heap after ~240) |
+| Proof translation in-process | 2,050 proofs, RSS 228→269 MiB after warm-up |
+
+Observations:
+
+- **Measurement pitfall found while benchmarking.** A 294 KB generated Lua file exceeds the documented 16,384-token source budget and returns `status: unparsed` with exit code 0 in 0.14 s. A benchmark that ignores the status reports a fast rejection as throughput. The 9.1 benchmark asserts the status.
+- The 9.0 proof timings were not representative of sustained use: the server failed after a few hundred proofs (CA-02/CA-08).
+- The JSON report is the dominant cost (45 MiB for 65,536 instructions); see `CODEX_OPTIMIZATION_OPPORTUNITIES.md`.
+- No optimization was made in 9.1 beyond the solver runtime repair.
+
 # Operation Ascension paired performance
 
 Both checkout builds used an Apple M4 with macOS 27.2.1. The benchmark alternated fresh processes across the same fixture. One warmup preceded eleven measured trials for each engine. Wall time includes launch, analysis and serialization. Darwin wait4 measures direct-child RSS. System page caches and concurrent activity were uncontrolled.

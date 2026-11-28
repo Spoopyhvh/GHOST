@@ -1,3 +1,19 @@
+# Operation Integrity II remediation (9.1)
+
+Recovery points: `ghost-9.1-pre-audit-checkpoint` (= 9.0 `fc4e964`), then commits on `audit/9.1-integrity-ii`.
+
+| ID | Severity | Reproduced | Root cause | Failing regression first | Repair commit | Verified | Broader suite |
+|---|---|---|---|---|---|---|---|
+| CA-01 | Critical | Yes, MCP and generated C | Low-word projection treated as full return; 64-bit `mov` lifted as 32-bit copy | `proof_projection.mjs` (red on checkpoint) | `1656ed8` | 7/7 cases, 5,640-pair campaign | Full suite pass |
+| CA-02 | High | Yes, MCP request 239 timed out | Z3 contexts reclaimed only by finalizers | `proof_resource_leak.mjs` (red on checkpoint) | `1656ed8`, superseded by `2b859c3` | 1,500 MCP proofs | Full suite pass |
+| CA-08 | High | Yes, 5/8 bursts aborted the server | Finalizers racing a Z3 thread on the shared WASM heap | Burst harness, then `proof_runtime_memory.mjs` | `2b859c3` | 20/20 bursts, flat RSS | Full suite pass |
+| CA-09 | Medium | Yes, window capture | Lazy stack width proposal in a two-axis scroll view | Visual capture | `da67510` | Window capture | UI build |
+| CA-03, CA-04 | Low | Yes | Stale text, copied local paths | n/a (documentation) | `2ebbe41` | `git grep` | n/a |
+| CA-05 | Low | Yes | Folding removes debug names | Classified in differential | Documented | 0 value differences | n/a |
+| CA-06, CA-07 | Info | Yes | Reporting convention; merged pipes | n/a | Reported | n/a | n/a |
+
+No test was deleted and no assertion weakened. Two existing assertions changed expected values because the native engine revision was intentionally raised (`tests/upgrade_store.mjs`, `tests/audit_store_upgrade.mjs`: `9.0.0` → `9.1.0`).
+
 # Remediation and recovery
 
 The baseline is recoverable at `ghost-8.1-audited-input`, also tagged `ghost-8.0-engineering-preview`. Its working tree was clean. The audit used a detached build, fresh SDK sessions, owned compiler fixtures and disposable databases. Existing user projects were outside the test inputs. The Git history preserves intermediate semantic, authorization, guest, packaging and UI changes separately.

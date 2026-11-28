@@ -1,3 +1,18 @@
+# Operation Integrity II MCP verification (9.1)
+
+| Claim | Independent result |
+|---|---|
+| 88 default read tools | **Confirmed** on stdio (`tools/list`, 88). |
+| Five opt-in write tools | **Confirmed**: with `GHOST_WRITES=1`, 93 tools; the five (`ghost_rename_function`, `ghost_add_comment`, `ghost_create_bookmark`, `ghost_assign_type`, `ghost_set_function_signature`) are the only tools with `readOnlyHint: false`. |
+| Authorization defaults to denied | **Confirmed.** `tests/claude_audit/mcp_authorization_sweep.mjs` synthesizes arguments from each tool's schema and calls it with an approved project, an unapproved project in `project` and in `other`, and a private evidence ID. 175 calls (stdio, read-only), 185 (stdio, writes), 185 (HTTP with bearer token, writes): no unapproved project data, no private record, every call naming the unapproved project returned `Project unavailable or access revoked`. Resources `ghost://project/<unapproved>/…` were refused. |
+| Project approval does not approve private evidence | **Confirmed**: `ghost_get_evidence` with the private record on the approved project returns `Evidence unavailable`; shared evidence is returned. |
+| Real Codex calls | **Confirmed** with the installed `codex app-server`: discovery of 88 tools, a `ghost_analyze_function_behavior` call on an approved fixture, and live revocation (no model inference involved). |
+| Schema compatibility | No input or output schema changed in 9.1. `proof_compare_functions` adds `analysisProjectionBits` inside its existing loose output object, and its `scope` text now names the return-register width. |
+
+Latency on the 9.1 bundle (Apple M4): connect 192 ms; p50 0.4–1.9 ms for `get_function`, `decompile`, `get_ssa`, `search_strings`, `list_functions`; first `list_functions` on a 3.6 MB executable 239 ms (report load). 100 sequential proofs: 4.0 s (9.0: 3.8 s).
+
+ChatGPT: not connected. Current official requirements were rechecked (see `RELEASE_READINESS.md`).
+
 # Operation Ascension MCP verification
 
 Default discovery remains 88 read tools and five opt-in annotation tools, with the 8.1 definitions preserved. Fixture-based SDK coverage tested real delivery, malformed calls and live revocation. Codex 0.172.0 discovered the 88 default tools using the signed bundle's GhostMCP, inspected the four-block function and observed denial after revocation. Both stdio and authenticated loopback HTTP were exercised. [Packaged Codex trace](dist/v90/codex-packaged.log) · [Authenticated HTTP](dist/v90/mcp-http.log)

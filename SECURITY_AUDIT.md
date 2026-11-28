@@ -1,3 +1,23 @@
+# Operation Integrity II security verification (9.1)
+
+Independent audit by Claude. All destructive checks used disposable stores and owned fixtures.
+
+| Area | Method | Result |
+|---|---|---|
+| Proof soundness (security-critical) | MCP reproduction, generated pair campaign with native confirmation, stored-evidence forgery | **CA-01 Critical, repaired.** 0 false certificates in 5,640 pairs after the fix. Forged IR/SSA and altered bytes are refused. |
+| Availability of the MCP server | 100-proof bursts, 1,500-proof runs | **CA-08 High, repaired** (9.0 server process aborted in 5 of 8 bursts). **CA-02 High, repaired** (proof requests timed out after ~240). |
+| MCP authorization | Every advertised tool called against approved, unapproved and private-record canaries, stdio and authenticated HTTP, writes on/off | 0 disclosures in 545 calls. Approving a project does not expose its private evidence (`Evidence unavailable`). See `MCP_VERIFICATION_REPORT.md`. |
+| Legacy grants | Store written by the real 8.1 code, upgraded by 9.1 | Default deny confirmed: grants held, MCP empty, CLI re-approval blocked, 8.1 server also denied, sharing decisions preserved. A migration that cannot write leaves the original byte-identical. |
+| Offline privacy | `sandbox-exec (deny network*)` around CLI, Lua, approval, MCP session and Z3 proof; control connection | All succeed offline; control outbound connect fails with `EPERM`. Static sweep: the only network API in GHOST code is the loopback HTTP MCP server (`127.0.0.1`, bearer token compared in constant time, Host and Origin validation, 64 KiB request limit). |
+| Repository independence | Relocated app run with kernel-denied reads of the development checkout | All functions work. See `PACKAGING_VERIFICATION.md`. |
+| Guest isolation | Source review of `Sources/GhostEMU` and rerun of the leaf suite | Unicorn has no host syscall bridge. Admission allows only straight-line arithmetic leaves (no branches, calls, syscalls). Every step must start on an admitted instruction and end on its admitted successor, so a Capstone/Unicorn decoding difference is caught. Memory hooks fault outside named regions. Interrupts stop execution. Step and wall-clock budgets apply. This is restricted function emulation, not program or OS emulation. |
+| Debugger | Rerun of `Sources/GhostTrace/fixture.py --launch-fixture` | Breakpoint, register read, instruction and source step, watchpoint (value 22 for input 5), clean exit. It is a fixed development script against one SHA-256-pinned fixture: no debugger UI, MCP tool, attach or concealment. macOS debugger authorization is unchanged. |
+| Language analyzers | Source review | No process spawn or `eval` on analyzed content; launchers run Node with `--permission` and read access limited to the bundle and the input. |
+| Parser memory safety | `tests/claude_audit/parser_fuzz.py`, ASan+UBSan GhostCLI, 46 seeds, 8 jobs, 1,200 s | 83,840 executions (14,890 native under sanitizers, 61,623 Lua, 3,706 JVM, 3,621 Python), 0 sanitizer reports, signals, hangs or unexpected exits; slowest input 0.21 s. For comparison, the 8.1/9.0 campaign (`tests/audit_corpus.py`) runs 41 inputs per parser. |
+| Thread safety | ThreadSanitizer | Not rerun in 9.1 beyond the existing `scripts/audit-threads.sh`. The Z3 race (CA-08) is a WASM-runtime race that TSan cannot observe. |
+
+Residual risks: an attacker with write access to the local account can replace trusted executables or the store (documented trust boundary); the ad hoc signature gives no publisher identity; no notarization.
+
 # Operation Ascension security verification
 
 The two Operation Integrity critical regressions remain release gates. Native proofs now compare both saved IR and SSA to a fresh lift bound to the approved source digest and project identity. Local review now pauses effective historical grants whose origin cannot be established. A missing approval field still defaults to private. Migration, grant review and old-client behavior were tested against disposable earlier registries. The SQLite visibility revision still gates tool and resource delivery. Read authorization and record sharing remain independent. [Proof soundness](FORMAL_PROOF_SOUNDNESS.md) · [Grant review](LEGACY_GRANT_REVIEW.md)
