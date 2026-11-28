@@ -452,27 +452,30 @@ function analyze(ctx, a) {
       if (report.lua) {
         const fid = resolveLua(report, t);
         const core = ctx.cache("lua-fn", a.project, { fid }, () => luaCore(report, fid));
-        const block = renderLua(ctx, report, core, share, legend);
-        items.push(known.has(block.d) ? { id: block.id, unchanged: true, d: block.d } : block);
+        items.push(renderLua(ctx, report, core, share, legend));
       } else {
         const f = resolveNative(report, ctx, a.project, t);
         const core = ctx.cache("native-fn", a.project, { address: f.address }, () => nativeCore(report, f));
-        const block = renderNative(ctx, a.project, core, share, legend);
-        items.push(known.has(block.d) ? { id: block.id, unchanged: true, d: block.d } : block);
+        items.push(renderNative(ctx, a.project, core, share, legend));
       }
     } catch (error) {
       errors.push([t, error.message]);
     }
   }
   if (!items.length && errors.length) throw Error(errors.map((e) => e.join(": ")).join("; "));
-  const body = { format: "ghost-compact/1", tool: "analyze", rev: ctx.rev(a.project), functions: items,
+  const build = (functions) => ({ format: "ghost-compact/1", tool: "analyze", rev: ctx.rev(a.project), functions,
     ...(errors.length ? { errors } : {}),
     keys: report.lua ? { calls: "[line,name,target,confidence]", consts: "[raw,line,kind]", source: "[line,text]" }
       : { calls: "[site,target,name]", callers: "[site,caller,name]", consts: "[value,firstSite]", unsup: "[legendCode,count,sites]",
         asm: "[address,instruction]", pseudo: "[address,text]" },
     categories: "engine=direct engine observation; heur=heuristic; notes=user annotations; ev=shared evidence (unverified analyst notes); unsup=unsupported/inconclusive; no formal proofs are run here",
-    legend };
-  return seal(ctx, body, a.known);
+    legend: legend.size ? legend.toJSON() : undefined });
+  // A whole repeat collapses to one marker; otherwise each function the
+  // caller already holds is replaced by its digest.
+  const whole = build(items);
+  if (known.size && known.has(digestOf({ ...JSON.parse(JSON.stringify(whole)), detail: ctx.detail })))
+    return seal(ctx, whole, a.known);
+  return seal(ctx, build(items.map((block) => (known.has(block.d) ? { id: block.id, unchanged: true, d: block.d } : block))), a.known);
 }
 
 // --- search -----------------------------------------------------------------

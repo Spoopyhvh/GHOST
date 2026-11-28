@@ -183,7 +183,23 @@ try {
       Number(action === "offline"),
     );
   else if (action === "list") console.log(JSON.stringify(listProjects()));
-  else
+  else if (["efficiency-stats", "efficiency-set", "efficiency-reset", "cache-stats", "cache-clear"].includes(action)) {
+    const { efficiencyReport, setEfficiencySetting, resetEfficiency } = await import("./efficiency/stats.mjs");
+    const { cacheStats, clearCache } = await import("./efficiency/cache.mjs");
+    const { storeDir } = await import("./store.mjs");
+    if (action === "efficiency-stats") {
+      const report = efficiencyReport(db, args[0] ?? null);
+      report.cache = cacheStats(storeDir);
+      console.log(JSON.stringify(report));
+    } else if (action === "efficiency-set" && args.length === 2)
+      console.log(JSON.stringify(setEfficiencySetting(db, args[0], args[1])));
+    else if (action === "efficiency-reset") console.log(JSON.stringify(resetEfficiency(db)));
+    else if (action === "cache-stats") console.log(JSON.stringify(cacheStats(storeDir)));
+    else if (action === "cache-clear") {
+      if (args[0] && !/^[a-f0-9]{64}$/.test(args[0])) throw Error("Expected a project ID");
+      console.log(JSON.stringify(clearCache(storeDir, args[0] ?? null)));
+    } else throw Error("Usage: ghost-project efficiency-set mcp-profile|response-detail|cache-limit-mib|cache-enabled VALUE");
+  } else
     throw Error(
       "Usage: ghost-project approve FILE [mode] [slice] | list | revoke ID",
     );
