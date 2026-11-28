@@ -1,0 +1,1249 @@
+{
+  "sourceSHA256": "8f8f60ad874fc5aea487b620d574097cb9e14d4f580e85b131a3d4ecb1dbcd29",
+  "cliSHA256": "ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "counts": {
+    "partialVariants": 31,
+    "reachableIRRows": 1136,
+    "opaqueReachableIRRows": 113,
+    "modeledVariants": 11
+  },
+  "opaqueMnemonicsByDistinctBody": [
+    {
+      "architecture": "arm64",
+      "mnemonic": "add",
+      "distinctBodies": 3
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "eor",
+      "distinctBodies": 3
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ldr",
+      "distinctBodies": 3
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "mov",
+      "distinctBodies": 3
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "blr",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "fmov",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "fmul",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ldp",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "stp",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "umaddl",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "call",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "movzx",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "mulsd",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "pop",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "push",
+      "distinctBodies": 2
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "fadd",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "fsub",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ldrb",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ldrh",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ldur",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "str",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "strb",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "strh",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "stur",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "arm64",
+      "mnemonic": "ubfx",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "add",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "addsd",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "imul",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "movsd",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "sub",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "subsd",
+      "distinctBodies": 1
+    },
+    {
+      "architecture": "x86_64",
+      "mnemonic": "test",
+      "distinctBodies": 1
+    }
+  ],
+  "variants": [
+    {
+      "name": "tide64",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "305629a1631c0294f88b8032c4408bb4f4f89df78a57a58e4c7f05351c6b6567",
+      "reachableIRRows": 16,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0x2c",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x2c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "eor": 1
+      }
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "7a8331ce6f6f0ab80cd3d46bc339fed9ac60fa9f9a3e3aedec68e0917c6aaf1b",
+      "reachableIRRows": 17,
+      "opaqueReachableIRRows": 8,
+      "diagnostics": [
+        {
+          "address": "0x58",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x60",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x64",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x68",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x6c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x74",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x78",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "eor": 1,
+        "ldrb": 1,
+        "ldrh": 3,
+        "strb": 1,
+        "strh": 1,
+        "umaddl": 1
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "modeled",
+      "instructionSHA256": "307ae25a42ba8634f96e7afdefe84ea7d8e9491c9ac1d9b2d459428bf27dacc6",
+      "reachableIRRows": 45,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "modeled",
+      "instructionSHA256": "231decb2c9caf324a50b6950c7d0839259fcb19cb6ad35c33f390edf8127dcec",
+      "reachableIRRows": 73,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "lane_read",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "bce306e36fa4f2faba0e54e686b7b0fe7c027d2728ecf4cd5df6fd4b3dfa404e",
+      "reachableIRRows": 15,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x274",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x274",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x288",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "ldr": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "c6c4237690e25295a4fdbacae8ec34bfa6885aa024371f1a84baa8c11559dd1f",
+      "reachableIRRows": 12,
+      "opaqueReachableIRRows": 9,
+      "diagnostics": [
+        {
+          "address": "0x29c",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x29c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2ac",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2b0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2b4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2b8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2bc",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "fmov": 2,
+        "fmul": 2,
+        "fsub": 1,
+        "ldr": 2,
+        "str": 2
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "arm64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "a3a786a5559311ad7ebc2919a33ab5e275cd896666d8aa7b420bc2b4ad311c26",
+      "reachableIRRows": 18,
+      "opaqueReachableIRRows": 8,
+      "diagnostics": [
+        {
+          "address": "0x2cc",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x2cc",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2d0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2d4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2dc",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2e4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2ec",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x2f4",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x304",
+          "reason": "link register may change the return destination"
+        }
+      ],
+      "opaqueMnemonics": {
+        "add": 1,
+        "blr": 2,
+        "ldp": 1,
+        "ldur": 2,
+        "stp": 1,
+        "stur": 1
+      }
+    },
+    {
+      "name": "tide64",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "reachableIRRows": 6,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0xc",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "eor": 1
+      }
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "reachableIRRows": 8,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x1c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x30",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "ubfx": 1,
+        "umaddl": 1
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "modeled",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "reachableIRRows": 12,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "803fd13ff5e11731e19f291892c3d9db62d53654127d343b5f9b90d790801d6d",
+      "reachableIRRows": 35,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0xb0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "add": 1
+      }
+    },
+    {
+      "name": "lane_read",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "reachableIRRows": 7,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0xf8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x104",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "ldr": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "reachableIRRows": 6,
+      "opaqueReachableIRRows": 5,
+      "diagnostics": [
+        {
+          "address": "0x110",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x114",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x118",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x11c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x120",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "fadd": 1,
+        "fmov": 2,
+        "fmul": 2
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "arm64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "reachableIRRows": 13,
+      "opaqueReachableIRRows": 7,
+      "diagnostics": [
+        {
+          "address": "0x128",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x12c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x130",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x140",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x144",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x150",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x154",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "add": 1,
+        "blr": 2,
+        "ldp": 2,
+        "stp": 2
+      }
+    },
+    {
+      "name": "tide64",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "reachableIRRows": 6,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0xc",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "eor": 1
+      }
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "reachableIRRows": 8,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x1c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x30",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "ubfx": 1,
+        "umaddl": 1
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "modeled",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "reachableIRRows": 12,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "modeled",
+      "instructionSHA256": "4c6b27c317dc9b50b2ae6c9ddcf70f675cca58f9f77abfdb91c088f05f90e648",
+      "reachableIRRows": 197,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "lane_read",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "reachableIRRows": 7,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x38c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "ldr": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "reachableIRRows": 6,
+      "opaqueReachableIRRows": 5,
+      "diagnostics": [
+        {
+          "address": "0x398",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x39c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3a0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3a4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3a8",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "fadd": 1,
+        "fmov": 2,
+        "fmul": 2
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "arm64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "reachableIRRows": 13,
+      "opaqueReachableIRRows": 7,
+      "diagnostics": [
+        {
+          "address": "0x3b0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3c8",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x3cc",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x3d8",
+          "reason": "link register may change the return destination"
+        },
+        {
+          "address": "0x3dc",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "add": 1,
+        "blr": 2,
+        "ldp": 2,
+        "stp": 2
+      }
+    },
+    {
+      "name": "tide64",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "modeled",
+      "instructionSHA256": "44fbbf39ea5a741acbc07d3387c34d0f7f02485563b3438f991f38e682b14fae",
+      "reachableIRRows": 16,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "b17870840df0a971f8dca6c2e8f18f80b732ae36a10219c94a6841978d2cfd85",
+      "reachableIRRows": 18,
+      "opaqueReachableIRRows": 7,
+      "diagnostics": [
+        {
+          "address": "0x54",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x65",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x68",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x6c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x70",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "imul": 1,
+        "mov": 2,
+        "movzx": 4
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "modeled",
+      "instructionSHA256": "6fc2997d3ec4fce3752ed2ed02e46bd05e1d10b17f20b978ff1911bd66d04f03",
+      "reachableIRRows": 36,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "modeled",
+      "instructionSHA256": "741a40895190c0332c2111a4d85a9bd461502612c593ac404373c4600a9857d1",
+      "reachableIRRows": 62,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "lane_read",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "97c3abfa2978e0e5d174d2244f54a2f9ecc607ce1ec2fca32840e6a18cef607f",
+      "reachableIRRows": 16,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x1e8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x1fb",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "mov": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "8419589c958fe7b46475ad334891b0ad550b596eb44d0a5039b47f01b3732383",
+      "reachableIRRows": 11,
+      "opaqueReachableIRRows": 7,
+      "diagnostics": [
+        {
+          "address": "0x214",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x219",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x21e",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x226",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x22b",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x233",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x238",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "movsd": 4,
+        "mulsd": 2,
+        "subsd": 1
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "status": "partial",
+      "instructionSHA256": "1bffce1992db4ded31a2ec519496203836ff6894047e3ae41775ab65c90a50ec",
+      "reachableIRRows": 19,
+      "opaqueReachableIRRows": 4,
+      "diagnostics": [
+        {
+          "address": "0x244",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x260",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x269",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x276",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "add": 1,
+        "call": 2,
+        "sub": 1
+      }
+    },
+    {
+      "name": "tide64",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "modeled",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "reachableIRRows": 11,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "reachableIRRows": 13,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x27",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "movzx": 2
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "reachableIRRows": 19,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "test": 1
+      }
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "e61ef5055fbd08728714602a4e8555321266f1c1a8c57889bc184a040993708f",
+      "reachableIRRows": 44,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x8d",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0xf7",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "pop": 1,
+        "push": 1
+      }
+    },
+    {
+      "name": "lane_read",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "reachableIRRows": 11,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x109",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x111",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "mov": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "reachableIRRows": 7,
+      "opaqueReachableIRRows": 3,
+      "diagnostics": [
+        {
+          "address": "0x124",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x12c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x134",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "addsd": 1,
+        "mulsd": 2
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "status": "partial",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "reachableIRRows": 16,
+      "opaqueReachableIRRows": 6,
+      "diagnostics": [
+        {
+          "address": "0x144",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x146",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x150",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x156",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x160",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x161",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "call": 2,
+        "pop": 2,
+        "push": 2
+      }
+    },
+    {
+      "name": "tide64",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "modeled",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "reachableIRRows": 11,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "narrow_score",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "reachableIRRows": 13,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x27",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "movzx": 2
+      }
+    },
+    {
+      "name": "choose_gap",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "reachableIRRows": 19,
+      "opaqueReachableIRRows": 1,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "test": 1
+      }
+    },
+    {
+      "name": "weave_rows",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "modeled",
+      "instructionSHA256": "406cb90212375c46b337679f6e1d038d3d7aac7bac00c40c98a8d52568ea4643",
+      "reachableIRRows": 228,
+      "opaqueReachableIRRows": 0,
+      "diagnostics": [],
+      "opaqueMnemonics": {}
+    },
+    {
+      "name": "lane_read",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "reachableIRRows": 11,
+      "opaqueReachableIRRows": 2,
+      "diagnostics": [
+        {
+          "address": "0x339",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x341",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "mov": 2
+      }
+    },
+    {
+      "name": "float_pair",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "reachableIRRows": 7,
+      "opaqueReachableIRRows": 3,
+      "diagnostics": [
+        {
+          "address": "0x354",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x35c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x364",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "addsd": 1,
+        "mulsd": 2
+      }
+    },
+    {
+      "name": "apply_nested",
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "status": "partial",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "reachableIRRows": 16,
+      "opaqueReachableIRRows": 6,
+      "diagnostics": [
+        {
+          "address": "0x374",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x376",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x386",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x390",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x391",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "opaqueMnemonics": {
+        "call": 2,
+        "pop": 2,
+        "push": 2
+      }
+    }
+  ]
+}

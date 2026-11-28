@@ -8,6 +8,8 @@ import struct
 import subprocess
 import tempfile
 
+from titan_failure_record import preserve
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "fixtures/holdout/native_mixed_control.c"
@@ -166,7 +168,10 @@ def main():
                 revisions.add(info["info"]["engineRevision"])
                 by_name = {f["name"]: f for f in info["functions"]}
                 for name in NAMES:
-                    rows.append(check_variant(out, image, arch, opt, name, by_name["_" + name], samples))
+                    row = check_variant(out, image, arch, opt, name, by_name["_" + name], samples)
+                    if row["classification"] in ("incorrect", "oracle-disagreement"):
+                        row["failureRecord"] = preserve(row, SOURCE, out / "check.c", image, CLI, CLANG, oracle)
+                    rows.append(row)
     counts = {kind: sum(r["classification"] == kind for r in rows)
               for kind in sorted(set(r["classification"] for r in rows))}
     print(json.dumps({"sourceSHA256": sha256(SOURCE.read_bytes()).hexdigest(),

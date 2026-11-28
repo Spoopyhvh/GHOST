@@ -1,0 +1,222 @@
+[
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Stack promotion requires a closed leaf with known effects"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Stack promotion requires a closed leaf with known effects"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "recursive",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "recursive",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Reaching flags lack a modeled producer with one width and condition family"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  }
+]

@@ -1,0 +1,169 @@
+{
+ "routes": [
+  {
+   "left": "arm64:ident",
+   "right": "arm64:lowonly",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "arm64:movfull",
+   "right": "arm64:movlow",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "x86_64:ident",
+   "right": "x86_64:lowonly",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "arm64:ident",
+   "right": "x86_64:ident",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:lowonly",
+   "right": "x86_64:lowonly",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:sum32",
+   "right": "arm64:sum32b",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:sum32",
+   "right": "x86_64:sum32",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  }
+ ],
+ "warm": {
+  "repeats": 5,
+  "ms": [
+   27,
+   27,
+   27,
+   27,
+   29
+  ],
+  "proofRowsInCache": 0
+ },
+ "partial": {
+  "changedPair": "unsupported",
+  "identicalPartialPair": "unsupported"
+ },
+ "cancellation": {
+  "attempts": 6,
+  "cancelled": 6,
+  "statusAfter": "proven-equivalent"
+ },
+ "concurrent": {
+  "proofs": 32,
+  "analyses": 32,
+  "wrongVerdicts": 0,
+  "failed": 0,
+  "failures": []
+ },
+ "sustained": {
+  "requests": 3000,
+  "ok": 3000,
+  "failed": 0,
+  "wrongVerdicts": 0,
+  "seconds": 31.2,
+  "throughputPerSecond": 96.1,
+  "rssStartMiB": 508,
+  "rssPeakMiB": 758,
+  "rssEndMiB": 758,
+  "samplesMiB": [
+   508,
+   515,
+   549,
+   559,
+   562,
+   573,
+   585,
+   590,
+   602,
+   613,
+   615,
+   616,
+   614,
+   621,
+   635,
+   641,
+   648,
+   656,
+   666,
+   670,
+   675,
+   688,
+   689,
+   689,
+   690,
+   695,
+   694,
+   695,
+   696,
+   698,
+   703,
+   716,
+   725,
+   730,
+   732,
+   736,
+   744,
+   748,
+   758,
+   758
+  ]
+ },
+ "falseCertificates": 0
+}

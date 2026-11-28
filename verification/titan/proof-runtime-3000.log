@@ -1,0 +1,2 @@
+{"test":"CA-02/CA-08 in-process proof runtime","proofs":3050,"rssStartMiB":53,"rssAfterWarmupMiB":223,"rssEndMiB":271}
+PASS proof contexts are freed deterministically and concurrent callers are serialized

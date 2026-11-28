@@ -115,7 +115,7 @@ private struct StackEffectView: View {
             .font(.caption.monospaced()).textSelection(.enabled)
         }
         if semantic.status == "modeled" && !writesSlot {
-          let users = Set(semantic.ssa?.filter { $0.address == instruction }.map(\.id) ?? [])
+          let users = Set(semantic.ssa?.filter { $0.address == instruction && $0.op != "phi" && $0.op != "input" }.map(\.id) ?? [])
           let sources = Set((semantic.references ?? [])
             .filter { users.contains($0.user) }.map(\.definition))
           let definitions = (semantic.ssa ?? []).filter {
@@ -151,6 +151,27 @@ struct Inspector: View {
         }
         if let target = i.target { Button("Go to " + target) { studio.go(target) } }
         if let semantic = studio.current?.semantic {
+          if semantic.status == "modeled" {
+            let accesses = (semantic.ir ?? []).filter { $0.reachable == true && $0.memoryAccess != nil }
+            if !accesses.isEmpty {
+              Menu("Stack layout") {
+                ForEach(accesses.sorted {
+                  ($0.memoryAccess?.entryRelativeOffset ?? 0) < ($1.memoryAccess?.entryRelativeOffset ?? 0)
+                }, id: \.address) { entry in
+                  if let m = entry.memoryAccess {
+                    Button("SP \(m.entryRelativeOffset), \(m.bytes) B · \(m.access) at \(entry.address)") {
+                      studio.go(entry.address)
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if let ir = semantic.ir?.first(where: { $0.address == i.address }),
+             let bytes = ir.bytes, let offset = ir.fileOffset {
+            Text("Lifted " + ir.op + " from " + bytes + " at file " + offset)
+              .font(.caption.monospaced()).textSelection(.enabled)
+          }
           StackEffectView(semantic: semantic, instruction: i.address, visit: studio.go)
         }
       }

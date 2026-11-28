@@ -1,0 +1,424 @@
+{
+  "baseline": {
+    "cliSHA256": "ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c",
+    "seeds": [
+      {
+        "seed": "0x5eed01",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "partial": 223,
+            "complete-correct": 177
+          },
+          "arm64-O1": {
+            "partial": 196,
+            "complete-correct": 178,
+            "correct-partial-projection": 26
+          },
+          "arm64-O2": {
+            "partial": 196,
+            "complete-correct": 178,
+            "correct-partial-projection": 26
+          },
+          "arm64-Os": {
+            "partial": 200,
+            "complete-correct": 174,
+            "correct-partial-projection": 26
+          },
+          "x86_64-O0": {
+            "partial": 197,
+            "complete-correct": 201,
+            "correct-partial-projection": 2
+          },
+          "x86_64-O1": {
+            "partial": 158,
+            "complete-correct": 212,
+            "correct-partial-projection": 30
+          },
+          "x86_64-O2": {
+            "partial": 158,
+            "complete-correct": 212,
+            "correct-partial-projection": 30
+          },
+          "x86_64-Os": {
+            "partial": 159,
+            "complete-correct": 211,
+            "correct-partial-projection": 30
+          }
+        },
+        "counts": {
+          "partial": 1487,
+          "complete-correct": 1543,
+          "correct-partial-projection": 170
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed02",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "partial": 226,
+            "complete-correct": 174
+          },
+          "arm64-O1": {
+            "complete-correct": 180,
+            "partial": 182,
+            "correct-partial-projection": 38
+          },
+          "arm64-O2": {
+            "complete-correct": 180,
+            "partial": 182,
+            "correct-partial-projection": 38
+          },
+          "arm64-Os": {
+            "complete-correct": 174,
+            "partial": 188,
+            "correct-partial-projection": 38
+          },
+          "x86_64-O0": {
+            "partial": 224,
+            "complete-correct": 172,
+            "correct-partial-projection": 4
+          },
+          "x86_64-O1": {
+            "complete-correct": 226,
+            "partial": 136,
+            "correct-partial-projection": 38
+          },
+          "x86_64-O2": {
+            "complete-correct": 226,
+            "partial": 136,
+            "correct-partial-projection": 38
+          },
+          "x86_64-Os": {
+            "complete-correct": 225,
+            "partial": 137,
+            "correct-partial-projection": 38
+          }
+        },
+        "counts": {
+          "partial": 1411,
+          "complete-correct": 1557,
+          "correct-partial-projection": 232
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed03",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "complete-correct": 175,
+            "partial": 225
+          },
+          "arm64-O1": {
+            "correct-partial-projection": 32,
+            "complete-correct": 186,
+            "partial": 182
+          },
+          "arm64-O2": {
+            "correct-partial-projection": 32,
+            "complete-correct": 186,
+            "partial": 182
+          },
+          "arm64-Os": {
+            "correct-partial-projection": 32,
+            "complete-correct": 182,
+            "partial": 186
+          },
+          "x86_64-O0": {
+            "complete-correct": 180,
+            "partial": 216,
+            "correct-partial-projection": 4
+          },
+          "x86_64-O1": {
+            "complete-correct": 237,
+            "partial": 127,
+            "correct-partial-projection": 36
+          },
+          "x86_64-O2": {
+            "complete-correct": 238,
+            "partial": 126,
+            "correct-partial-projection": 36
+          },
+          "x86_64-Os": {
+            "complete-correct": 237,
+            "partial": 127,
+            "correct-partial-projection": 36
+          }
+        },
+        "counts": {
+          "complete-correct": 1621,
+          "partial": 1371,
+          "correct-partial-projection": 208
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed04",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "complete-correct": 189,
+            "partial": 211
+          },
+          "arm64-O1": {
+            "complete-correct": 203,
+            "partial": 166,
+            "correct-partial-projection": 31
+          },
+          "arm64-O2": {
+            "complete-correct": 201,
+            "partial": 168,
+            "correct-partial-projection": 31
+          },
+          "arm64-Os": {
+            "complete-correct": 199,
+            "partial": 170,
+            "correct-partial-projection": 31
+          },
+          "x86_64-O0": {
+            "complete-correct": 199,
+            "partial": 200,
+            "correct-partial-projection": 1
+          },
+          "x86_64-O1": {
+            "complete-correct": 234,
+            "partial": 134,
+            "correct-partial-projection": 32
+          },
+          "x86_64-O2": {
+            "complete-correct": 234,
+            "partial": 133,
+            "unsupported": 1,
+            "correct-partial-projection": 32
+          },
+          "x86_64-Os": {
+            "complete-correct": 234,
+            "partial": 134,
+            "correct-partial-projection": 32
+          }
+        },
+        "counts": {
+          "complete-correct": 1693,
+          "partial": 1316,
+          "correct-partial-projection": 190,
+          "unsupported": 1
+        },
+        "incorrect": []
+      }
+    ]
+  },
+  "candidate": {
+    "cliSHA256": "ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6",
+    "seeds": [
+      {
+        "seed": "0x5eed01",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "partial": 216,
+            "complete-correct": 184
+          },
+          "arm64-O1": {
+            "partial": 176,
+            "complete-correct": 197,
+            "correct-partial-projection": 27
+          },
+          "arm64-O2": {
+            "partial": 176,
+            "complete-correct": 197,
+            "correct-partial-projection": 27
+          },
+          "arm64-Os": {
+            "partial": 180,
+            "complete-correct": 193,
+            "correct-partial-projection": 27
+          },
+          "x86_64-O0": {
+            "partial": 172,
+            "complete-correct": 226,
+            "correct-partial-projection": 2
+          },
+          "x86_64-O1": {
+            "partial": 137,
+            "complete-correct": 228,
+            "correct-partial-projection": 35
+          },
+          "x86_64-O2": {
+            "partial": 137,
+            "complete-correct": 228,
+            "correct-partial-projection": 35
+          },
+          "x86_64-Os": {
+            "partial": 138,
+            "complete-correct": 227,
+            "correct-partial-projection": 35
+          }
+        },
+        "counts": {
+          "partial": 1332,
+          "complete-correct": 1680,
+          "correct-partial-projection": 188
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed02",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "partial": 221,
+            "complete-correct": 179
+          },
+          "arm64-O1": {
+            "complete-correct": 209,
+            "partial": 153,
+            "correct-partial-projection": 38
+          },
+          "arm64-O2": {
+            "complete-correct": 209,
+            "partial": 153,
+            "correct-partial-projection": 38
+          },
+          "arm64-Os": {
+            "complete-correct": 204,
+            "partial": 158,
+            "correct-partial-projection": 38
+          },
+          "x86_64-O0": {
+            "partial": 201,
+            "complete-correct": 195,
+            "correct-partial-projection": 4
+          },
+          "x86_64-O1": {
+            "complete-correct": 236,
+            "partial": 120,
+            "correct-partial-projection": 44
+          },
+          "x86_64-O2": {
+            "complete-correct": 236,
+            "partial": 120,
+            "correct-partial-projection": 44
+          },
+          "x86_64-Os": {
+            "complete-correct": 235,
+            "partial": 121,
+            "correct-partial-projection": 44
+          }
+        },
+        "counts": {
+          "partial": 1247,
+          "complete-correct": 1703,
+          "correct-partial-projection": 250
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed03",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "complete-correct": 182,
+            "partial": 218
+          },
+          "arm64-O1": {
+            "correct-partial-projection": 32,
+            "complete-correct": 206,
+            "partial": 162
+          },
+          "arm64-O2": {
+            "correct-partial-projection": 32,
+            "complete-correct": 206,
+            "partial": 162
+          },
+          "arm64-Os": {
+            "correct-partial-projection": 32,
+            "complete-correct": 203,
+            "partial": 165
+          },
+          "x86_64-O0": {
+            "complete-correct": 198,
+            "partial": 197,
+            "correct-partial-projection": 5
+          },
+          "x86_64-O1": {
+            "complete-correct": 245,
+            "partial": 118,
+            "correct-partial-projection": 37
+          },
+          "x86_64-O2": {
+            "complete-correct": 246,
+            "partial": 117,
+            "correct-partial-projection": 37
+          },
+          "x86_64-Os": {
+            "complete-correct": 245,
+            "partial": 118,
+            "correct-partial-projection": 37
+          }
+        },
+        "counts": {
+          "complete-correct": 1731,
+          "partial": 1257,
+          "correct-partial-projection": 212
+        },
+        "incorrect": []
+      },
+      {
+        "seed": "0x5eed04",
+        "functions": 400,
+        "builds": {
+          "arm64-O0": {
+            "complete-correct": 199,
+            "partial": 201
+          },
+          "arm64-O1": {
+            "complete-correct": 227,
+            "correct-partial-projection": 32,
+            "partial": 141
+          },
+          "arm64-O2": {
+            "complete-correct": 226,
+            "correct-partial-projection": 32,
+            "partial": 142
+          },
+          "arm64-Os": {
+            "complete-correct": 225,
+            "partial": 143,
+            "correct-partial-projection": 32
+          },
+          "x86_64-O0": {
+            "complete-correct": 221,
+            "partial": 178,
+            "correct-partial-projection": 1
+          },
+          "x86_64-O1": {
+            "complete-correct": 251,
+            "partial": 114,
+            "correct-partial-projection": 35
+          },
+          "x86_64-O2": {
+            "complete-correct": 251,
+            "partial": 113,
+            "correct-partial-projection": 35,
+            "unsupported": 1
+          },
+          "x86_64-Os": {
+            "complete-correct": 251,
+            "partial": 114,
+            "correct-partial-projection": 35
+          }
+        },
+        "counts": {
+          "complete-correct": 1851,
+          "partial": 1146,
+          "correct-partial-projection": 202,
+          "unsupported": 1
+        },
+        "incorrect": []
+      }
+    ]
+  }
+}

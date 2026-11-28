@@ -1,0 +1,561 @@
+{
+  "cliSHA256": "ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6",
+  "node": "26.13.0",
+  "compiler": "Apple clang 21.0.0 (clang-2100.4.1.1)",
+  "pairBuilds": 5640,
+  "totals": {
+    "proven-different": 1351,
+    "not-comparable": 584,
+    "proven-equivalent": 2150,
+    "unsupported": 1484,
+    "inconclusive": 71
+  },
+  "nativeChecksPerEquivalentVerdict": 3025,
+  "nativeCounterexamplesReplayed": 1351,
+  "falseCertificatesObserved": 0,
+  "badCounterexamples": 0,
+  "runs": [
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "arm64-O0": {
+          "proven-different": 60,
+          "not-comparable": 37,
+          "proven-equivalent": 57,
+          "unsupported": 22,
+          "inconclusive": 4,
+          "nativeChecks": 117
+        }
+      },
+      "totals": {
+        "proven-different": 60,
+        "not-comparable": 37,
+        "proven-equivalent": 57,
+        "unsupported": 22,
+        "inconclusive": 4
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "arm64-O1": {
+          "proven-different": 43,
+          "unsupported": 34,
+          "proven-equivalent": 78,
+          "not-comparable": 23,
+          "inconclusive": 2,
+          "nativeChecks": 121
+        }
+      },
+      "totals": {
+        "proven-different": 43,
+        "unsupported": 34,
+        "proven-equivalent": 78,
+        "not-comparable": 23,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "arm64-O2": {
+          "proven-different": 43,
+          "unsupported": 34,
+          "proven-equivalent": 78,
+          "not-comparable": 23,
+          "inconclusive": 2,
+          "nativeChecks": 121
+        }
+      },
+      "totals": {
+        "proven-different": 43,
+        "unsupported": 34,
+        "proven-equivalent": 78,
+        "not-comparable": 23,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O0": {
+          "proven-different": 47,
+          "proven-equivalent": 59,
+          "inconclusive": 8,
+          "not-comparable": 8,
+          "unsupported": 58,
+          "nativeChecks": 106
+        }
+      },
+      "totals": {
+        "proven-different": 47,
+        "proven-equivalent": 59,
+        "inconclusive": 8,
+        "not-comparable": 8,
+        "unsupported": 58
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O1": {
+          "unsupported": 68,
+          "proven-equivalent": 65,
+          "not-comparable": 18,
+          "proven-different": 28,
+          "inconclusive": 1,
+          "nativeChecks": 93
+        }
+      },
+      "totals": {
+        "unsupported": 68,
+        "proven-equivalent": 65,
+        "not-comparable": 18,
+        "proven-different": 28,
+        "inconclusive": 1
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00d",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O2": {
+          "unsupported": 68,
+          "proven-equivalent": 65,
+          "not-comparable": 18,
+          "proven-different": 28,
+          "inconclusive": 1,
+          "nativeChecks": 93
+        }
+      },
+      "totals": {
+        "unsupported": 68,
+        "proven-equivalent": 65,
+        "not-comparable": 18,
+        "proven-different": 28,
+        "inconclusive": 1
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "arm64-O0": {
+          "not-comparable": 23,
+          "proven-equivalent": 64,
+          "proven-different": 74,
+          "unsupported": 16,
+          "inconclusive": 3,
+          "nativeChecks": 138
+        }
+      },
+      "totals": {
+        "not-comparable": 23,
+        "proven-equivalent": 64,
+        "proven-different": 74,
+        "unsupported": 16,
+        "inconclusive": 3
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "arm64-O1": {
+          "unsupported": 26,
+          "proven-equivalent": 82,
+          "not-comparable": 18,
+          "proven-different": 51,
+          "inconclusive": 3,
+          "nativeChecks": 133
+        }
+      },
+      "totals": {
+        "unsupported": 26,
+        "proven-equivalent": 82,
+        "not-comparable": 18,
+        "proven-different": 51,
+        "inconclusive": 3
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "arm64-O2": {
+          "unsupported": 26,
+          "proven-equivalent": 82,
+          "not-comparable": 18,
+          "proven-different": 51,
+          "inconclusive": 3,
+          "nativeChecks": 133
+        }
+      },
+      "totals": {
+        "unsupported": 26,
+        "proven-equivalent": 82,
+        "not-comparable": 18,
+        "proven-different": 51,
+        "inconclusive": 3
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O0": {
+          "unsupported": 59,
+          "proven-equivalent": 60,
+          "proven-different": 54,
+          "not-comparable": 6,
+          "inconclusive": 1,
+          "nativeChecks": 114
+        }
+      },
+      "totals": {
+        "unsupported": 59,
+        "proven-equivalent": 60,
+        "proven-different": 54,
+        "not-comparable": 6,
+        "inconclusive": 1
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O1": {
+          "unsupported": 72,
+          "not-comparable": 13,
+          "proven-different": 27,
+          "proven-equivalent": 66,
+          "inconclusive": 2,
+          "nativeChecks": 93
+        }
+      },
+      "totals": {
+        "unsupported": 72,
+        "not-comparable": 13,
+        "proven-different": 27,
+        "proven-equivalent": 66,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00e",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O2": {
+          "unsupported": 72,
+          "not-comparable": 13,
+          "proven-different": 27,
+          "proven-equivalent": 66,
+          "inconclusive": 2,
+          "nativeChecks": 93
+        }
+      },
+      "totals": {
+        "unsupported": 72,
+        "not-comparable": 13,
+        "proven-different": 27,
+        "proven-equivalent": 66,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "arm64-O0": {
+          "proven-different": 63,
+          "proven-equivalent": 65,
+          "unsupported": 14,
+          "not-comparable": 38,
+          "nativeChecks": 128
+        }
+      },
+      "totals": {
+        "proven-different": 63,
+        "proven-equivalent": 65,
+        "unsupported": 14,
+        "not-comparable": 38
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "arm64-O1": {
+          "proven-different": 38,
+          "proven-equivalent": 87,
+          "unsupported": 35,
+          "not-comparable": 20,
+          "nativeChecks": 125
+        }
+      },
+      "totals": {
+        "proven-different": 38,
+        "proven-equivalent": 87,
+        "unsupported": 35,
+        "not-comparable": 20
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "arm64-O2": {
+          "proven-different": 38,
+          "proven-equivalent": 87,
+          "unsupported": 35,
+          "not-comparable": 20,
+          "nativeChecks": 125
+        }
+      },
+      "totals": {
+        "proven-different": 38,
+        "proven-equivalent": 87,
+        "unsupported": 35,
+        "not-comparable": 20
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O0": {
+          "proven-different": 53,
+          "unsupported": 52,
+          "proven-equivalent": 58,
+          "inconclusive": 7,
+          "not-comparable": 10,
+          "nativeChecks": 111
+        }
+      },
+      "totals": {
+        "proven-different": 53,
+        "unsupported": 52,
+        "proven-equivalent": 58,
+        "inconclusive": 7,
+        "not-comparable": 10
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O1": {
+          "proven-different": 28,
+          "proven-equivalent": 68,
+          "unsupported": 67,
+          "not-comparable": 17,
+          "nativeChecks": 96
+        }
+      },
+      "totals": {
+        "proven-different": 28,
+        "proven-equivalent": 68,
+        "unsupported": 67,
+        "not-comparable": 17
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f00f",
+      "pairs": 180,
+      "builds": {
+        "x86_64-O2": {
+          "proven-different": 28,
+          "proven-equivalent": 68,
+          "unsupported": 67,
+          "not-comparable": 17,
+          "nativeChecks": 96
+        }
+      },
+      "totals": {
+        "proven-different": 28,
+        "proven-equivalent": 68,
+        "unsupported": 67,
+        "not-comparable": 17
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "arm64-O0": {
+          "unsupported": 50,
+          "not-comparable": 71,
+          "proven-equivalent": 131,
+          "proven-different": 142,
+          "inconclusive": 6,
+          "nativeChecks": 273
+        }
+      },
+      "totals": {
+        "unsupported": 50,
+        "not-comparable": 71,
+        "proven-equivalent": 131,
+        "proven-different": 142,
+        "inconclusive": 6
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "arm64-O1": {
+          "unsupported": 73,
+          "proven-equivalent": 177,
+          "proven-different": 99,
+          "not-comparable": 46,
+          "inconclusive": 5,
+          "nativeChecks": 276
+        }
+      },
+      "totals": {
+        "unsupported": 73,
+        "proven-equivalent": 177,
+        "proven-different": 99,
+        "not-comparable": 46,
+        "inconclusive": 5
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "arm64-O2": {
+          "unsupported": 73,
+          "proven-equivalent": 177,
+          "proven-different": 100,
+          "not-comparable": 46,
+          "inconclusive": 4,
+          "nativeChecks": 277
+        }
+      },
+      "totals": {
+        "unsupported": 73,
+        "proven-equivalent": 177,
+        "proven-different": 100,
+        "not-comparable": 46,
+        "inconclusive": 4
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "x86_64-O0": {
+          "unsupported": 145,
+          "proven-equivalent": 124,
+          "proven-different": 107,
+          "not-comparable": 11,
+          "inconclusive": 13,
+          "nativeChecks": 231
+        }
+      },
+      "totals": {
+        "unsupported": 145,
+        "proven-equivalent": 124,
+        "proven-different": 107,
+        "not-comparable": 11,
+        "inconclusive": 13
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "x86_64-O1": {
+          "unsupported": 159,
+          "proven-different": 61,
+          "not-comparable": 35,
+          "proven-equivalent": 143,
+          "inconclusive": 2,
+          "nativeChecks": 204
+        }
+      },
+      "totals": {
+        "unsupported": 159,
+        "proven-different": 61,
+        "not-comparable": 35,
+        "proven-equivalent": 143,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    },
+    {
+      "seed": "0x91f010",
+      "pairs": 400,
+      "builds": {
+        "x86_64-O2": {
+          "unsupported": 159,
+          "proven-different": 61,
+          "not-comparable": 35,
+          "proven-equivalent": 143,
+          "inconclusive": 2,
+          "nativeChecks": 204
+        }
+      },
+      "totals": {
+        "unsupported": 159,
+        "proven-different": 61,
+        "not-comparable": 35,
+        "proven-equivalent": 143,
+        "inconclusive": 2
+      },
+      "falseCertificates": [],
+      "badCounterexamples": []
+    }
+  ]
+}

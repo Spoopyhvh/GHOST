@@ -95,15 +95,80 @@ function observeTransfers(report, instructions, ir) {
   }));
 }
 
+// Follow memory phi operands for one storage cell. Repeated visits are normal
+// at loop headers. Only an instruction that writes this cell can be a leaf.
+function reachingStores(roots, slot, definitions, writes, budget) {
+  const pending = roots.map((id) => ({ id, exit: false }));
+  const active = new Set();
+  const visited = new Set();
+  const stores = new Set();
+  let unresolved = pending.length === 0;
+  while (pending.length) {
+    if (--budget.remaining < 0) {
+      unresolved = true;
+      break;
+    }
+    const { id, exit } = pending.pop();
+    if (exit) {
+      active.delete(id);
+      continue;
+    }
+    if (active.has(id)) {
+      unresolved = true;
+      continue;
+    }
+    if (visited.has(id)) continue;
+    visited.add(id);
+    const def = definitions.get(id);
+    if (!def || def.register !== slot) {
+      unresolved = true;
+    } else if (def.op === "phi") {
+      if (!def.operands?.length || def.operands.length !== def.predecessors?.length ||
+          def.operands.length > budget.remaining - pending.length) {
+        unresolved = true;
+      } else {
+        active.add(id);
+        pending.push({ id, exit: true });
+        for (const operand of def.operands) pending.push({ id: operand, exit: false });
+      }
+    } else if (writes.get(def.address)?.slots.has(slot) &&
+               writes.get(def.address).effect === def.op) {
+      stores.add(def.address);
+    } else {
+      unresolved = true;
+    }
+  }
+  const addresses = [...stores].sort();
+  return {
+    slot,
+    addresses,
+    status: unresolved || !stores.size ? "unresolved"
+      : stores.size === 1 ? "definite" : "possible",
+  };
+}
+
 function observeStack(operations, semantic) {
-  const definitions = new Map(
-    (semantic?.ssa ?? []).map((row) => [row.id, row]),
-  );
+  const definitions = new Map();
+  const duplicates = new Set();
+  for (const row of semantic?.ssa ?? []) {
+    if (definitions.has(row.id)) duplicates.add(row.id);
+    definitions.set(row.id, row);
+  }
+  for (const id of duplicates) definitions.delete(id);
   const byAddress = new Map();
   for (const row of definitions.values()) {
     if (!byAddress.has(row.address)) byAddress.set(row.address, []);
     byAddress.get(row.address).push(row);
   }
+  const writes = new Map();
+  for (const row of operations) {
+    if (row.memoryAccess?.access === "write" || memoryOperations.get(row.op) === "stack-write")
+      writes.set(row.address, {
+        slots: new Set(row.writes),
+        effect: row.op === "store.bytes" ? "extract.byte" : row.op,
+      });
+  }
+  const budget = { remaining: duplicates.size ? 0 : 32768 };
   return operations
     .filter((row) => row.memoryAccess || memoryOperations.has(row.op))
     .map((row) => {
@@ -117,6 +182,7 @@ function observeStack(operations, semantic) {
       const reachingDefinitions = [];
       if (slots.length && kind === "stack-read") {
         for (const definition of byAddress.get(row.address) ?? []) {
+          if (definition.op === "phi" || definition.op === "input") continue;
           for (const operand of definition.operands) {
             const reaching = definitions.get(operand);
             if (reaching && slots.includes(reaching.register) && !seen.has(reaching.id)) {
@@ -137,6 +203,12 @@ function observeStack(operations, semantic) {
         slot,
         width: slots.length ? row.valueBits : null,
         reachingDefinitions,
+        ...(kind === "stack-read" && semantic.status === "modeled" ? {
+          reachingStores: slots.map((label) => reachingStores(
+            reachingDefinitions.filter((def) => definitions.get(def.id).register === label)
+              .map((def) => def.id),
+            label, definitions, writes, budget)),
+        } : {}),
         confidence: slots.length > 1 ? "modeled-local-bytes"
           : slot ? "modeled-stack-slot" : "observed-frame-operation",
       };

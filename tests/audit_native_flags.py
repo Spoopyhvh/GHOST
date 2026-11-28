@@ -29,6 +29,7 @@ def check(directory, arch):
         assert sem["status"] == "partial" and sem["diagnostics"] and not sem["lines"], (name, sem)
     supported = {"audit_mix": "((uint32_t)x | UINT32_C(0x80000000)) >> 3"}
     if arch == "arm64":
+        supported["audit_shifted_add"] = "x + y * UINT64_C(8)"
         supported["audit_flag_clobber"] = "x == 1 ? 7 : x - UINT64_C(1)"
         supported["audit_conditional_write"] = "((x ^ (UINT64_C(1)<<63)) < (y ^ (UINT64_C(1)<<63))) ? x : y"
     else:

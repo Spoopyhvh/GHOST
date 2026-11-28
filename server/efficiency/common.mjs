@@ -1,9 +1,9 @@
 // GHOST 9.2 Operation Efficiency: shared deterministic primitives.
 import { createHash } from "node:crypto";
 
-export const serverVersion = "9.2.0";
+export const serverVersion = "10.0.0-dev.1";
 // Bump when the shape or meaning of any cached compound result changes.
-export const cacheSchema = 1;
+export const cacheSchema = 2;
 export const responseFormat = "ghost-compact/1";
 
 export function canonical(value) {
@@ -57,6 +57,11 @@ const refPatterns = [
   ["ins", new RegExp(`^ins:(${addr})(?:-(${addr}))?$`)],
   ["bytes", new RegExp(`^bytes:(${addr})-(${addr})$`)],
   ["ir", new RegExp(`^ir:(${addr})(?:-(${addr}))?$`)],
+  ["expr", new RegExp(`^expr:(${addr})$`)],
+  ["alias", new RegExp(`^alias:(${addr})$`)],
+  ["mem", new RegExp(`^mem:(${addr})$`)],
+  ["layout", new RegExp(`^layout:(${addr})$`)],
+  ["types", new RegExp(`^types:(${addr})$`)],
   ["ssa", new RegExp(`^ssa:(${addr})$`)],
   ["cfg", new RegExp(`^cfg:(${addr})$`)],
   ["blk", new RegExp(`^blk:(${addr})$`)],

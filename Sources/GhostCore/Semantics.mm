@@ -1,6 +1,6 @@
 #include "Semantics.hpp"
 #include "Flow.hpp"
-#include "ScalarIR.hpp"
+#include "IntegerExpression.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -521,6 +521,29 @@ struct Program {
           value = ((a ^ sign) >> b) - (sign >> b);
         }
       }
+      if (state == Definition::constant && (d.op.ends_with(".lsl") || d.op.ends_with(".lsr"))) {
+        const U shifted = d.op.ends_with(".lsl") ? args[1] << args[2] : args[1] >> args[2];
+        const Str base = d.op.substr(0, d.op.size() - 4);
+        if (base == "add") value = args[0] + shifted;
+        else if (base == "sub") value = args[0] - shifted;
+        else if (base == "and") value = args[0] & shifted;
+        else if (base == "or") value = args[0] | shifted;
+        else if (base == "xor") value = args[0] ^ shifted;
+        else state = Definition::unknown;
+      }
+      if (state == Definition::constant && (d.op.ends_with(".sxtw") || d.op.ends_with(".uxtw"))) {
+        U offset = truncate(args[1], 32);
+        if (d.op.ends_with(".sxtw"))
+          offset = (offset ^ signBit(32)) - signBit(32);
+        offset <<= args[2];
+        value = d.op.starts_with("add.") ? args[0] + offset : args[0] - offset;
+      }
+      if (state == Definition::constant && d.op == "extract.unsigned")
+        value = truncate(args[0] >> args[1], static_cast<unsigned>(args[2]));
+      if (state == Definition::constant && (d.op == "umaddl" || d.op == "umsubl")) {
+        const U product = truncate(args[0], 32) * truncate(args[1], 32);
+        value = d.op == "umaddl" ? args[2] + product : args[2] - product;
+      }
       if (state == Definition::constant && extension(d.op)) {
         auto sign = signBit(extensionBits(d.op));
         value &= sign * 2 - 1;
@@ -598,8 +621,11 @@ struct Printer {
         const auto &opcode = effect.code;
         auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
         Str expression = arg(0);
+        const auto tree = integerExpression(effect);
         if (d.state == Definition::constant)
           expression = cLiteral(d.value, bits);
+        else if (tree)
+          expression = tree->render(effect);
         else if (opcode == "select")
           expression = condition(op) + " ? " + arg(0) + " : " + arg(1);
         else if (opcode == "setcc8")
@@ -641,6 +667,12 @@ struct Printer {
         if (p.wide && bits == 32)
           expression = widthCast(expression, bits);
         line(op.address, effect.dest + " = " + expression + ";", opcode + suffix);
+        if (tree) {
+          NSMutableDictionary *statement = [lines.lastObject mutableCopy];
+          statement[@"expressionDefinition"] = ns(d.id);
+          statement[@"expressionBits"] = @(tree->bits);
+          lines[lines.count - 1] = statement;
+        }
       }
     }
   }
@@ -693,6 +725,21 @@ struct Printer {
         int merge = p.post.parent[i];
         if (merge < 0)
           return false;
+        // A successor equal to the immediate postdominator is an empty arm.
+        // Keep the original predicate (or its logical negation) and emit
+        // the other arm exactly once before resuming at the common join.
+        if (b.taken == merge || b.fall == merge) {
+          const bool negate = b.taken == merge;
+          auto predicate = condition(op);
+          line(op.address, "if (" + (negate ? "!(" + predicate + ")" : predicate) + ") {", "branch");
+          ++indent;
+          if (!region(negate ? b.fall : b.taken, merge))
+            return false;
+          --indent;
+          line(op.address, "}", "branch");
+          i = merge;
+          continue;
+        }
         line(op.address, "if (" + condition(op) + ") {", "branch");
         indent++;
         if (!region(b.taken, merge))
@@ -769,14 +816,33 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     indices[f.blocks[i]] = i;
     p.blocks.push_back({f.blocks[i]});
   }
+  // Reject inconsistent block partitions before dereferencing a terminal or
+  // constructing SSA. The instruction table is ordered by virtual address.
+  if (f.blocks.front() != first->va ||
+      !std::is_sorted(f.blocks.begin(), f.blocks.end()) ||
+      std::adjacent_find(f.blocks.begin(), f.blocks.end()) != f.blocks.end())
+    return @{@"status": @"partial", @"limitations": @[@"Invalid decoded block partition."]};
   int b = 0;
   bool arm = m.arch == "arm64";
   for (auto it = first; it != end; ++it) {
     if (b + 1 < n && it->va == f.blocks[b + 1])
       b++;
+    if (it->offset < m.sliceOffset ||
+        it->offset - m.sliceOffset > m.file.data.size() ||
+        it->size > m.file.data.size() - (it->offset - m.sliceOffset) ||
+        !it->size || it->bytes.size() != 2 * it->size)
+      return @{@"status": @"partial", @"limitations": @[@"Invalid instruction byte interval."]};
+    auto original = m.file.range(it->offset - m.sliceOffset, it->size);
+    constexpr char digits[] = "0123456789abcdef";
+    for (size_t i = 0; i < original.size(); ++i)
+      if (it->bytes[2*i] != digits[original[i] >> 4] ||
+          it->bytes[2*i+1] != digits[original[i] & 15])
+        return @{@"status": @"partial", @"limitations": @[@"Decoded bytes differ from the input slice."]};
     p.blocks[b].ops.push_back(decode(*it, arm));
     p.blocks[b].terminal = &*it;
   }
+  if (b != n - 1)
+    return @{@"status": @"partial", @"limitations": @[@"Block start lacks decoded instruction evidence."]};
   auto add = [&](int from, int to) {
     if (std::find(p.succ[from].begin(), p.succ[from].end(), to) ==
         p.succ[from].end()) {
@@ -924,14 +990,16 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     for (auto &o : x.ops) {
       if (p.dom.visited[i] && o.code == "opaque")
         p.issue(o.address, o.reason);
+      const auto &instruction = *std::lower_bound(first, end, o.address,
+          [](const Ins &i, U va) { return i.va < va; });
       NSMutableDictionary *row = [@{
         @"address" : addr(o.address),
+        @"fileOffset" : addr(instruction.offset),
+        @"bytes" : ns(instruction.bytes),
         @"block" : addr(x.va),
         @"op" : ns(o.code),
         @"decoded" :
-            ns(std::lower_bound(first, end, o.address,
-                                [](const Ins &i, U va) { return i.va < va; })
-                   ->mnemonic),
+            ns(instruction.mnemonic),
         @"writes" : strings(writes(o)),
         @"operands" : strings(o.args),
         @"predicate" : ns(o.relation),
@@ -1137,6 +1205,8 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
   }
   return @{
     @"version" : @2,
+    @"instructionEvidenceVersion" : @1,
+    @"architecture" : ns(m.arch),
     @"components" : components,
     @"normalizedDigest" : digest,
     @"status" : p.complete ? @"modeled" : @"partial",

@@ -329,6 +329,32 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
                  {args[0], args[1], "#" + std::to_string(shift)});
   }
   if (!arm && !raw.empty()) {
+    // MOVZX to a 32-bit destination clears its upper half. For AH/CH/DH/BH
+    // the source is bits 8..15, even when both operands name the same parent.
+    if (m == "movzx" && raw.size() == 2 && !args[0].empty() && !immediate(args[0]) &&
+        args[0] != "rsp" && args[0] != "esp" && args[0] != "rbp" && args[0] != "ebp") {
+      Str source = lowByteParent(raw[1], wide);
+      unsigned offset = 0, size = 8;
+      if (source.empty()) {
+        static const std::map<Str, Str> highBytes = {
+            {"ah", "eax"}, {"ch", "ecx"}, {"dh", "edx"}, {"bh", "ebx"}};
+        static const std::map<Str, Str> words = {
+            {"ax", "eax"}, {"cx", "ecx"}, {"dx", "edx"}, {"bx", "ebx"},
+            {"si", "esi"}, {"di", "edi"}, {"r8w", "r8d"}, {"r9w", "r9d"},
+            {"r10w", "r10d"}, {"r11w", "r11d"}, {"r12w", "r12d"}, {"r13w", "r13d"},
+            {"r14w", "r14d"}, {"r15w", "r15d"}};
+        if (auto high = highBytes.find(raw[1]); high != highBytes.end()) {
+          source = operand(high->second, false, wide);
+          offset = 8;
+        } else if (auto word = words.find(raw[1]); word != words.end()) {
+          source = operand(word->second, false, wide);
+          size = 16;
+        }
+      }
+      if (!source.empty())
+        return set("extract.unsigned", args[0],
+                   {source, "#" + std::to_string(offset), "#" + std::to_string(size)});
+    }
     const auto dest = lowByteParent(raw[0], wide);
     if (!dest.empty() && raw.size() == 1 && m.starts_with("set")) {
       op.relation = relationFor(m.substr(3), false);
@@ -352,9 +378,54 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       }
     }
   }
+  // In the extended-register encoding, extend Wm before the optional
+  // left shift. SP addressing is deliberately handled by the stack model.
+  if (arm && wide && (m == "add" || m == "sub") && raw.size() == 4 &&
+      !args[0].empty() && !immediate(args[0]) && !args[1].empty() && !args[2].empty() &&
+      raw[0][0] == 'x' && raw[1][0] == 'x' && raw[2][0] == 'w') {
+    const auto space = raw[3].find(' ');
+    const Str ext = raw[3].substr(0, space);
+    if (ext == "sxtw" || ext == "uxtw") {
+      const Str count = space == Str::npos ? "#0" : operand(raw[3].substr(space + 1), true, wide);
+      if (immediate(count) && std::stoull(count.substr(1)) <= 4)
+        return set(m + "." + ext, args[0], {args[1], args[2], count});
+    }
+  }
+  // A64 shifted-register instructions apply the immediate shift to Rm
+  // before the arithmetic/logical operation. Leave flag-setting variants,
+  // rotates, extensions, and stack-pointer forms outside this model.
+  if (arm && raw.size() == 4 && !args[0].empty() && !immediate(args[0])) {
+    static const std::map<Str, Str> baseOps = {
+        {"add", "add"}, {"sub", "sub"}, {"and", "and"},
+        {"orr", "or"}, {"eor", "xor"}};
+    const auto base = baseOps.find(m);
+    const bool left = raw[3].starts_with("lsl #");
+    const bool right = raw[3].starts_with("lsr #");
+    const bool sameWidth = raw[0][0] == raw[1][0] && raw[1][0] == raw[2][0];
+    if (base != baseOps.end() && (left || right) && sameWidth &&
+        !args[1].empty() && !args[2].empty() &&
+        !register64(raw[1], true).empty() && !register64(raw[2], true).empty()) {
+      auto shift = operand(raw[3].substr(4), true, wide);
+      if (immediate(shift) && std::stoull(shift.substr(1)) < op.valueBits)
+        return set(base->second + (left ? ".lsl" : ".lsr"), args[0],
+                   {args[1], args[2], shift});
+    }
+  }
   if (std::any_of(args.begin(), args.end(),
                   [](const Str &a) { return a.empty(); }))
     return op;
+  if (arm && m == "ubfx" && args.size() == 4 && !immediate(args[0]) &&
+      !register64(raw[1], true).empty() && raw[0][0] == raw[1][0] &&
+      immediate(args[2]) && immediate(args[3])) {
+    const auto start = std::stoull(args[2].substr(1));
+    const auto width = std::stoull(args[3].substr(1));
+    if (start < op.valueBits && width != 0 && width <= op.valueBits - start)
+      return set("extract.unsigned", args[0], {args[1], args[2], args[3]});
+  }
+  if (arm && wide && (m == "umaddl" || m == "umsubl") && args.size() == 4 &&
+      !immediate(args[0]) && raw[0][0] == 'x' &&
+      raw[1][0] == 'w' && raw[2][0] == 'w' && raw[3][0] == 'x')
+    return set(m, args[0], {args[1], args[2], args[3]});
   if (arm && args.size() == 2 && !immediate(args[0]) &&
       (m == "sxtb" || m == "sxth" || m == "uxtb" || m == "uxth" ||
        (wide && (m == "sxtw" || m == "uxtw"))))

@@ -37,10 +37,17 @@ _audit_flag_clobber:
 #endif
     ret
 
+#if defined(__aarch64__)
+.globl _audit_shifted_add
+_audit_shifted_add:
+    add x0, x0, x1, lsl #3
+    ret
+#endif
+
 .globl _audit_unsupported
 _audit_unsupported:
 #if defined(__aarch64__)
-    add x0, x0, x1, lsl #3
+    add x0, x0, x1, asr #3
 #else
     mov rax, rdi
     rol rax, 3

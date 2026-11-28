@@ -1,0 +1,212 @@
+{
+  "0x5eed01": {
+    "seed": "0x5eed01",
+    "functions": 400,
+    "cli": "/tmp/titan-baseline.QwHqce/build/GhostCLI",
+    "builds": {
+      "arm64-O0": {
+        "partial": 223,
+        "complete-correct": 177
+      },
+      "arm64-O1": {
+        "partial": 196,
+        "complete-correct": 178,
+        "correct-partial-projection": 26
+      },
+      "arm64-O2": {
+        "partial": 196,
+        "complete-correct": 178,
+        "correct-partial-projection": 26
+      },
+      "arm64-Os": {
+        "partial": 200,
+        "complete-correct": 174,
+        "correct-partial-projection": 26
+      },
+      "x86_64-O0": {
+        "partial": 197,
+        "complete-correct": 201,
+        "correct-partial-projection": 2
+      },
+      "x86_64-O1": {
+        "partial": 158,
+        "complete-correct": 212,
+        "correct-partial-projection": 30
+      },
+      "x86_64-O2": {
+        "partial": 158,
+        "complete-correct": 212,
+        "correct-partial-projection": 30
+      },
+      "x86_64-Os": {
+        "partial": 159,
+        "complete-correct": 211,
+        "correct-partial-projection": 30
+      }
+    },
+    "counts": {
+      "partial": 1487,
+      "complete-correct": 1543,
+      "correct-partial-projection": 170
+    },
+    "incorrect": []
+  },
+  "0x5eed02": {
+    "seed": "0x5eed02",
+    "functions": 400,
+    "cli": "/tmp/titan-baseline.QwHqce/build/GhostCLI",
+    "builds": {
+      "arm64-O0": {
+        "partial": 226,
+        "complete-correct": 174
+      },
+      "arm64-O1": {
+        "complete-correct": 180,
+        "partial": 182,
+        "correct-partial-projection": 38
+      },
+      "arm64-O2": {
+        "complete-correct": 180,
+        "partial": 182,
+        "correct-partial-projection": 38
+      },
+      "arm64-Os": {
+        "complete-correct": 174,
+        "partial": 188,
+        "correct-partial-projection": 38
+      },
+      "x86_64-O0": {
+        "partial": 224,
+        "complete-correct": 172,
+        "correct-partial-projection": 4
+      },
+      "x86_64-O1": {
+        "complete-correct": 226,
+        "partial": 136,
+        "correct-partial-projection": 38
+      },
+      "x86_64-O2": {
+        "complete-correct": 226,
+        "partial": 136,
+        "correct-partial-projection": 38
+      },
+      "x86_64-Os": {
+        "complete-correct": 225,
+        "partial": 137,
+        "correct-partial-projection": 38
+      }
+    },
+    "counts": {
+      "partial": 1411,
+      "complete-correct": 1557,
+      "correct-partial-projection": 232
+    },
+    "incorrect": []
+  },
+  "0x5eed03": {
+    "seed": "0x5eed03",
+    "functions": 400,
+    "cli": "/tmp/titan-baseline.QwHqce/build/GhostCLI",
+    "builds": {
+      "arm64-O0": {
+        "complete-correct": 175,
+        "partial": 225
+      },
+      "arm64-O1": {
+        "correct-partial-projection": 32,
+        "complete-correct": 186,
+        "partial": 182
+      },
+      "arm64-O2": {
+        "correct-partial-projection": 32,
+        "complete-correct": 186,
+        "partial": 182
+      },
+      "arm64-Os": {
+        "correct-partial-projection": 32,
+        "complete-correct": 182,
+        "partial": 186
+      },
+      "x86_64-O0": {
+        "complete-correct": 180,
+        "partial": 216,
+        "correct-partial-projection": 4
+      },
+      "x86_64-O1": {
+        "complete-correct": 237,
+        "partial": 127,
+        "correct-partial-projection": 36
+      },
+      "x86_64-O2": {
+        "complete-correct": 238,
+        "partial": 126,
+        "correct-partial-projection": 36
+      },
+      "x86_64-Os": {
+        "complete-correct": 237,
+        "partial": 127,
+        "correct-partial-projection": 36
+      }
+    },
+    "counts": {
+      "complete-correct": 1621,
+      "partial": 1371,
+      "correct-partial-projection": 208
+    },
+    "incorrect": []
+  },
+  "0x5eed04": {
+    "seed": "0x5eed04",
+    "functions": 400,
+    "cli": "/tmp/titan-baseline.QwHqce/build/GhostCLI",
+    "builds": {
+      "arm64-O0": {
+        "complete-correct": 189,
+        "partial": 211
+      },
+      "arm64-O1": {
+        "complete-correct": 203,
+        "partial": 166,
+        "correct-partial-projection": 31
+      },
+      "arm64-O2": {
+        "complete-correct": 201,
+        "partial": 168,
+        "correct-partial-projection": 31
+      },
+      "arm64-Os": {
+        "complete-correct": 199,
+        "partial": 170,
+        "correct-partial-projection": 31
+      },
+      "x86_64-O0": {
+        "complete-correct": 199,
+        "partial": 200,
+        "correct-partial-projection": 1
+      },
+      "x86_64-O1": {
+        "complete-correct": 234,
+        "partial": 134,
+        "correct-partial-projection": 32
+      },
+      "x86_64-O2": {
+        "complete-correct": 234,
+        "partial": 133,
+        "unsupported": 1,
+        "correct-partial-projection": 32
+      },
+      "x86_64-Os": {
+        "complete-correct": 234,
+        "partial": 134,
+        "correct-partial-projection": 32
+      }
+    },
+    "counts": {
+      "complete-correct": 1693,
+      "partial": 1316,
+      "correct-partial-projection": 190,
+      "unsupported": 1
+    },
+    "incorrect": []
+  }
+}

@@ -1,3 +1,5 @@
+import { objectLayout } from "../../Sources/GhostIntelligence/layout.mjs";
+import { stackAliases } from "../../Sources/GhostIntelligence/stack-ranges.mjs";
 // GHOST 9.2 compound MCP tools.
 //
 // Each tool runs inside one analysis worker against one loaded snapshot and
@@ -15,6 +17,7 @@ import {
   hex, immediates, indexOf, parseRef, refPattern, revisionId, sha256,
 } from "./common.mjs";
 import { cached, cacheKey } from "./cache.mjs";
+import { typeConstraints } from "../../Sources/GhostIntelligence/types.mjs";
 import { analyzeBehavior, memoryDependencies } from "../../Sources/GhostIntelligence/behavior.mjs";
 import { flowGraph, traceFlow } from "../../Sources/GhostIntelligence/flow.mjs";
 import { getEvidence, investigationReport, getInvestigationCheckpoint, listInvestigations, listEvidence } from "../evidence.mjs";
@@ -161,6 +164,8 @@ function fit(body, budget) {
     const keep = Math.max(1, Math.floor(best.real.length / 2));
     const omitted = best.real.length - keep + (marker?.omitted ?? 0);
     best.node[best.k] = [...best.real.slice(0, keep), { omitted, ...(marker?.ref ? { ref: marker.ref } : {}) }];
+    if (best.k === "rows" && ["object-access-layout", "type-constraints", "stack-aliases", "reaching-stores", "integer-expressions"].includes(best.node.kind))
+      best.node.next = best.node.offset + keep;
   }
   if (size() > budget)
     body.warning = "Essential findings exceed the requested detail budget and were kept intact.";
@@ -685,7 +690,7 @@ function trace(ctx, a) {
     const m = memoryDependencies(report, f);
     return seal(ctx, { ...base, root: "fn:" + f.address, status: m.status,
       rows: bounded((m.items ?? []).map((x) => [x.address, x.kind, x.slot ?? x.target ?? x.operation ?? null, x.confidence]), maxNodes, "fn:" + f.address),
-      key: "[address,kind,slotOrTarget,confidence]", limits: m.limitations ?? [] }, a.known);
+      key: "[address,kind,slotOrTarget,confidence]", storeEvidence: "mem:<stack-read address>", limits: m.limitations ?? [] }, a.known);
   }
   // Data dependencies.
   const graph = flowGraph(f);
@@ -839,7 +844,7 @@ async function evidence(ctx, a) {
   for (const text of [...new Set(a.refs)].slice(0, 16)) {
     const r = parseRef(text);
     try {
-      if (["fn", "ins", "bytes", "ir", "ssa", "cfg", "blk", "pseudo", "diag", "xref", "proof"].includes(r.kind) && report.lua)
+      if (["fn", "ins", "bytes", "ir", "expr", "alias", "mem", "types", "ssa", "cfg", "blk", "pseudo", "diag", "xref", "proof"].includes(r.kind) && report.lua)
         throw Error("Native reference on a Lua project");
       if (["lua", "luacfg", "luaconst", "luaop", "src"].includes(r.kind) && !report.lua)
         throw Error("Lua reference on a native project");
@@ -872,6 +877,61 @@ async function evidence(ctx, a) {
           const rows = (f.semantic?.ir ?? []).filter((i) => BigInt(i.address) >= s && BigInt(i.address) < e)
             .map((i) => [i.address, i.op, i.operands, i.writes, i.valueBits ?? null, i.reachable, i.op === "opaque" ? i.decoded : undefined].filter((x) => x !== undefined));
           out.push({ ref: text, kind: "ir", function: f.address, key: "[address,op,operands,writes,valueBits,reachable,decoded?]", ...page(rows) });
+          break;
+        }
+        case "expr": {
+          const f = fnAt(r.a);
+          const definitions = new Map((f.semantic?.ssa ?? []).map((d) => [d.id, d]));
+          const rows = (f.semantic?.lines ?? []).filter((line) => line.expressionDefinition)
+            .map((line) => {
+              const d = definitions.get(line.expressionDefinition);
+              if (!d || d.address !== line.address || d.operationBits !== line.expressionBits)
+                throw Error("Expression does not match its saved SSA definition");
+              return [line.address, d.id, d.op, line.expressionBits, d.operands, line.text];
+            });
+          out.push({ ref: text, kind: "integer-expressions", function: f.address, offset,
+            scope: "Typed scalar assignments with SSA operands. Other statements are outside this view.",
+            key: "[instruction,definition,operator,width,operandDefinitionsOrImmediates,text]", ...page(rows) });
+          break;
+        }
+        case "alias": {
+          const f = fnAt(r.a);
+          const { rows, ...summary } = stackAliases(f, hex(r.a));
+          out.push({ ref: text, kind: "stack-aliases", function: f.address, offset, ...summary,
+            scope: "Half-open byte intervals within one activation. Independent of execution order.",
+            key: "[instruction,access,start,end,relation,overlapBytes]", ...page(rows) });
+          break;
+        }
+        case "mem": {
+          const f = fnAt(r.a);
+          const read = memoryDependencies(report, f).items.find(
+            (item) => item.address === hex(r.a) && item.kind === "stack-read");
+          if (!read) throw Error("No modeled local stack read at this address");
+          const rows = (read.reachingStores ?? []).flatMap((cell) =>
+            (cell.addresses.length ? cell.addresses : [null]).map((store) =>
+              [cell.slot, cell.status, store]));
+          out.push({ ref: text, kind: "reaching-stores", function: f.address, offset,
+            scope: "Confined stack storage on observed direct edges",
+            status: rows.length ? "available" : "unresolved",
+            key: "[cell,dependency,storeAddress]", ...page(rows) });
+          break;
+        }
+        case "layout": {
+          const f = ix.fnByAddr.get(hex(r.a));
+          if (!f) throw Error("No function starts at " + r.a);
+          const { rows, ...summary } = objectLayout(report.info, f, ix.instructionsIn(f.address, f.end, 4097));
+          out.push({ ref: text, kind: "object-access-layout", function: f.address, offset, ...summary,
+            scope: "Register-relative observed byte ranges within reachable basic blocks. Object identity, bounds and source fields are inferred only as candidates.",
+            ...page(rows) });
+          break;
+        }
+        case "types": {
+          const f = ix.fnByAddr.get(hex(r.a));
+          if (!f) throw Error("No function starts at " + r.a);
+          const { rows, ...summary } = typeConstraints(f);
+          out.push({ ref: text, kind: "type-constraints", function: f.address, offset, ...summary,
+            scope: "Saved scalar SSA widths and operand interpretations. Source types remain unknown.",
+            ...page(rows) });
           break;
         }
         case "ssa": {
@@ -1135,7 +1195,7 @@ export function registerCompoundTools(tool, { z, project, db, load, operations, 
     compare: ["Compare two functions (address + otherAddress, same or other project) or two approved binaries (other only). Formal Z3 proof only when formal=true.",
       { project, other: project.optional(), address: target.optional(), otherAddress: target.optional(),
         formal: z.boolean().default(false), detail, known }, compare],
-    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, src:L, ev:, inv:, proof:). Paged.",
+    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, expr:, alias:, mem:, layout:, types:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, src:L, ev:, inv:, proof:). Paged.",
       { project, refs: z.array(z.string().regex(refPattern)).min(1).max(16), rev: z.string().max(120).optional(),
         other: project.optional(), offset: z.int().min(0).max(100000).optional(), limit: z.int().min(1).max(256).optional(), detail, known }, evidence],
     resume: ["Restore a shared investigation: objective, findings, open questions, evidence references, assumptions, revision and remaining work. Pass since (stateDigest) or checkpoint to get only changes.",

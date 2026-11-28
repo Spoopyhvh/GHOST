@@ -35,6 +35,7 @@ struct LocalMemoryAccess: Decodable {
   let entryRelativeOffset, bytes: Int
 }
 struct IRLine: Decodable {
+  let fileOffset, bytes: String?
   let address, op: String
   let operands, writes: [String]
   let valueBits: Int?

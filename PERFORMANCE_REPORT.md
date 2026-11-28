@@ -1,3 +1,18 @@
+# Operation Titan paired CLI measurements
+
+On macOS 27.2.1 ARM64, two release-build CLIs analyzed identical object bytes with their default budgets. Each invocation started a fresh process and serialized its complete JSON report to a file. The baseline SHA-256 was `ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c` and the Titan binary was `ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6`. Each pair used fixed copies of the executables. Eight runs alternated execution order between versions. The first observation is reported separately. OS disk caches were uncontrolled. The remaining seven runs constitute the warm-filesystem estimate. Other verification work was active on the Mac.
+
+| Object and version | First wall ms | Warm median wall ms | Median per-process peak RSS, MiB | JSON bytes | Modeled functions |
+|---|---:|---:|---:|---:|---:|
+| zlib deflate, 9.2 | 121.40 | 112.97 | 26.08 | 2,836,831 | 0 / 24 |
+| zlib deflate, Titan | 220.10 | 122.74 | 26.02 | 2,975,619 | 0 / 24 |
+| Generated scalars, 9.2 | 133.82 | 114.85 | 21.78 | 2,252,100 | 204 / 400 |
+| Generated scalars, Titan | 151.52 | 126.00 | 22.31 | 2,453,778 | 224 / 400 |
+
+Compile zlib 1.3.1 `deflate.c` with `clang -arch arm64 -O2 -c`. The resulting object SHA-256 was `2138cf2c21cd6ad290daedf9a28e9fa2d1ec3b773ff7ef1c402e18151204924d`. Both versions reported 4,360 decoded instructions. Generate the other object with the existing `tests/claude_audit/native_differential.py` generator, seed `0x5eed01`, count 400, first function `cf0`, ARM64, -O2 and -fno-stack-protector. Its object SHA-256 was `1c1355be801ec1c12bee73c03b43e6bac26df2b729338c078f6c201eb66799b0`. Both versions reported 2,394 decoded instructions. Modeled function counts here are CLI status counts and can include partial-width returns. For semantic classification use the independent differential campaign.
+
+A parent process measured monotonic time from child launch to exit, collected the child's maximum resident set with `wait4` and checked its exit status. The observed warm medians increased 8.6% on deflate and 9.7% on the generated scalars. Peak RSS varied across runs. The generated output contained 198 assignment lines with expression provenance. Each definition ID, instruction address and width matched the corresponding SSA definition. The timing includes process startup and report writing. Phase timings, GUI responsiveness, hardware cache counters and forced cold-disk comparison remain unmeasured.
+
 # Operation Integrity II performance (9.1)
 
 Apple M4, macOS 27.2.1, packaged 9.1 bundle. `tests/claude_audit/benchmark.py`; medians; peak RSS from `/usr/bin/time -l` per command.

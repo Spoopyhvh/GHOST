@@ -1,0 +1,782 @@
+{
+  "sourceSHA256": "8f8f60ad874fc5aea487b620d574097cb9e14d4f580e85b131a3d4ecb1dbcd29",
+  "cliSHA256": "ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6",
+  "engineRevisions": [
+    "10.0-titan.1"
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "host": "Apple Silicon; x86_64 original and reconstructed pairs execute via Rosetta",
+  "samplesPerFunction": 289,
+  "seed": "0x48db71",
+  "reconstructionCompiler": "-O1 -fsanitize=undefined -fsanitize-trap=undefined",
+  "variantCount": 42,
+  "classificationCounts": {
+    "correct-on-test-domain": 19,
+    "partial": 23
+  },
+  "sourceFunctions": [
+    "tide64",
+    "narrow_score",
+    "choose_gap",
+    "weave_rows",
+    "lane_read",
+    "float_pair",
+    "apply_nested"
+  ],
+  "originalComparisons": 12138,
+  "reconstructionComparisons": 5491,
+  "rows": [
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "tide64",
+      "instructionSHA256": "305629a1631c0294f88b8032c4408bb4f4f89df78a57a58e4c7f05351c6b6567",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "narrow_score",
+      "instructionSHA256": "7a8331ce6f6f0ab80cd3d46bc339fed9ac60fa9f9a3e3aedec68e0917c6aaf1b",
+      "address": "0x40",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x58",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "choose_gap",
+      "instructionSHA256": "307ae25a42ba8634f96e7afdefe84ea7d8e9491c9ac1d9b2d459428bf27dacc6",
+      "address": "0x84",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "weave_rows",
+      "instructionSHA256": "231decb2c9caf324a50b6950c7d0839259fcb19cb6ad35c33f390edf8127dcec",
+      "address": "0x138",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "lane_read",
+      "instructionSHA256": "bce306e36fa4f2faba0e54e686b7b0fe7c027d2728ecf4cd5df6fd4b3dfa404e",
+      "address": "0x25c",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x274",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x274",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x288",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "float_pair",
+      "instructionSHA256": "c6c4237690e25295a4fdbacae8ec34bfa6885aa024371f1a84baa8c11559dd1f",
+      "address": "0x298",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x29c",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x29c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "apply_nested",
+      "instructionSHA256": "a3a786a5559311ad7ebc2919a33ab5e275cd896666d8aa7b420bc2b4ad311c26",
+      "address": "0x2c8",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x2cc",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x2cc",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2d0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "tide64",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "narrow_score",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "address": "0x18",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "choose_gap",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "address": "0x38",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "weave_rows",
+      "instructionSHA256": "803fd13ff5e11731e19f291892c3d9db62d53654127d343b5f9b90d790801d6d",
+      "address": "0x68",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "lane_read",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "address": "0xf4",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0xf8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x104",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "float_pair",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "address": "0x110",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x110",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x114",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x118",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "apply_nested",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "address": "0x128",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x128",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x12c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x130",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "tide64",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "narrow_score",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "address": "0x18",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "choose_gap",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "address": "0x38",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "weave_rows",
+      "instructionSHA256": "4c6b27c317dc9b50b2ae6c9ddcf70f675cca58f9f77abfdb91c088f05f90e648",
+      "address": "0x68",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "lane_read",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "address": "0x37c",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x38c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "float_pair",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "address": "0x398",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x398",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x39c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3a0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "apply_nested",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "address": "0x3b0",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x3b0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b8",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "tide64",
+      "instructionSHA256": "44fbbf39ea5a741acbc07d3387c34d0f7f02485563b3438f991f38e682b14fae",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "narrow_score",
+      "instructionSHA256": "b17870840df0a971f8dca6c2e8f18f80b732ae36a10219c94a6841978d2cfd85",
+      "address": "0x40",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x54",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "choose_gap",
+      "instructionSHA256": "6fc2997d3ec4fce3752ed2ed02e46bd05e1d10b17f20b978ff1911bd66d04f03",
+      "address": "0x80",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "weave_rows",
+      "instructionSHA256": "741a40895190c0332c2111a4d85a9bd461502612c593ac404373c4600a9857d1",
+      "address": "0x100",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "lane_read",
+      "instructionSHA256": "97c3abfa2978e0e5d174d2244f54a2f9ecc607ce1ec2fca32840e6a18cef607f",
+      "address": "0x1d0",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x1e8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x1fb",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "float_pair",
+      "instructionSHA256": "8419589c958fe7b46475ad334891b0ad550b596eb44d0a5039b47f01b3732383",
+      "address": "0x210",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x214",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x219",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x21e",
+          "reason": "pending object-file relocation"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "apply_nested",
+      "instructionSHA256": "1bffce1992db4ded31a2ec519496203836ff6894047e3ae41775ab65c90a50ec",
+      "address": "0x240",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x244",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x260",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x269",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "tide64",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "narrow_score",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "address": "0x20",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "choose_gap",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "address": "0x50",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "weave_rows",
+      "instructionSHA256": "e61ef5055fbd08728714602a4e8555321266f1c1a8c57889bc184a040993708f",
+      "address": "0x80",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x8d",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0xf7",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "lane_read",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "address": "0x100",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x109",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x111",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "float_pair",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "address": "0x120",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x124",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x12c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x134",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "apply_nested",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "address": "0x140",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x144",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x146",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x150",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "tide64",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "narrow_score",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "address": "0x20",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "choose_gap",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "address": "0x50",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "weave_rows",
+      "instructionSHA256": "406cb90212375c46b337679f6e1d038d3d7aac7bac00c40c98a8d52568ea4643",
+      "address": "0x80",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "lane_read",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "address": "0x330",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x339",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x341",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "float_pair",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "address": "0x350",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x354",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x35c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x364",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "apply_nested",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "address": "0x370",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x374",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x376",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    }
+  ]
+}

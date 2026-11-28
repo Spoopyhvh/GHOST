@@ -1,5 +1,31 @@
 # Native decompiler coverage
 
+## Titan paired evaluation
+
+The independent C holdout improved from 11 to 19 sample-validated reconstructions across 42 compiler variants. It executed all seven original functions for both architectures at three optimization levels. Each engine run checked all 12,138 original outputs against independent formulas. Recompiled GHOST C matched on 3,179 baseline and 5,491 candidate comparisons. The 23 remaining candidate variants expose partial results. The production inventory counted 113 opaque rows at baseline and 100 on Titan among 1,136 reachable IR rows.
+
+| Corpus and architecture | 9.2 sample-validated | Titan sample-validated | Variants |
+|---|---:|---:|---:|
+| C holdout, ARM64 | 5 | 11 | 21 |
+| C holdout, x86-64 | 6 | 8 | 21 |
+| Historical native flow, ARM64 | 10 | 10 | 15 |
+| Historical native flow, x86-64 | 10 | 10 | 15 |
+
+Four fixed seeds generated 1,600 C functions. Each was compiled for two architectures at four optimization levels. The comparison masks native returns to the smaller of the declared source return width and the engine's modeled width. A modeled low word of a 64-bit return belongs to the projection column. Each number below counts function-builds. Variants of the same source are correlated.
+
+| Architecture and engine | Full declared return matched | Low-word projection matched | Declined | Missing | Observed incorrect |
+|---|---:|---:|---:|---:|---:|
+| ARM64, 9.2 | 2,936 | 381 | 3,083 | 0 | 0 |
+| ARM64, Titan | 3,246 | 387 | 2,767 | 0 | 0 |
+| x86-64, 9.2 | 3,478 | 419 | 2,502 | 1 | 0 |
+| x86-64, Titan | 3,719 | 465 | 2,215 | 1 | 0 |
+| Total, 9.2 | 6,414 | 800 | 5,585 | 1 | 0 |
+| Total, Titan | 6,965 | 852 | 4,982 | 1 | 0 |
+
+The 551 additional full-return matches are finite tests of the emitted C against native scalar returns. The generator compares compiled machine behavior, including the behavior selected by the compiler for its C expressions. Neither side effects nor universal semantic equivalence were tested by this campaign. The 30-case historical suite exercised 1,280 original and reconstructed input comparisons per engine. The separate pinned real-world corpus found gains on one zlib source function. [Paired generated counts](verification/titan/generated-native-paired.json) · [9.2 C holdout](verification/titan/holdout-9.2.json) · [Titan C holdout](verification/titan/native-holdout-candidate.json) · [Titan IR inventory](verification/titan/native-inventory-candidate.json) · [Real-world benchmark](REAL_WORLD_BENCHMARKS.md)
+
+## Historical Operation Ascension evaluation
+
 The unchanged Operation Integrity evaluation built five owned C functions for Apple ARM64 and x86-64 at O0, O1 and O2. The 8.1 tag reconstructed 5 of 30 builds. Operation Ascension reconstructs 20. All 1,280 tested inputs for those twenty agreed with the original compiled machine functions and the independent arithmetic oracle. No modeled build failed a comparison. Ten remain partial with no whole-function statements.
 
 | Unchanged evaluation | GHOST 8.1 | GHOST 9.0 |

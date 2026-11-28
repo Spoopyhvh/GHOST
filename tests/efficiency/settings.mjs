@@ -30,7 +30,7 @@ s = await tools(["--profile", "full"]);
 assert.equal(s.names.length, 96);
 const status = JSON.parse((await s.c.callTool({ name: "ghost_get_status", arguments: {} })).content[0].text);
 assert.equal(status.data.profile, "full");
-assert.equal(status.data.server, "9.2.0");
+assert.equal(status.data.server, "10.0.0-dev.1");
 await s.c.close();
 assert.throws(() => fx.admin("efficiency-set", "mcp-profile", "everything"));
 

@@ -36,8 +36,9 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>studio.ghost.mac</string>
 <key>CFBundleName</key><string>GHOST</string>
 <key>CFBundleExecutable</key><string>GHOST</string>
-<key>CFBundleShortVersionString</key><string>9.2.0</string>
-<key>CFBundleVersion</key><string>91</string>
+<key>CFBundleShortVersionString</key><string>10.0.0</string>
+<key>CFBundleVersion</key><string>100d1</string>
+<key>CFBundleGetInfoString</key><string>Operation Titan Engineering Preview · development build</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>

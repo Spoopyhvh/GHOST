@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
-export const proofRevision = "9.1.0";
+export const proofRevision = "10.0-titan.1";
 const cli = fileURLToPath(new URL("../dist/GhostCLI", import.meta.url));
 const modes = new Set(["auto", "arm64", "x86_64", "x86", "arm", "thumb", "riscv32", "riscv64"]);
 

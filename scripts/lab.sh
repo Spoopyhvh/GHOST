@@ -3,6 +3,9 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 tests/semantics.py
 python3 tests/native_widths.py
+python3 tests/titan_arm_shifted.py
+python3 tests/titan_x86_movzx.py
+python3 tests/ascension_holdout_c.py
 node tests/proof.mjs
 node tests/intelligence.mjs
 node tests/javascript.mjs

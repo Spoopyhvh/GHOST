@@ -1,0 +1,355 @@
+{
+ "generated": "2026-11-28T22:55:37.916Z",
+ "host": "darwin-arm64",
+ "fixtures": "synthetic (tests/efficiency/fixture.mjs)",
+ "catalogs": {
+  "full": {
+   "tools": 96,
+   "bytes": 141748,
+   "modelFacingBytes": 62574,
+   "estTokens": 15644
+  },
+  "standard": {
+   "tools": 32,
+   "bytes": 46012,
+   "modelFacingBytes": 24095,
+   "estTokens": 6024
+  },
+  "compact": {
+   "tools": 8,
+   "bytes": 9506,
+   "modelFacingBytes": 8674,
+   "estTokens": 2169
+  }
+ },
+ "workloads": [
+  {
+   "id": 1,
+   "name": "Native function explanation",
+   "bDetail": "brief",
+   "A": {
+    "requests": 9,
+    "singleCopyBytes": 8068,
+    "wireBytes": 18118,
+    "estTokens": 2017,
+    "coldMs": 40.4,
+    "warmMs": 13.2
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 2115,
+    "wireBytes": 2454,
+    "estTokens": 529,
+    "coldMs": 99.6,
+    "warmMs": 2.5,
+    "warmNewSessionMs": 152.8,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 88.9,
+   "responseTokenReductionPct": 73.8,
+   "wireReductionPct": 86.5,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 2,
+   "name": "Lua function explanation",
+   "bDetail": "brief",
+   "A": {
+    "requests": 6,
+    "singleCopyBytes": 4420,
+    "wireBytes": 10190,
+    "estTokens": 1105,
+    "coldMs": 17.8,
+    "warmMs": 6.3
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 1385,
+    "wireBytes": 1602,
+    "estTokens": 347,
+    "coldMs": 4.8,
+    "warmMs": 2.2,
+    "warmNewSessionMs": 7.8,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 83.3,
+   "responseTokenReductionPct": 68.7,
+   "wireReductionPct": 84.3,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 3,
+   "name": "Multi-function analysis (3 functions)",
+   "bDetail": "standard",
+   "A": {
+    "requests": 27,
+    "singleCopyBytes": 25123,
+    "wireBytes": 56406,
+    "estTokens": 6281,
+    "coldMs": 35.6,
+    "warmMs": 35.7
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 7594,
+    "wireBytes": 8677,
+    "estTokens": 1899,
+    "coldMs": 5.8,
+    "warmMs": 4.8,
+    "warmNewSessionMs": 6,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 96.3,
+   "responseTokenReductionPct": 69.8,
+   "wireReductionPct": 84.6,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 4,
+   "name": "Binary comparison",
+   "bDetail": "brief",
+   "A": {
+    "requests": 4,
+    "singleCopyBytes": 14687,
+    "wireBytes": 32740,
+    "estTokens": 3672,
+    "coldMs": 8.4,
+    "warmMs": 7.1
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 906,
+    "wireBytes": 1089,
+    "estTokens": 227,
+    "coldMs": 4.7,
+    "warmMs": 5.8,
+    "warmNewSessionMs": 5.5,
+    "unchangedOnRepeat": true
+   },
+   "requestReductionPct": 75,
+   "responseTokenReductionPct": 93.8,
+   "wireReductionPct": 96.7,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 5,
+   "name": "Dependency tracing (calls from main, depth 2)",
+   "bDetail": "brief",
+   "A": {
+    "requests": 3,
+    "singleCopyBytes": 1934,
+    "wireBytes": 4430,
+    "estTokens": 484,
+    "coldMs": 19.2,
+    "warmMs": 17.4
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 745,
+    "wireBytes": 914,
+    "estTokens": 187,
+    "coldMs": 17.3,
+    "warmMs": 3.9,
+    "warmNewSessionMs": 8.2,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 66.7,
+   "responseTokenReductionPct": 61.5,
+   "wireReductionPct": 79.4,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 6,
+   "name": "Formal proof inspection (ident vs low_only)",
+   "bDetail": "brief",
+   "A": {
+    "requests": 3,
+    "singleCopyBytes": 1931,
+    "wireBytes": 4346,
+    "estTokens": 483,
+    "coldMs": 350.3,
+    "warmMs": 35.4
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 1625,
+    "wireBytes": 1896,
+    "estTokens": 407,
+    "coldMs": 362.6,
+    "warmMs": 31.1,
+    "warmNewSessionMs": 365.1,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 66.7,
+   "responseTokenReductionPct": 15.8,
+   "wireReductionPct": 56.4,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 7,
+   "name": "Evidence retrieval (bytes, instructions, SSA, shared record)",
+   "bDetail": "brief",
+   "A": {
+    "requests": 4,
+    "singleCopyBytes": 2423,
+    "wireBytes": 5574,
+    "estTokens": 606,
+    "coldMs": 8.4,
+    "warmMs": 4.6
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 1419,
+    "wireBytes": 1712,
+    "estTokens": 355,
+    "coldMs": 4.8,
+    "warmMs": 2.2,
+    "warmNewSessionMs": 4.2,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 75,
+   "responseTokenReductionPct": 41.4,
+   "wireReductionPct": 69.3,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 8,
+   "name": "Investigation restoration",
+   "bDetail": "brief",
+   "A": {
+    "requests": 3,
+    "singleCopyBytes": 3232,
+    "wireBytes": 7124,
+    "estTokens": 808,
+    "coldMs": 9,
+    "warmMs": 3.9
+   },
+   "B": {
+    "requests": 2,
+    "singleCopyBytes": 1757,
+    "wireBytes": 2083,
+    "estTokens": 440,
+    "coldMs": 6.3,
+    "warmMs": 4,
+    "warmNewSessionMs": 5.3,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 33.3,
+   "responseTokenReductionPct": 45.6,
+   "wireReductionPct": 70.8,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 9,
+   "name": "Repeated analysis (workload 1 again)",
+   "bDetail": "brief",
+   "A": {
+    "requests": 9,
+    "singleCopyBytes": 8068,
+    "wireBytes": 18118,
+    "estTokens": 2017,
+    "coldMs": 9.1,
+    "warmMs": 9.2
+   },
+   "B": {
+    "requests": 1,
+    "singleCopyBytes": 191,
+    "wireBytes": 282,
+    "estTokens": 48,
+    "coldMs": 2.9,
+    "warmMs": 2.6,
+    "warmNewSessionMs": 2.9,
+    "unchangedOnRepeat": true
+   },
+   "requestReductionPct": 88.9,
+   "responseTokenReductionPct": 97.6,
+   "wireReductionPct": 98.4,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  },
+  {
+   "id": 10,
+   "name": "Larger project navigation (find and explain stage_100)",
+   "bDetail": "brief",
+   "A": {
+    "requests": 14,
+    "singleCopyBytes": 42747,
+    "wireBytes": 92267,
+    "estTokens": 10687,
+    "coldMs": 13.4,
+    "warmMs": 15.7
+   },
+   "B": {
+    "requests": 2,
+    "singleCopyBytes": 4140,
+    "wireBytes": 4808,
+    "estTokens": 1035,
+    "coldMs": 9.6,
+    "warmMs": 6,
+    "warmNewSessionMs": 6.5,
+    "unchangedOnRepeat": false
+   },
+   "requestReductionPct": 85.7,
+   "responseTokenReductionPct": 90.3,
+   "wireReductionPct": 94.8,
+   "quality": {
+    "factsMissing": [],
+    "omissionMarkers": 0,
+    "truncatedFlag": false
+   }
+  }
+ ],
+ "totals": {
+  "A": {
+   "requests": 82,
+   "singleCopyBytes": 112633,
+   "estTokens": 28159,
+   "coldMs": 512
+  },
+  "B": {
+   "requests": 12,
+   "singleCopyBytes": 21877,
+   "estTokens": 5470,
+   "coldMs": 518,
+   "warmNewSessionMs": 564
+  },
+  "requestReductionPct": 85.4,
+  "responseTokenReductionPct": 80.6
+ },
+ "qualityFailures": []
+}

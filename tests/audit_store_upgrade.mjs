@@ -46,7 +46,7 @@ try {
   assert.equal(now("save", fixture), project);
   assert.equal(now("save", fixture, "auto", "0", "4096"), privateProject);
   const refreshed = parse(now("inspect", project));
-  assert.equal(refreshed.info.engineRevision, "9.1.0");
+  assert.equal(refreshed.info.engineRevision, "10.0-titan.1");
   assert.equal(refreshed.notes[0].text, "second revision");
   assert.equal(now("undo", project).length > 0, true);
   assert.equal(parse(now("inspect", project)).notes[0].text, "first revision");

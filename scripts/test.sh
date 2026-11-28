@@ -5,6 +5,10 @@ python3 tests/engine.py
 python3 tests/semantics.py
 python3 tests/corpus.py
 python3 tests/native_widths.py
+python3 tests/titan_arm_shifted.py
+python3 tests/titan_x86_movzx.py
+node tests/titan_types.mjs
+node tests/titan_memory_dependencies.mjs
 python3 tests/native_metadata.py
 node tests/native_widths_mcp.mjs
 lua_args=()
