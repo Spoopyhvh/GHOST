@@ -749,7 +749,7 @@ async function compare(ctx, a) {
       const value = await proof({ project: a.project, address: f.address, other, otherAddress: g.address,
         leftCarriers: lc.signature.inputs.map((x) => x.register ?? x.name ?? x),
         rightCarriers: rc.signature.inputs.map((x) => x.register ?? x.name ?? x), assume: [] }, left);
-      formal = { status: value.status, scope: value.scope, ...(value.projectedBits ? { projectedBits: value.projectedBits } : {}),
+      formal = { status: value.status, scope: value.scope, ...(value.analysisProjectionBits ? { analysisProjectionBits: value.analysisProjectionBits } : {}),
         counterexample: value.counterexample ?? null, diagnostics: value.diagnostics ?? [],
         provenance: value.provenanceVerification ?? null, ref: `proof:${f.address}:${g.address}`,
         kind: "formal (Z3) over the full architectural return register; not cached" };

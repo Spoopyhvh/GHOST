@@ -171,8 +171,10 @@ export function listProjects() {
 // snapshots per request, so a single entry would reparse on every call. The
 // approval check runs on every load, including when the parse is reused.
 const parsed = new Map();
+// Bounded by serialized size (parsed objects are several times larger): small
+// reports keep up to three entries, large ones keep one, as in 9.1.
 const maxParsed = 3;
-const maxParsedBytes = 192 * 1024 * 1024;
+const maxParsedBytes = 48 * 1024 * 1024;
 export function load(id) {
   const row = db
     .prepare("SELECT report_revision FROM projects WHERE approved=1 AND id=?")
