@@ -39,6 +39,18 @@ function pump() {
   }
 }
 
+// Start workers before the first request so a new client session does not
+// pay module loading on its first tool call. Idle workers hold no project data.
+export function prewarm(count = 1) {
+  for (const slot of slots.slice(0, count)) {
+    if (slot.worker || slot.busy) continue;
+    slot.solverRequests = 0;
+    slot.worker = new Worker(new URL("./ghost.mjs", import.meta.url));
+    slot.worker.unref();
+    slot.worker.once("error", () => { if (!slot.busy) slot.worker = null; });
+  }
+}
+
 export function execute(name, args, signal, info = {}) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {

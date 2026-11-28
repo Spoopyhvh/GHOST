@@ -34,7 +34,7 @@ import { createServer } from "node:http";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { z } from "zod";
 import { isMainThread, parentPort } from "node:worker_threads";
-import { execute, busyWorkers, queuedRequests } from "./workers.mjs";
+import { execute, busyWorkers, queuedRequests, prewarm } from "./workers.mjs";
 import { db, load, listProjects, storeDir } from "./store.mjs";
 
 // The MCP profile is fixed for the life of a server process: clients
@@ -722,6 +722,7 @@ if (!isMainThread) {
   process.exitCode = 1;
 } else if (process.argv.includes("--http")) {
   openSession(db, { profile, source: profileSource, transport: "http" });
+  prewarm(1);
   const token = process.env.GHOST_TOKEN;
   if (!token || token.length < 32)
     throw Error("HTTP requires GHOST_TOKEN of at least 32 characters");
@@ -758,6 +759,7 @@ if (!isMainThread) {
   );
 } else {
   openSession(db, { profile, source: profileSource, transport: "stdio" });
+  prewarm(1);
   const transport = new StdioServerTransport(process.stdin, process.stdout, {
     maxBufferSize: maxRequestBytes,
   });

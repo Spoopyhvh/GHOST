@@ -325,18 +325,11 @@ function luaCore(report, fid) {
       unreachable: (f.cfg?.nodes ?? []).filter((n) => n.reachable === false).length },
     calls, callers, consts, globals, transforms: transforms.map((t) => [t.line, t.kind ?? t.rule ?? null, t.justification ?? null]),
     source: span, bytecode: Array.isArray(f.instructions) ? f.instructions.length : null,
+    limitations: L.info?.limitations ?? [],
     pseudo: (f.pseudocode?.lines ?? []).map((l) => [l.pc ?? l.line ?? null, l.text]),
   };
 }
-function resolveLua(report, target) {
-  const L = luaOf(report);
-  if (/^f[0-9]{1,8}$/.test(target)) return target;
-  const hits = L.functions.filter((f) => f.name === target || f.name?.endsWith("." + target) || f.name?.endsWith(":" + target));
-  if (hits.length === 1) return hits[0].id;
-  if (hits.length > 1) throw Error(`Ambiguous Lua function ${target}: ${hits.map((f) => f.id).join(", ")}`);
-  throw Error("Unknown Lua function " + target);
-}
-function renderLua(ctx, report, core, share, legend) {
+function renderLua(ctx, core, share, legend) {
   const lv = { brief: { src: 30, list: 8 }, standard: { src: 120, list: 24 }, detailed: { src: 600, list: 128 } }[ctx.detail];
   const scale = (n) => Math.max(4, Math.floor(n * share));
   const out = {
@@ -350,7 +343,7 @@ function renderLua(ctx, report, core, share, legend) {
     ...(core.transforms.length ? { transforms: core.transforms } : {}),
     engine: [`${core.calls.length} call site(s): ${core.calls.filter((c) => c[3] === "unresolved").length} unresolved`],
     heur: core.calls.some((c) => c[3] === "lexical candidate") ? ["call targets marked 'lexical candidate' are resolved by lexical scope only"] : [],
-    limits: legend.codes(luaOf(report).info?.limitations ?? []),
+    limits: legend.codes(core.limitations ?? []),
   };
   if (core.bytecode !== null) {
     out.bytecode = core.bytecode;
@@ -360,6 +353,60 @@ function renderLua(ctx, report, core, share, legend) {
   out.more = ["luacfg:" + core.id, "luaconst:" + core.id];
   out.d = digestOf(out);
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Function directory: lets warm requests resolve targets without parsing the
+// report. Renamed names come from notes at request time, not from the cache.
+// ---------------------------------------------------------------------------
+function directory(ctx, id) {
+  return ctx.cache("directory", id, {}, () => {
+    const report = ctx.report(id);
+    if (report.lua) return { kind: "lua", rows: report.lua.functions.map((f) => [f.id, f.name ?? null]) };
+    return { kind: "native", rows: report.functions.map((f) => [f.address, f.end, f.name, f.demangledName ?? null]) };
+  });
+}
+function resolveFromDirectory(ctx, project, dir, target) {
+  if (dir.kind === "lua") {
+    if (/^f[0-9]{1,8}$/.test(target)) {
+      if (!dir.rows.some((r) => r[0] === target)) throw Error("Unknown Lua function " + target);
+      return target;
+    }
+    const hits = dir.rows.filter(([, n]) => n === target || n?.endsWith("." + target) || n?.endsWith(":" + target));
+    if (hits.length === 1) return hits[0][0];
+    if (hits.length > 1) throw Error(`Ambiguous Lua function ${target}: ${hits.map((h) => h[0]).join(", ")}`);
+    throw Error("Unknown Lua function " + target);
+  }
+  if (/^0x[0-9a-fA-F]{1,16}$/.test(target)) {
+    const v = BigInt(target);
+    const exact = dir.rows.find((r) => BigInt(r[0]) === v);
+    if (exact) return exact[0];
+    const inside = dir.rows.filter((r) => BigInt(r[0]) <= v && v < BigInt(r[1])).sort((x, y) => (BigInt(y[0]) > BigInt(x[0]) ? 1 : -1))[0];
+    if (inside) return inside[0];
+    throw Error("No function contains " + target);
+  }
+  const renamed = names(ctx.db, project);
+  const lower = target.toLowerCase();
+  const labels = (r) => [r[2], r[3], renamed.get(r[0])];
+  const exact = dir.rows.filter((r) => labels(r).some((n) => n && (n === target || n === "_" + target || n.toLowerCase() === lower)));
+  if (exact.length === 1) return exact[0][0];
+  if (exact.length > 1) throw Error(`Ambiguous function name ${target}: ${exact.slice(0, 4).map((r) => r[0]).join(", ")}`);
+  const partial = dir.rows.filter((r) => labels(r).some((n) => n && n.toLowerCase().includes(lower)));
+  if (partial.length === 1) return partial[0][0];
+  if (partial.length > 1) throw Error(`Ambiguous function name ${target}: ${partial.slice(0, 4).map((r) => r[2] + "@" + r[0]).join(", ")}`);
+  throw Error("Unknown function " + target);
+}
+// Direct call adjacency for call traces, cached per snapshot.
+function callGraph(ctx, id) {
+  return ctx.cache("callgraph", id, {}, () => {
+    const report = ctx.report(id);
+    const ix = indexOf(report);
+    const out = {}, inn = {}, label = {};
+    for (const [a, list] of ix.callsFrom) out[a] = list.map((x) => [x.to, x.from]);
+    for (const [a, list] of ix.callersOf) inn[a] = list.map((x) => [x.caller, x.from]);
+    for (const f of report.functions) label[f.address] = f.name;
+    return { out, inn, label };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -440,7 +487,7 @@ function overview(ctx, a) {
 }
 
 function analyze(ctx, a) {
-  const report = ctx.report(a.project);
+  const dir = directory(ctx, a.project);
   const targets = [...new Set(a.targets)].slice(0, maxTargets);
   const legend = new Legend();
   const share = 1 / Math.max(1, Math.sqrt(targets.length));
@@ -449,13 +496,17 @@ function analyze(ctx, a) {
   const errors = [];
   for (const t of targets) {
     try {
-      if (report.lua) {
-        const fid = resolveLua(report, t);
-        const core = ctx.cache("lua-fn", a.project, { fid }, () => luaCore(report, fid));
-        items.push(renderLua(ctx, report, core, share, legend));
+      // The report is parsed only when a function's analysis is not cached.
+      if (dir.kind === "lua") {
+        const fid = resolveFromDirectory(ctx, a.project, dir, t);
+        const core = ctx.cache("lua-fn", a.project, { fid }, () => luaCore(ctx.report(a.project), fid));
+        items.push(renderLua(ctx, core, share, legend));
       } else {
-        const f = resolveNative(report, ctx, a.project, t);
-        const core = ctx.cache("native-fn", a.project, { address: f.address }, () => nativeCore(report, f));
+        const address = resolveFromDirectory(ctx, a.project, dir, t);
+        const core = ctx.cache("native-fn", a.project, { address }, () => {
+          const report = ctx.report(a.project);
+          return nativeCore(report, indexOf(report).fnByAddr.get(address));
+        });
         items.push(renderNative(ctx, a.project, core, share, legend));
       }
     } catch (error) {
@@ -465,7 +516,7 @@ function analyze(ctx, a) {
   if (!items.length && errors.length) throw Error(errors.map((e) => e.join(": ")).join("; "));
   const build = (functions) => ({ format: "ghost-compact/1", tool: "analyze", rev: ctx.rev(a.project), functions,
     ...(errors.length ? { errors } : {}),
-    keys: report.lua ? { calls: "[line,name,target,confidence]", consts: "[raw,line,kind]", source: "[line,text]" }
+    keys: dir.kind === "lua" ? { calls: "[line,name,target,confidence]", consts: "[raw,line,kind]", source: "[line,text]" }
       : { calls: "[site,target,name]", callers: "[site,caller,name]", consts: "[value,firstSite]", unsup: "[legendCode,count,sites]",
         asm: "[address,instruction]", pseudo: "[address,text]" },
     categories: "engine=direct engine observation; heur=heuristic; notes=user annotations; ev=shared evidence (unverified analyst notes); unsup=unsupported/inconclusive; no formal proofs are run here",
@@ -568,13 +619,14 @@ function search(ctx, a) {
 
 // --- trace ------------------------------------------------------------------
 function trace(ctx, a) {
-  const report = ctx.report(a.project);
+  const dir = directory(ctx, a.project);
   const depth = a.depth ?? 4;
   const maxNodes = a.maxNodes ?? { brief: 24, standard: 64, detailed: 128 }[ctx.detail];
   const base = { format: "ghost-compact/1", tool: "trace", rev: ctx.rev(a.project), scope: a.scope, direction: a.direction };
-  if (report.lua) {
+  if (dir.kind === "lua") {
+    const report = ctx.report(a.project);
     const L = report.lua;
-    const fid = resolveLua(report, a.target);
+    const fid = resolveFromDirectory(ctx, a.project, dir, a.target);
     if (a.scope === "calls") {
       const seen = new Map([[fid, 0]]), queue = [fid], edges = [];
       while (queue.length && seen.size < maxNodes) {
@@ -600,17 +652,18 @@ function trace(ctx, a) {
     }
     throw Error("Lua projects support calls and variable traces");
   }
-  const f = resolveNative(report, ctx, a.project, a.target);
-  const ix = indexOf(report);
+  const root = resolveFromDirectory(ctx, a.project, dir, a.target);
   if (a.scope === "calls") {
-    const seen = new Map([[f.address, 0]]), queue = [f.address], edges = [];
+    // Served from the cached adjacency; the report is not parsed when warm.
+    const g = callGraph(ctx, a.project);
+    const seen = new Map([[root, 0]]), queue = [root], edges = [];
     let truncated = false;
     while (queue.length) {
       const cur = queue.shift();
-      if (seen.get(cur) >= depth) { if ((a.direction === "forward" ? ix.callsFrom.get(cur) : ix.callersOf.get(cur))?.length) truncated = true; continue; }
+      if (seen.get(cur) >= depth) { if ((a.direction === "forward" ? g.out[cur] : g.inn[cur])?.length) truncated = true; continue; }
       const next = a.direction === "forward"
-        ? (ix.callsFrom.get(cur) ?? []).map((x) => [x.to, [cur, x.to, x.from]])
-        : (ix.callersOf.get(cur) ?? []).map((x) => [x.caller, [x.caller, cur, x.from]]);
+        ? (g.out[cur] ?? []).map(([to, site]) => [to, [cur, to, site]])
+        : (g.inn[cur] ?? []).map(([caller, site]) => [caller, [caller, cur, site]]);
       for (const [n, e] of next) {
         edges.push(e);
         if (!seen.has(n)) {
@@ -620,11 +673,14 @@ function trace(ctx, a) {
         }
       }
     }
-    const nodes = [...seen].map(([addr, d]) => [addr, ix.fnByAddr.get(addr)?.name ?? null, d]);
-    return seal(ctx, { ...base, root: "fn:" + f.address, nodes: bounded(nodes, maxNodes), edges: bounded(edges, maxNodes * 2),
+    const nodes = [...seen].map(([addr, d]) => [addr, g.label[addr] ?? null, d]);
+    return seal(ctx, { ...base, root: "fn:" + root, nodes: bounded(nodes, maxNodes), edges: bounded(edges, maxNodes * 2),
       key: { nodes: "[function,name,depth]", edges: "[caller,callee,site]" }, truncated,
       limits: ["Direct calls only; indirect and dynamically resolved calls are excluded.", "Object files carry pending call relocations that are not edges."] }, a.known);
   }
+  const report = ctx.report(a.project);
+  const ix = indexOf(report);
+  const f = ix.fnByAddr.get(root);
   if (a.scope === "memory") {
     const m = memoryDependencies(report, f);
     return seal(ctx, { ...base, root: "fn:" + f.address, status: m.status,
