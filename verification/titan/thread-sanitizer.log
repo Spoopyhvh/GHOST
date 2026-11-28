@@ -1,0 +1,26 @@
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- The OBJCXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /Library/Developer/CommandLineTools/usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting OBJCXX compiler ABI info
+-- Detecting OBJCXX compiler ABI info - done
+-- Check for working OBJCXX compiler: /Library/Developer/CommandLineTools/usr/bin/c++ - skipped
+-- Configuring done (1.4s)
+-- Generating done (0.1s)
+-- Build files have been written to: /Users/user/Projects/GHOST-Titan/build/tsan
+[ 12%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Formats.cpp.o
+[ 37%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Analysis.cpp.o
+[ 37%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Bridge.mm.o
+[ 50%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/PE.cpp.o
+[ 62%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Semantics.mm.o
+[ 75%] Linking CXX static library libGhostCore.a
+[ 75%] Built target GhostCore
+[ 87%] Building CXX object CMakeFiles/GhostCLI.dir/Sources/GhostCLI/main.cpp.o
+[100%] Linking CXX executable GhostCLI
+ld: warning: duplicate -rpath '@executable_path' ignored
+[100%] Built target GhostCLI
+ld: warning: duplicate -rpath '@executable_path' ignored
+192 concurrent C ABI calls across six threads; identical outputs: true

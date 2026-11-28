@@ -61,6 +61,7 @@ const refPatterns = [
   ["alias", new RegExp(`^alias:(${addr})$`)],
   ["mem", new RegExp(`^mem:(${addr})$`)],
   ["layout", new RegExp(`^layout:(${addr})$`)],
+  ["signature", new RegExp(`^signature:(${addr})$`)],
   ["types", new RegExp(`^types:(${addr})$`)],
   ["ssa", new RegExp(`^ssa:(${addr})$`)],
   ["cfg", new RegExp(`^cfg:(${addr})$`)],

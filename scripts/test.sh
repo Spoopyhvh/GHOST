@@ -8,6 +8,12 @@ python3 tests/native_widths.py
 python3 tests/titan_arm_shifted.py
 python3 tests/titan_x86_movzx.py
 node tests/titan_types.mjs
+node tests/titan_layout.mjs
+node tests/titan_signatures.mjs
+node tests/titan_ssa_validation.mjs
+node tests/titan_navigation.mjs
+node tests/titan_declarations.mjs
+python3 tests/titan_failure_test.py
 node tests/titan_memory_dependencies.mjs
 python3 tests/native_metadata.py
 node tests/native_widths_mcp.mjs

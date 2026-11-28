@@ -1,0 +1,2 @@
+{"failedMigrationPreservedOriginal":true,"projects":3,"heldAfterUpgrade":2,"mcpBeforeReview":0,"keptAfterReview":1,"reapprovalBlocked":true,"oldServerDenied":true,"notesPreserved":true,"evidenceSharingPreserved":true}
+PASS 8.1 store upgraded with default-deny grants, preserved identities, notes and record-level sharing

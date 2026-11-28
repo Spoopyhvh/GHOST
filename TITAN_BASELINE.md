@@ -23,3 +23,7 @@ The 31 declined independent C variants include all six variants each of narrowin
 The Compact, Standard and Full catalogs exposed 8, 32 and 96 read tools respectively. Five writes remain opt-in. Actual model token consumption was not instrumented in this rerun. Type recovery, structures, global aliases, stripped function recall and heap effects lack labeled baseline truth in the C suite. Treat these quantities as unmeasured.
 
 [Reproduced holdout](verification/titan/holdout-9.2.json) · [Instruction inventory](verification/titan/inventory-9.2.json) · [Generated seeds](verification/titan/generated-9.2.json) · [Protocol A/B](verification/titan/mcp-9.2.json) · [Cache benchmark](verification/titan/cache-9.2.json)
+
+## Clean release-suite reproduction
+
+A separate local clone at 5a315fa completed scripts/build.sh and the entire default scripts/test.sh with exit 0. This rerun includes HTTP, the strict A/B test, the cache benchmark, relocated runtime, deep signature check and plist lint. The conditional six-interpreter Lua, Unicorn, previous-release migration and extra fuzz paths require explicit environment settings and are distinct from the default suite. This establishes a verified development base while preserving the historical release record. [Full reproduction log](verification/titan/release-9.2-reproduced.log)

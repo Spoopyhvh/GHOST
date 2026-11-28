@@ -1,3 +1,9 @@
+# GHOST Operation Titan Engineering Preview
+
+The Titan development branch adds native integer reconstruction, instruction provenance and targeted expression, stack, signature and type evidence. Build on Apple Silicon with `scripts/build.sh`, run the default release regression with `scripts/test.sh`, and package a committed development checkpoint with `scripts/package-titan-preview.sh`. The build produces `dist/GHOST.app`, `dist/GhostCLI` and `dist/GhostMCP`.
+
+[Release decision](RELEASE_READINESS.md) · [Reproduced 9.2 baseline](TITAN_BASELINE.md) · [Decompiler coverage](DECOMPILER_COVERAGE_REPORT.md) · [Real-world benchmarks](REAL_WORLD_BENCHMARKS.md)
+
 # GHOST 9.0 Operation Ascension
 
 Engineering Preview for Apple Silicon. Choose **Coverage** in a native workspace to inspect reachable IR, modeled memory and address-linked diagnostics. Use **Settings → Review legacy grants…** to review paused historical approvals and **Back up workspace…** to publish a verified local SQLite backup.

@@ -1,3 +1,11 @@
+# Operation Titan Engineering Preview
+
+The independent C suite has 23 partial variants out of 42. On three zlib modules, 50 of 56 remain partial and every sample-validated build implements the same scalar function. This limits claims about generalization. FP/SIMD states, caller-visible memory, arbitrary pointers, indirect control flow and exceptions remain important blockers.
+
+Typed expressions cover selected integer assignments. Structural verification checks the saved SSA graph. Formal comparison covers the explicitly supported return-register model. Structure observations are local to register lifetimes in reachable ARM64 blocks, and call-site evidence does not establish source arity. General interprocedural type propagation, a transactional structure-layout editor, heap recovery, stripped-image discovery validation and a general switch reconstructor remain open. The declaration editor follows the existing restricted scalar annotation schema.
+
+Paired CLI timings regressed on both profiled objects. No phase-by-phase hardware counter study, proof of complete side-effect equivalence or comparative decompiler quality result against commercial platforms is available. The build is ad hoc signed and has no Developer ID signature or notarization.
+
 # 9.1 additions (independent audit)
 
 - **Native decompiler scope.** Unless an instruction needs 64 bits, native pseudocode describes the low 32 bits of each integer value and return (`valueBits: 32`). A function returning a 64-bit value can therefore be shown with a `uint32_t` result. This is labeled in each function's `scope` field and is correct for that projection, but it is a partial reconstruction of a 64-bit function. The 9.1 differential counts it as correct within the stated projection.

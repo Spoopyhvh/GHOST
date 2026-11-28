@@ -42,3 +42,7 @@ All tools accept `detail` (`brief` default, `standard`, `detailed`) and `known` 
 `engine` = direct engine observation; `heur` = heuristic; `notes` = user annotations; `ev` = shared evidence (analyst notes, unverified); `unsup` = unsupported regions (legend codes); `limits` = scope limits (legend codes). Lists ending in `{"omitted": N, "ref": ...}` were shortened. Fetch the `ref` only if you need it.
 
 More: `references/workflows.md` (efficient recipes), `references/results.md` (fields and references), `references/troubleshooting.md`.
+
+## Titan native evidence
+
+Use the current project revision with ghost_evidence. For a function start, request `expr:` for supported typed integer assignments, `types:` for carrier and operation widths, `layout:` for observed candidate field ranges, or `signature:` for observed ABI register uses and nearby call-site writes. For a modeled stack read, use `mem:` with the instruction address for possible reaching stores. Use `alias:` with a frame access address to compare its byte interval with the other accesses. Read the returned scope and page with offset/limit. These queries operate on the saved report and do not initiate a proof.

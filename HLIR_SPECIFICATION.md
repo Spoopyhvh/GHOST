@@ -1,0 +1,9 @@
+# Typed integer assignment expressions
+
+IntegerExpression represents fixed-width input leaves, unsigned literals, casts, arithmetic, bitwise operators and bounded shifts. An input selects an operand of a validated scalar effect. Binary children must have the same width. A shift requires a literal count below that width. Supported widths for arithmetic construction are 32 and 64. A cast changes width explicitly. The renderer includes unsigned casts where a C promotion would otherwise change the operation. Bitfield extraction checks the start and width against the source width.
+
+The production printer lowers ordinary integer binary effects, extended and shifted ARM arithmetic, widening products, and supported lane extraction to this representation. Folded assignments render their computed literal while retaining the originating SSA definition. Output lines include expressionDefinition and expressionBits for these assignments. The Compact expr evidence reference resolves those fields to the instruction address, defining operation, SSA operands and emitted text. Instruction bytes remain available through the existing evidence interface.
+
+Control statements continue to use the existing region printer. Empty conditional arms may be removed when that successor is the immediate postdominator. When the taken successor is the join, the printer negates the original predicate for the remaining arm. The flat-label fallback still applies when region construction cannot cover the reachable blocks. A general typed statement tree, complete memory expressions and source-level variable types are still required for the HLIR milestone.
+
+[Expression implementation](Sources/GhostCore/IntegerExpression.hpp) · [Renderer](Sources/GhostCore/Semantics.mm) · [Independent compiled-C validation](tests/ascension_holdout_c.py)

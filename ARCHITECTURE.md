@@ -119,3 +119,11 @@ Local project bytes, derived instruction IR, saved SSA, formal results and user 
 ## Operation Ascension
 
 The native IR represents a single machine instruction with explicit value write effects. Predicate operands carry their producer family, width and architecture across joins. Byte-level local stack SSA keeps independently addressed definitions when two modeled ranges overlap. The native proof handler verifies project identity, obtains a fresh lift and compares stored evidence before translating the returned projection. Legacy grant review sits in the SQLite store and suspends delivery at its established approval gate. The one opt-in function context tool composes existing analysis and evidence readers with bounded pages. SwiftUI displays measured coverage from those same normalized records. [Native and formal model](DECOMPILER_COVERAGE_REPORT.md) · [Live access](LEGACY_GRANT_REVIEW.md)
+
+## Operation Titan native path
+
+The decoder emits absolute byte offsets and architecture-specific operand metadata. Before reconstructing a function, GhostCore compares decoded bytes to the selected original slice and validates the block partition. Scalar effects feed register and confined-memory SSA. The typed integer expression builder consumes width-tagged effect operands. Its emitted assignments retain the defining SSA ID and source address. Unsupported functions retain diagnostics.
+
+GhostIntelligence computes selected frame dependencies, alias intervals, observed object field ranges, register constraints and calling-convention observations from saved reports on demand. Compact evidence queries reuse the existing authorization and response-budget path. Formal proof replay independently re-lifts original captured bytes before translating a supported function.
+
+[Instruction evidence](LLIR_SPECIFICATION.md) · [SSA](MLIR_SPECIFICATION.md) · [Integer expressions](HLIR_SPECIFICATION.md)

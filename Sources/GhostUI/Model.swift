@@ -384,18 +384,27 @@ private struct PrivacyState: Decodable { let offline: Bool }
       log("Save the project to add annotations")
       return
     }
-    let va =
-      (kind == "name" || kind == "signature" || kind.hasPrefix("type:"))
-      ? current?.address ?? active : active
+    let functionScoped = kind == "name" || kind == "signature" || kind.hasPrefix("type:")
+    guard let va = functionScoped ? current?.address : active else {
+      log("Select a function to edit its declaration")
+      return
+    }
     Task {
-      do {
-        _ = try await run("ghost-project", ["note", id, va, kind, text])
-        let payload = try await run("ghost-project", ["inspect", id])
-        if savedID == id {
-          report = try JSONDecoder().decode(Report.self, from: payload)
-          log("Saved " + kind)
-        }
-      } catch { log(error.localizedDescription) }
+      do { try await writeNote(project: id, address: va, kind: kind, text: text) }
+      catch { log(error.localizedDescription) }
+    }
+  }
+
+  func writeNote(project: String, address: String, kind: String, text: String) async throws {
+    guard savedID == project else {
+      throw NSError(domain: "GHOST", code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The selected project changed. Reopen the editor."])
+    }
+    _ = try await run("ghost-project", ["note", project, address, kind, text])
+    let payload = try await run("ghost-project", ["inspect", project])
+    if savedID == project {
+      report = try JSONDecoder().decode(Report.self, from: payload)
+      log("Saved " + kind)
     }
   }
   func replay(_ action: String) {

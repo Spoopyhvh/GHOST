@@ -145,6 +145,8 @@ struct Preferences: View {
     WindowGroup("Research Records", id: "research", for: ResearchWindowContext.self) { $context in
       if let context { EvidenceWindow(context: context) }
     }.defaultSize(width: 940, height: 620)
+    Window("Disagreement Inspector", id: "comparison-inspector") { ComparisonInspector() }
+      .defaultSize(width: 930, height: 620)
     Settings { Preferences(studio: studio) }
   }
 }

@@ -1,3 +1,13 @@
+# Titan regression evidence
+
+The native proof gate still independently re-lifts the authorized original bytes. The current revision rejects saved reports with an older engine revision. Tests reject coherently forged IR/SSA and both forms of altered capture bytes, require native replay of supported differences, and cover the full architectural return width. No ordinary analysis request initiates a proof. The new Compact queries reuse the existing project-scoped evidence operation and its delivery-time authorization.
+
+The release gate exercised stdio and HTTP authorization, write opt-in, private evidence restrictions, live grant revocation, store migration, interrupted saves, cache integrity, proof cancellation and Unicode bundle relocation. A separate 8.1 store test exercised migration rollback, holding ambiguous grants, legacy-server denial and shared-record preservation with disposable stores.
+
+AddressSanitizer and UndefinedBehaviorSanitizer passed the native validation script. The seeded parser campaign reported zero findings over 120.5 seconds, including 1,240 native sanitizer invocations. ThreadSanitizer ran 192 concurrent C ABI calls on six threads with identical output. These are bounded experiments on specific inputs. They do not establish absence of defects.
+
+[Sanitizer suite](verification/titan/address-undefined-sanitizers.log) · [Fuzz run](verification/titan/parser-fuzz.log) · [Thread sanitizer](verification/titan/thread-sanitizer.log) · [Legacy grants](verification/titan/legacy-grants.log) · [Proof results](FORMAL_PROOF_SOUNDNESS.md)
+
 # Efficiency security regression report (GHOST 9.2)
 
 Caching, batching, evidence references, unchanged markers and persistent statistics each create new paths to project data. Every check uses disposable stores with synthetic projects; canaries (`CANARYB`, `canaryb`, `PRIVATE_FIXTURE`) mark data that must never be delivered. No real project data was used.

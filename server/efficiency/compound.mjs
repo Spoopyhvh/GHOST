@@ -1,3 +1,4 @@
+import { validateSSA } from "../../Sources/GhostIntelligence/validate-ssa.mjs";
 import { objectLayout } from "../../Sources/GhostIntelligence/layout.mjs";
 import { stackAliases } from "../../Sources/GhostIntelligence/stack-ranges.mjs";
 // GHOST 9.2 compound MCP tools.
@@ -17,6 +18,7 @@ import {
   hex, immediates, indexOf, parseRef, refPattern, revisionId, sha256,
 } from "./common.mjs";
 import { cached, cacheKey } from "./cache.mjs";
+import { signatureEvidence } from "../../Sources/GhostIntelligence/signatures.mjs";
 import { typeConstraints } from "../../Sources/GhostIntelligence/types.mjs";
 import { analyzeBehavior, memoryDependencies } from "../../Sources/GhostIntelligence/behavior.mjs";
 import { flowGraph, traceFlow } from "../../Sources/GhostIntelligence/flow.mjs";
@@ -164,7 +166,7 @@ function fit(body, budget) {
     const keep = Math.max(1, Math.floor(best.real.length / 2));
     const omitted = best.real.length - keep + (marker?.omitted ?? 0);
     best.node[best.k] = [...best.real.slice(0, keep), { omitted, ...(marker?.ref ? { ref: marker.ref } : {}) }];
-    if (best.k === "rows" && ["object-access-layout", "type-constraints", "stack-aliases", "reaching-stores", "integer-expressions"].includes(best.node.kind))
+    if (best.k === "rows" && ["abi-carrier-evidence", "object-access-layout", "type-constraints", "stack-aliases", "reaching-stores", "integer-expressions"].includes(best.node.kind))
       best.node.next = best.node.offset + keep;
   }
   if (size() > budget)
@@ -844,7 +846,7 @@ async function evidence(ctx, a) {
   for (const text of [...new Set(a.refs)].slice(0, 16)) {
     const r = parseRef(text);
     try {
-      if (["fn", "ins", "bytes", "ir", "expr", "alias", "mem", "types", "ssa", "cfg", "blk", "pseudo", "diag", "xref", "proof"].includes(r.kind) && report.lua)
+      if (["fn", "ins", "bytes", "ir", "expr", "alias", "mem", "layout", "types", "signature", "ssa", "cfg", "blk", "pseudo", "diag", "xref", "proof"].includes(r.kind) && report.lua)
         throw Error("Native reference on a Lua project");
       if (["lua", "luacfg", "luaconst", "luaop", "src"].includes(r.kind) && !report.lua)
         throw Error("Lua reference on a native project");
@@ -925,6 +927,15 @@ async function evidence(ctx, a) {
             ...page(rows) });
           break;
         }
+        case "signature": {
+          const f = ix.fnByAddr.get(hex(r.a));
+          if (!f) throw Error("No function starts at " + r.a);
+          const { rows, ...summary } = signatureEvidence(report, f, ix);
+          out.push({ ref: text, kind: "abi-carrier-evidence", function: f.address, offset, ...summary,
+            scope: "Observed callee entry uses and same-block writes before direct calls. Source types and unused arguments remain unknown.",
+            ...page(rows) });
+          break;
+        }
         case "types": {
           const f = ix.fnByAddr.get(hex(r.a));
           if (!f) throw Error("No function starts at " + r.a);
@@ -936,8 +947,13 @@ async function evidence(ctx, a) {
         }
         case "ssa": {
           const f = fnAt(r.a);
+          const validation = validateSSA(f);
+          if (validation.status === "invalid") {
+            out.push({ ref: text, kind: "ssa", function: f.address, validation, rows: [] });
+            break;
+          }
           const rows = (f.semantic?.ssa ?? []).map((x) => [x.id, x.address, x.op, x.register, x.width, x.operands, x.constant ?? null]);
-          out.push({ ref: text, kind: "ssa", function: f.address, status: f.semantic?.status ?? "legacy",
+          out.push({ ref: text, kind: "ssa", function: f.address, validation, status: f.semantic?.status ?? "legacy",
             key: "[id,address,op,register,width,operands,constant]", ...page(rows) });
           break;
         }
@@ -1195,7 +1211,7 @@ export function registerCompoundTools(tool, { z, project, db, load, operations, 
     compare: ["Compare two functions (address + otherAddress, same or other project) or two approved binaries (other only). Formal Z3 proof only when formal=true.",
       { project, other: project.optional(), address: target.optional(), otherAddress: target.optional(),
         formal: z.boolean().default(false), detail, known }, compare],
-    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, expr:, alias:, mem:, layout:, types:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, src:L, ev:, inv:, proof:). Paged.",
+    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, expr:, alias:, mem:, layout:, signature:, types:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, src:L, ev:, inv:, proof:). Paged.",
       { project, refs: z.array(z.string().regex(refPattern)).min(1).max(16), rev: z.string().max(120).optional(),
         other: project.optional(), offset: z.int().min(0).max(100000).optional(), limit: z.int().min(1).max(256).optional(), detail, known }, evidence],
     resume: ["Restore a shared investigation: objective, findings, open questions, evidence references, assumptions, revision and remaining work. Pass since (stateDigest) or checkpoint to get only changes.",

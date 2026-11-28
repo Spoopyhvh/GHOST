@@ -1,3 +1,13 @@
+# Operation Titan development checkpoint
+
+Development continues from verified 9.2 commit 5a315fa on a separate worktree. GhostCore now validates instruction evidence against the input slice, reconstructs more ARM64 integer forms and x86-64 register lanes, and emits selected assignments through a width-checked expression representation. The native report revision and dependent cache identities changed so saved analyses with old semantics can be distinguished and refreshed.
+
+Compact evidence now supports paged requests for typed expressions, carrier-width constraints, direct-call ABI observations, candidate object field accesses, reaching stack stores and concrete frame overlap. The native workspace adds stack navigation, a local declarations editor and import of paired engine-comparison evidence. Existing project notes, authorization, undo and redo remain the persistence mechanisms for analyst edits.
+
+GhostLab can preserve original and reconstructed C, object bytes, compiler flags, instruction identity, original and reduced integer inputs, expected and actual outputs on a controlled C-holdout mismatch. Bit-clearing replay retains the original discrepancy class, performs at most 128 reduction trials and publishes a content-addressed record by directory rename. Tests exercise minimization and deduplication on an intentionally divergent arithmetic expression. The corpus evaluator uses separate, hash-checked zlib sources and retains LLVM boundary comparisons. General program/source minimization and a cross-corpus failure query database remain future work.
+
+[Baseline](TITAN_BASELINE.md) · [Roadmap and integration decisions](TITAN_ROADMAP.md) · [Coverage](DECOMPILER_COVERAGE_REPORT.md) · [Real-world results](REAL_WORLD_BENCHMARKS.md) · [Verification](INDEPENDENT_VERIFICATION_REPORT.md)
+
 # GHOST 9.0 Operation Ascension
 
 The engineering preview continues the 8.1 history. The development tag and original signed archives remain recoverable. Source migrations use copies in tests. Saved project IDs continue to identify original bytes and analysis settings. The local review preserves affirmative historical records and pauses their effective sharing until reviewed.

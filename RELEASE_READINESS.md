@@ -1,3 +1,13 @@
+# Operation Titan release decision
+
+**Engineering Preview development checkpoint. The 10.0 release gate remains open.** Reconstruction improved from 11 to 19 of 42 established C variants. The separate zlib scalar subset improved from 3 to 6 of 18, below the 80% target. All 50 unmatched semantic reconstructions on the full zlib workload are reported as partial. Comparable LLVM instruction starts and text symbol agreement are measured separately.
+
+The macOS application uses an ad hoc signature. Developer ID signing and notarization have not been performed. The package script builds the application, checks its signature and relocated runtime, tests targeted evidence against the bundle, records the source commit, packages its Git ancestry and generates SHA-256 checksums. It creates a development archive without applying a final release tag.
+
+Current acceptance blockers include general memory effects and alias proofs, a complete structured typed IR, broader structure and signature inference, jump-table recovery and stripped-binary evaluation, full transactional type editing, evidence of interprocedural convergence, and performance parity. Future milestone tags remain contingent on their documented gates.
+
+[Verified reconstruction](DECOMPILER_COVERAGE_REPORT.md) · [Real-world evaluation](REAL_WORLD_BENCHMARKS.md) · [Performance](PERFORMANCE_REPORT.md) · [Known limitations](KNOWN_LIMITATIONS.md) · [Milestone gates](TITAN_ROADMAP.md)
+
 # Operation Integrity II release gate (9.1)
 
 **Decision: GHOST 9.1 remains an Engineering Preview for local research on Apple Silicon. It is not production-ready and not distribution-ready.**

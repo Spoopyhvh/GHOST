@@ -180,7 +180,7 @@ struct Inspector: View {
         if let signature = studio.report?.notes?.first(where: {
           $0.address == f.address && $0.kind == "signature"
         }) {
-          Text(signature.text).font(.caption.monospaced()).textSelection(.enabled)
+          Text("User signature  " + signature.text).font(.caption.monospaced()).textSelection(.enabled)
         }
         if let defs = f.semantic?.ssa {
           let vars = defs.filter { $0.address == studio.active }
@@ -228,20 +228,8 @@ struct Inspector: View {
           Menu("Save annotation") {
             Button("Comment") { studio.note("comment", note) }
             Button("Bookmark") { studio.note("bookmark", note) }
-            Button("Function signature") { studio.note("signature", note) }
             Button("Rename function") { studio.note("name", note) }
           }.disabled(note.isEmpty)
-        }
-        if let f = studio.current, let ssa = f.semantic?.ssa, !ssa.isEmpty {
-          Menu("Assign variable type") {
-            ForEach(Array(Set(ssa.map(\.register))).sorted(), id: \.self) { v in
-              Menu(v) {
-                ForEach(["int32_t", "uint32_t"], id: \.self) { t in
-                  Button(t) { studio.note("type:" + v, t) }
-                }
-              }
-            }
-          }
         }
         ForEach((studio.report?.notes ?? []).filter { $0.address == studio.active }, id: \.kind) {
           n in Text(n.text).font(.caption)
@@ -253,6 +241,7 @@ struct Inspector: View {
 }
 struct Workbench: View {
   @ObservedObject var studio: Studio
+  @FieldState private var declarationTarget: DeclarationTarget?
   @FieldState private var showDiff = false
   @FieldState private var showActivity = false
   @FieldState private var showEfficiency = false
@@ -281,8 +270,19 @@ struct Workbench: View {
               ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA", "Coverage"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented).padding(.horizontal, 10)
             if let f = studio.current {
-              Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
-                .font(mono).foregroundStyle(violet).padding(10)
+              HStack {
+                Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
+                  .font(mono).foregroundStyle(violet)
+                Spacer()
+                if let project = studio.savedID {
+                  Button("Edit declaration…") {
+                    declarationTarget = DeclarationTarget(project: project, function: f, notes: r.notes ?? [])
+                  }
+                }
+              }.padding(10)
+                .sheet(item: $declarationTarget) { target in
+                  DeclarationEditor(studio: studio, target: target)
+                }
             }
             if studio.tab == "Hex" {
               HexView(studio: studio)
@@ -333,6 +333,9 @@ struct Workbench: View {
                           .padding()
                       }
                     } else if studio.tab == "Pseudocode" {
+                      if let selected = studio.current {
+                        PseudocodeDeclarations(address: selected.address, notes: r.notes ?? [])
+                      }
                       ForEach(
                         Array((studio.current?.displayLines ?? []).enumerated()), id: \.offset
                       ) { row, line in
@@ -444,6 +447,9 @@ struct Workbench: View {
           Label("Efficiency", systemImage: "gauge.with.dots.needle.67percent")
         }
 
+        Button { openWindow(id: "comparison-inspector") } label: {
+          Label("Disagreement Inspector", systemImage: "square.split.2x1")
+        }
         Button(action: studio.pick) { Label("Open", systemImage: "folder") }
         Button {
           if let project = studio.savedID {
