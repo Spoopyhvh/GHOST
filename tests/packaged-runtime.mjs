@@ -113,7 +113,9 @@ try {
 
   await client.connect(transport);
   const { tools } = await client.listTools();
-  assert(tools.length >= 88 && tools.every(({ annotations }) => annotations.readOnlyHint));
+  assert(tools.length >= 96 && tools.every(({ annotations }) => annotations.readOnlyHint));
+  for (const name of ["ghost_get_cfg", "ghost_proof_compare_functions", "ghost_analyze", "ghost_batch"])
+    assert(tools.some((t) => t.name === name), name);
   const memory = await call("ghost_proof_compare_memory_effects", {
     spec: JSON.parse(readFileSync(specificationPath, "utf8")),
   });

@@ -4,6 +4,7 @@ import { installEvidence } from "./evidence.mjs";
 import { installAtlas } from "./atlas.mjs";
 import { installHistory } from "./history.mjs";
 import { installVisibilityRevision } from "./privacy.mjs";
+import { installEfficiency } from "./efficiency/stats.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   mkdirSync,
@@ -25,6 +26,7 @@ const dir =
   process.env.GHOST_STORE ||
   join(homedir(), "Library/Application Support/GHOST");
 mkdirSync(dir, { recursive: true, mode: 0o700 });
+export const storeDir = dir;
 export const db = new DatabaseSync(join(dir, "projects.sqlite3"));
 db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE;
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value INTEGER NOT NULL);
@@ -72,6 +74,7 @@ installVisibilityRevision(db);
 installGrantReview(db);
 installAtlas(db);
 installKnowledge(db);
+installEfficiency(db);
 db.exec("COMMIT");
 export function approve(
   path,
@@ -164,24 +167,39 @@ export function listProjects() {
     .prepare("SELECT id,name FROM projects WHERE approved=1 ORDER BY id")
     .all();
 }
-let cached;
+// Parsed reports, most recently used last. Compound comparisons load two
+// snapshots per request, so a single entry would reparse on every call. The
+// approval check runs on every load, including when the parse is reused.
+const parsed = new Map();
+const maxParsed = 3;
+const maxParsedBytes = 192 * 1024 * 1024;
 export function load(id) {
   const row = db
     .prepare("SELECT report_revision FROM projects WHERE approved=1 AND id=?")
     .get(id);
   if (!row) throw Error("Project unavailable or access revoked");
-  if (cached?.id !== id || cached.revision !== row.report_revision) {
+  let entry = parsed.get(id);
+  if (entry?.revision !== row.report_revision) {
     const current = db
       .prepare(
         "SELECT report, report_revision FROM projects WHERE approved=1 AND id=?",
       )
       .get(id);
     if (!current) throw Error("Project unavailable or access revoked");
-    cached = {
-      id,
+    entry = {
       revision: current.report_revision,
+      bytes: current.report.length,
       report: JSON.parse(current.report),
     };
   }
-  return cached.report;
+  parsed.delete(id);
+  parsed.set(id, entry);
+  let total = 0;
+  for (const e of parsed.values()) total += e.bytes;
+  while (parsed.size > 1 && (parsed.size > maxParsed || total > maxParsedBytes)) {
+    const [oldest, e] = parsed.entries().next().value;
+    parsed.delete(oldest);
+    total -= e.bytes;
+  }
+  return entry.report;
 }

@@ -36,7 +36,11 @@ async function exercise(client) {
     return r.structuredContent.data;
   };
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 88);
+  // 9.2 Full profile: the exact 9.1 read catalog plus the eight compound tools.
+  const catalog = JSON.parse(readFileSync("tests/efficiency/tool-catalog.json", "utf8"));
+  const names = tools.map((t) => t.name).sort();
+  assert.deepEqual(names, [...catalog.read, ...catalog.compound].sort());
+  assert.equal(tools.length, 96);
   assert(
     tools.every(
       (t) => t.annotations.readOnlyHint && t.inputSchema.type === "object",

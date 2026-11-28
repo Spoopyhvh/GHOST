@@ -38,7 +38,7 @@ def run():
             assert not answer.get('isError'),answer
             payload=answer.get('structuredContent') or json.loads(answer['content'][0]['text'])
             assert payload['data']['metrics']['blocks']==4,answer
-            assert len(entry['tools']) == 88
+            assert len(entry['tools']) == 96  # 88 legacy read tools + 8 compound (9.2 Full profile)
             subprocess.run([resources / 'ghost-project', 'revoke', project], env=env, check=True, stdout=subprocess.DEVNULL)
             rejected = request(5, 'mcpServer/tool/call', {
                 'threadId': thread, 'server': 'ghost', 'tool': 'ghost_get_binary_info',

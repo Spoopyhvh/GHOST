@@ -83,7 +83,9 @@ try {
   assert((await call("open_project", { project: id })).isError);
   admin("grant", id);
   const tools = (await c.listTools()).tools;
-  assert.equal(tools.length, 93);
+  const catalog = JSON.parse(readFileSync("tests/efficiency/tool-catalog.json", "utf8"));
+  assert.deepEqual(tools.map((t) => t.name).sort(), [...catalog.read, ...catalog.writes, ...catalog.compound].sort());
+  assert.equal(tools.length, 101);
   if (!http) {
     writeFileSync("dist/tool-schemas-with-writes.json", JSON.stringify(tools, null, 2));
   }

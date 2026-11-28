@@ -21,15 +21,21 @@ try {
   const values = { project, other: project, address: "0x0", otherAddress: "0x0", end: "0x4",
     query: "review", length: 1, text: "review", node: "f0", prefix: "review", leftCarriers: [], rightCarriers: [],
     anchor: { kind: "definition", id: "v0" }, evidenceId: randomUUID(), investigationId: randomUUID(),
-    functionId: "f0", variable: "w0", declaration: "unsigned audit(void)" };
+    functionId: "f0", variable: "w0", declaration: "unsigned audit(void)",
+    // 9.2 compound tools
+    targets: ["0x0"], target: "0x0", refs: ["fn:0x0"], ops: [{ tool: "overview", args: {} }] };
   await client.connect(new StdioClientTransport({ command: join(executable, "GhostMCP"), env }));
   const { tools } = await client.listTools();
   if (process.env.GHOST_BASELINE_SCHEMAS) {
     const reference = JSON.parse(readFileSync(process.env.GHOST_BASELINE_SCHEMAS));
-    assert.deepEqual(tools, reference);
+    // 9.2 adds compound tools; every earlier tool keeps its exact schema.
+    const added = new Set(JSON.parse(readFileSync("tests/efficiency/tool-catalog.json", "utf8")).compound);
+    assert.deepEqual(tools.filter((t) => !added.has(t.name)), reference);
   }
-  assert.equal(tools.length, 93);
-  assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 88);
+  const catalog = JSON.parse(readFileSync("tests/efficiency/tool-catalog.json", "utf8"));
+  assert.deepEqual(tools.map((t) => t.name).sort(), [...catalog.read, ...catalog.writes, ...catalog.compound].sort());
+  assert.equal(tools.length, 101);
+  assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 96);
   const call = async (name, args) => {
     try {
       const reply = await client.callTool({ name, arguments: args });
