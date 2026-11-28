@@ -5,7 +5,7 @@ import {
   parseMemorySpec,
 } from "./memory-spec.mjs";
 import { InvalidMemoryAccess, replayMemory } from "./memory-replay.mjs";
-import { proofContext } from "./runtime.mjs";
+import { withProofContext } from "./runtime.mjs";
 
 const hex = (value) => "0x" + value.toString(16);
 const scope =
@@ -160,14 +160,15 @@ function symbolic(z3, domain) {
 
 export async function compareMemory(specification) {
   const domain = parseMemorySpec(specification);
-  const z3 = await proofContext("ghost_memory");
-  const model = symbolic(z3, domain);
-  const solver = new z3.Solver();
-  try {
-    return await compareWithSolver(z3, domain, model, solver);
-  } finally {
-    solver.release();
-  }
+  return withProofContext("ghost_memory", async (z3) => {
+    const model = symbolic(z3, domain);
+    const solver = new z3.Solver();
+    try {
+      return await compareWithSolver(z3, domain, model, solver);
+    } finally {
+      solver.release();
+    }
+  });
 }
 
 async function compareWithSolver(z3, domain, model, solver) {

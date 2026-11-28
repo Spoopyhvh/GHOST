@@ -1,4 +1,4 @@
-import { proofContext } from "./runtime.mjs";
+import { withProofContext } from "./runtime.mjs";
 
 const hex = (value) => "0x" + value.toString(16);
 const binaryOps = {
@@ -143,14 +143,15 @@ function domain(z3, specification, operationFields) {
 const scope =
   "Pure fixed-width bit-vector expressions. No guest memory, native execution or host state.";
 
-export async function compareExpressions(specification) {
-  const z3 = await proofContext("ghost_proof");
-  const d = domain(z3, specification, ["left", "right"]);
-  try {
-    return await compareInDomain(d, specification);
-  } finally {
-    d.solver.release();
-  }
+export function compareExpressions(specification) {
+  return withProofContext("ghost_proof", async (z3) => {
+    const d = domain(z3, specification, ["left", "right"]);
+    try {
+      return await compareInDomain(d, specification);
+    } finally {
+      d.solver.release();
+    }
+  });
 }
 
 async function compareInDomain(d, specification) {
@@ -192,14 +193,15 @@ async function compareInDomain(d, specification) {
   return report;
 }
 
-export async function exploreDecisionTree(specification) {
-  const z3 = await proofContext("ghost_proof");
-  const d = domain(z3, specification, ["program", "strategy", "queryBudget"]);
-  try {
-    return await exploreInDomain(z3, d, specification);
-  } finally {
-    d.solver.release();
-  }
+export function exploreDecisionTree(specification) {
+  return withProofContext("ghost_proof", async (z3) => {
+    const d = domain(z3, specification, ["program", "strategy", "queryBudget"]);
+    try {
+      return await exploreInDomain(z3, d, specification);
+    } finally {
+      d.solver.release();
+    }
+  });
 }
 
 async function exploreInDomain(z3, d, specification) {

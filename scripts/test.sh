@@ -88,7 +88,8 @@ python3 tests/codex.py
 # GHOST 9.1 independent audit regressions (tests/claude_audit).
 node tests/claude_audit/proof_projection.mjs
 node tests/claude_audit/proof_tamper.mjs
-node tests/claude_audit/proof_resource_leak.mjs 400
+node tests/claude_audit/proof_resource_leak.mjs 1000
+node tests/claude_audit/proof_runtime_memory.mjs 2000
 node tests/claude_audit/mcp_authorization_sweep.mjs
 node tests/claude_audit/mcp_authorization_sweep.mjs --writes
 if [ "${GHOST_SKIP_HTTP:-0}" != 1 ]; then

@@ -1,7 +1,9 @@
-// GHOST 9.1 audit regression CA-02. A long-lived GhostMCP server must keep
+// GHOST 9.1 audit regressions CA-02 and CA-08. A long-lived GhostMCP server must keep
 // answering proof requests. Each Z3 proof context occupied ~8 MiB of WASM heap
 // that was never reclaimed, so a reused worker aborted at the 2 GiB limit
 // after roughly 250 proofs and later requests stalled until the 10 s timeout.
+// Separately, z3-solver finalizers racing a solver thread aborted the whole
+// server ("corrupted its heap memory area") in 5 of 8 bursts of 100 proofs.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +11,7 @@ import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const rounds = Number(process.argv[2] ?? 600);
+const rounds = Number(process.argv[2] ?? 1500);
 const root = resolve(process.env.GHOST_TEST_RESOURCES ?? "dist");
 const temp = mkdtempSync(join(tmpdir(), "ghost-ca02-"));
 const env = { ...process.env, GHOST_STORE: join(temp, "store"), GHOST_REQUESTS_PER_MINUTE: "10000" };
