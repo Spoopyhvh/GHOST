@@ -1,6 +1,6 @@
 # Operation Titan baseline
 
-The final local 9.2 implementation is **5a315fa3e9a8dd88a10150dafd778e1f81bcb41a** on efficiency/9.2-operation-efficiency. Tag ghost-9.2-development-base resolves to 89b4455418bf3c92f59336c43fbb73696483da1e. The 9.1 audit checkpoint cc8bb25 is an ancestor. The recoverable Titan base branch points to 5a315fa. The separate Titan worktree preserves the two original uncommitted reports.
+The final local 9.2 implementation is **5a315fa3e9a8dd88a10150dafd778e1f81bcb41a** on efficiency/9.2-operation-efficiency. The annotated tag object for ghost-9.2-development-base is 89b4455418bf3c92f59336c43fbb73696483da1e. Its target commit is cc8bb25d9eb5ac063086107d5f8122efc582391a, the same commit as ghost-9.1-operation-integrity-ii. The recoverable Titan base branch points to 5a315fa. The separate Titan worktree preserves the two original uncommitted reports.
 
 ## Release evidence
 

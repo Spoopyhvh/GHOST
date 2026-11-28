@@ -1,0 +1,31 @@
+{
+  "verification": "native accessibility controls in isolated release application",
+  "sourceUIIdentity": "413151b8cb908876bebbcc57a5598014a0987e9e0a88febd48a2ba204fcc7bf9",
+  "openedFrom": "Private saved project in Settings",
+  "initialActiveInstruction": "0x4",
+  "editorFunction": "_alpha",
+  "editorAddress": "0x0",
+  "signatureVisibleInAlphaPseudocode": true,
+  "signatureAbsentInBetaPseudocode": true,
+  "betaAddress": "0xc",
+  "undoRemovedSignature": true,
+  "redoRestoredSignature": true,
+  "editorRestoredExistingValue": true,
+  "typePickerCarrier": "x1",
+  "selectedType": "int32_t",
+  "displayedAnalystType": "int32_t x1",
+  "modeledPseudocodeDeclaration": "uint64_t x1 = in_x1;",
+  "postQuitPersistedNotes": [
+    {
+      "address": "0x0",
+      "kind": "signature",
+      "text": "uint64_t inspected_alpha(uint64_t first, uint64_t second)"
+    },
+    {
+      "address": "0x0",
+      "kind": "type:x1",
+      "text": "int32_t"
+    }
+  ],
+  "appExited": true
+}
