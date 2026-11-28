@@ -10,3 +10,7 @@ A W-result zero-extends where the surrounding model observes the full X register
 The instruction inventory counts reachable rows of IR from actual compiled functions. It does not estimate the percentage of the entire ISA covered. The zlib benchmark counts decode agreement independently of lifting.
 
 [ARM64 test](tests/titan_arm_shifted.py) · [x86-64 test](tests/titan_x86_movzx.py) · [Corpus coverage](DECOMPILER_COVERAGE_REPORT.md)
+
+### Scalar execution boundaries
+
+The C renderer supports a larger instruction set than the concrete GhostEMU scalar interpreter and the finite-domain GhostSYM explorer. Both entry points validate reachable operations before execution. On the new shifted-register, extended-register, unsigned field extraction and widening multiply operations, the CLIs exit with an unsupported-operation diagnostic. The flow evidence records each original operation and leaves the constant unknown for a variable expression. The regression exercises every new opcode through compiled machine-code fixtures, checks x86 MOVZX separately, and verifies four successful control executions. Observed totals were 36 explicit refusals and four expected control results. [Runtime boundary regression](tests/titan_runtime_boundaries.mjs)

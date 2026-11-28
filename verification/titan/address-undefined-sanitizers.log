@@ -1,29 +1,16 @@
--- The CXX compiler identification is AppleClang 21.0.0.21000401
--- The OBJCXX compiler identification is AppleClang 21.0.0.21000401
--- Detecting CXX compiler ABI info
--- Detecting CXX compiler ABI info - done
--- Check for working CXX compiler: /Library/Developer/CommandLineTools/usr/bin/c++ - skipped
--- Detecting CXX compile features
--- Detecting CXX compile features - done
--- Detecting OBJCXX compiler ABI info
--- Detecting OBJCXX compiler ABI info - done
--- Check for working OBJCXX compiler: /Library/Developer/CommandLineTools/usr/bin/c++ - skipped
--- Configuring done (0.6s)
+-- Configuring done (0.0s)
 -- Generating done (0.0s)
 -- Build files have been written to: /Users/user/Projects/GHOST-Titan/build/sanitized
-[ 37%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/PE.cpp.o
-[ 37%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Bridge.mm.o
-[ 37%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Formats.cpp.o
-[ 50%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Analysis.cpp.o
-[ 62%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Semantics.mm.o
-[ 75%] Linking CXX static library libGhostCore.a
+[ 12%] Building CXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Analysis.cpp.o
+[ 25%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Bridge.mm.o
+[ 37%] Building OBJCXX object CMakeFiles/GhostCore.dir/Sources/GhostCore/Semantics.mm.o
+[ 50%] Linking CXX static library libGhostCore.a
 [ 75%] Built target GhostCore
-[ 87%] Building CXX object CMakeFiles/GhostCLI.dir/Sources/GhostCLI/main.cpp.o
-[100%] Linking CXX executable GhostCLI
+[ 87%] Linking CXX executable GhostCLI
 ld: warning: duplicate -rpath '@executable_path' ignored
 [100%] Built target GhostCLI
 Passed Mach-O, FAT, PE, ELF, raw, CFG edges, nm symbols, decoder differential, malformed inputs and bounds
-{'arm64_fixture_bytes': 33504, 'instructions': 35, 'cold_cli_roundtrip_ms_median_10': 32.3, 'raw_input_bytes': 160000, 'capped_instructions': 32768, 'raw_cli_json_roundtrip_seconds': 1.224}
+{'arm64_fixture_bytes': 33504, 'instructions': 35, 'cold_cli_roundtrip_ms_median_10': 42.9, 'raw_input_bytes': 160000, 'capped_instructions': 32768, 'raw_cli_json_roundtrip_seconds': 1.252}
 Passed five conservative fallback regressions and 80 deterministic instruction mutations
 Passed ARM64/x86-64 joins, SSA links, loop recovery, bounded budgets and 226 native/source/reconstructed scalar comparisons
 Passed 12 Mach-O corpus variants, 278 compiler-spill, nested-loop and factorial comparisons against native source and independent expectations and matched/mismatched dSYM checks. {'arm64-O0': 2, 'arm64-O1': 3, 'arm64-O2': 1, 'x86_64-O0': 2, 'x86_64-O1': 3, 'x86_64-O2': 1}
@@ -103,3 +90,6 @@ PASS native stack widths, byte-level overlap reconstruction, 256 compiled recons
     "uninitializedRefused": true
   }
 ]
+PASS linked symbol after odd zero padding, fallthrough and nonzero-prefix refusals, disjoint linear instruction spans
+54 ARM64 routines, 6102 native comparisons, one explicit decline
+8 x86-64 MOVZX routines, 800 original/reconstructed comparisons, one memory decline

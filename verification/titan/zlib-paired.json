@@ -3,7 +3,7 @@
   "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
   "cliSHA256": {
     "baseline": "ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c",
-    "candidate": "ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6"
+    "candidate": "9b9e57fbfd8ca43ae5b6d9c7f588e6aa0b694440b51b75b33971c043a41a103c"
   },
   "rows": [
     {
@@ -684,7 +684,7 @@
         },
         "reachableIRRows": 644,
         "opaqueReachableIRRows": 68,
-        "cliWallMsIncludingJSON": 27.805792,
+        "cliWallMsIncludingJSON": 29.918583,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -1367,7 +1367,7 @@
         },
         "reachableIRRows": 644,
         "opaqueReachableIRRows": 64,
-        "cliWallMsIncludingJSON": 29.077042,
+        "cliWallMsIncludingJSON": 30.441,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -1554,7 +1554,7 @@
         },
         "reachableIRRows": 144,
         "opaqueReachableIRRows": 42,
-        "cliWallMsIncludingJSON": 13.57825,
+        "cliWallMsIncludingJSON": 14.884583,
         "subset": {
           "compressBound": {
             "status": "declined"
@@ -1733,7 +1733,7 @@
         },
         "reachableIRRows": 144,
         "opaqueReachableIRRows": 39,
-        "cliWallMsIncludingJSON": 14.486542,
+        "cliWallMsIncludingJSON": 14.545334,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -1972,7 +1972,7 @@
         },
         "reachableIRRows": 199,
         "opaqueReachableIRRows": 44,
-        "cliWallMsIncludingJSON": 15.436333,
+        "cliWallMsIncludingJSON": 16.194083,
         "subset": {}
       },
       "candidate": {
@@ -2200,7 +2200,7 @@
         },
         "reachableIRRows": 199,
         "opaqueReachableIRRows": 44,
-        "cliWallMsIncludingJSON": 15.395916,
+        "cliWallMsIncludingJSON": 16.264167,
         "subset": {}
       }
     },
@@ -2543,7 +2543,7 @@
         },
         "reachableIRRows": 306,
         "opaqueReachableIRRows": 67,
-        "cliWallMsIncludingJSON": 18.632416,
+        "cliWallMsIncludingJSON": 19.461583,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -2887,7 +2887,7 @@
         },
         "reachableIRRows": 306,
         "opaqueReachableIRRows": 58,
-        "cliWallMsIncludingJSON": 18.776417,
+        "cliWallMsIncludingJSON": 19.447625,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -3059,7 +3059,7 @@
         },
         "reachableIRRows": 129,
         "opaqueReachableIRRows": 45,
-        "cliWallMsIncludingJSON": 13.945833,
+        "cliWallMsIncludingJSON": 12.712917,
         "subset": {
           "compressBound": {
             "status": "declined"
@@ -3223,7 +3223,7 @@
         },
         "reachableIRRows": 129,
         "opaqueReachableIRRows": 42,
-        "cliWallMsIncludingJSON": 14.293541,
+        "cliWallMsIncludingJSON": 12.939791,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -3362,7 +3362,7 @@
         },
         "reachableIRRows": 99,
         "opaqueReachableIRRows": 33,
-        "cliWallMsIncludingJSON": 13.088834,
+        "cliWallMsIncludingJSON": 13.488125,
         "subset": {}
       },
       "candidate": {
@@ -3490,7 +3490,7 @@
         },
         "reachableIRRows": 99,
         "opaqueReachableIRRows": 33,
-        "cliWallMsIncludingJSON": 12.48275,
+        "cliWallMsIncludingJSON": 12.99525,
         "subset": {}
       }
     },
@@ -3831,7 +3831,7 @@
         },
         "reachableIRRows": 304,
         "opaqueReachableIRRows": 65,
-        "cliWallMsIncludingJSON": 18.290708,
+        "cliWallMsIncludingJSON": 19.598125,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -4173,7 +4173,7 @@
         },
         "reachableIRRows": 304,
         "opaqueReachableIRRows": 56,
-        "cliWallMsIncludingJSON": 18.52425,
+        "cliWallMsIncludingJSON": 19.835875,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -4345,7 +4345,7 @@
         },
         "reachableIRRows": 129,
         "opaqueReachableIRRows": 45,
-        "cliWallMsIncludingJSON": 13.32,
+        "cliWallMsIncludingJSON": 14.358459,
         "subset": {
           "compressBound": {
             "status": "declined"
@@ -4509,7 +4509,7 @@
         },
         "reachableIRRows": 129,
         "opaqueReachableIRRows": 42,
-        "cliWallMsIncludingJSON": 13.731542,
+        "cliWallMsIncludingJSON": 13.907291,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -4648,7 +4648,7 @@
         },
         "reachableIRRows": 99,
         "opaqueReachableIRRows": 33,
-        "cliWallMsIncludingJSON": 12.671084,
+        "cliWallMsIncludingJSON": 12.290583,
         "subset": {}
       },
       "candidate": {
@@ -4776,7 +4776,7 @@
         },
         "reachableIRRows": 99,
         "opaqueReachableIRRows": 33,
-        "cliWallMsIncludingJSON": 12.290292,
+        "cliWallMsIncludingJSON": 12.377875,
         "subset": {}
       }
     },
@@ -5307,7 +5307,7 @@
         },
         "reachableIRRows": 489,
         "opaqueReachableIRRows": 53,
-        "cliWallMsIncludingJSON": 27.080833,
+        "cliWallMsIncludingJSON": 27.059875,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -5839,7 +5839,7 @@
         },
         "reachableIRRows": 489,
         "opaqueReachableIRRows": 53,
-        "cliWallMsIncludingJSON": 27.723833,
+        "cliWallMsIncludingJSON": 28.77075,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -6013,7 +6013,7 @@
         },
         "reachableIRRows": 128,
         "opaqueReachableIRRows": 44,
-        "cliWallMsIncludingJSON": 13.435959,
+        "cliWallMsIncludingJSON": 15.042,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -6179,7 +6179,7 @@
         },
         "reachableIRRows": 128,
         "opaqueReachableIRRows": 44,
-        "cliWallMsIncludingJSON": 14.895375,
+        "cliWallMsIncludingJSON": 15.696667,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -6372,7 +6372,7 @@
         },
         "reachableIRRows": 152,
         "opaqueReachableIRRows": 63,
-        "cliWallMsIncludingJSON": 14.525917,
+        "cliWallMsIncludingJSON": 15.553833,
         "subset": {}
       },
       "candidate": {
@@ -6554,7 +6554,7 @@
         },
         "reachableIRRows": 152,
         "opaqueReachableIRRows": 63,
-        "cliWallMsIncludingJSON": 14.362958,
+        "cliWallMsIncludingJSON": 14.978292,
         "subset": {}
       }
     },
@@ -6933,7 +6933,7 @@
         },
         "reachableIRRows": 339,
         "opaqueReachableIRRows": 61,
-        "cliWallMsIncludingJSON": 21.278833,
+        "cliWallMsIncludingJSON": 22.464791,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -7313,7 +7313,7 @@
         },
         "reachableIRRows": 339,
         "opaqueReachableIRRows": 56,
-        "cliWallMsIncludingJSON": 21.325459,
+        "cliWallMsIncludingJSON": 22.02625,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -7522,7 +7522,7 @@
         },
         "reachableIRRows": 159,
         "opaqueReachableIRRows": 54,
-        "cliWallMsIncludingJSON": 14.457292,
+        "cliWallMsIncludingJSON": 16.128875,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -7723,7 +7723,7 @@
         },
         "reachableIRRows": 159,
         "opaqueReachableIRRows": 54,
-        "cliWallMsIncludingJSON": 15.543625,
+        "cliWallMsIncludingJSON": 17.141166,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -7876,7 +7876,7 @@
         },
         "reachableIRRows": 112,
         "opaqueReachableIRRows": 38,
-        "cliWallMsIncludingJSON": 12.645792,
+        "cliWallMsIncludingJSON": 12.44,
         "subset": {}
       },
       "candidate": {
@@ -8018,7 +8018,7 @@
         },
         "reachableIRRows": 112,
         "opaqueReachableIRRows": 38,
-        "cliWallMsIncludingJSON": 12.493541,
+        "cliWallMsIncludingJSON": 12.280791,
         "subset": {}
       }
     },
@@ -8454,7 +8454,7 @@
         },
         "reachableIRRows": 396,
         "opaqueReachableIRRows": 67,
-        "cliWallMsIncludingJSON": 22.8795,
+        "cliWallMsIncludingJSON": 24.264916,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -8891,7 +8891,7 @@
         },
         "reachableIRRows": 396,
         "opaqueReachableIRRows": 62,
-        "cliWallMsIncludingJSON": 24.749416,
+        "cliWallMsIncludingJSON": 24.377125,
         "subset": {
           "adler32_combine": {
             "status": "declined"
@@ -9102,7 +9102,7 @@
         },
         "reachableIRRows": 165,
         "opaqueReachableIRRows": 54,
-        "cliWallMsIncludingJSON": 15.245125,
+        "cliWallMsIncludingJSON": 14.783375,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -9305,7 +9305,7 @@
         },
         "reachableIRRows": 165,
         "opaqueReachableIRRows": 54,
-        "cliWallMsIncludingJSON": 15.839333,
+        "cliWallMsIncludingJSON": 16.095625,
         "subset": {
           "compressBound": {
             "status": "sample-validated",
@@ -9464,7 +9464,7 @@
         },
         "reachableIRRows": 116,
         "opaqueReachableIRRows": 38,
-        "cliWallMsIncludingJSON": 13.617834,
+        "cliWallMsIncludingJSON": 14.344625,
         "subset": {}
       },
       "candidate": {
@@ -9612,7 +9612,7 @@
         },
         "reachableIRRows": 116,
         "opaqueReachableIRRows": 38,
-        "cliWallMsIncludingJSON": 14.18225,
+        "cliWallMsIncludingJSON": 13.691875,
         "subset": {}
       }
     }

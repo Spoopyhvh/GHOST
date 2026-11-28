@@ -1,6 +1,6 @@
 # Operation Titan development checkpoint
 
-Development continues from verified 9.2 commit 5a315fa on a separate worktree. GhostCore now validates instruction evidence against the input slice, reconstructs more ARM64 integer forms and x86-64 register lanes, and emits selected assignments through a width-checked expression representation. The native report revision and dependent cache identities changed so saved analyses with old semantics can be distinguished and refreshed.
+Development continues from verified 9.2 commit 5a315fa on a separate worktree. GhostCore now validates instruction evidence against the input slice, reconstructs more ARM64 integer forms and x86-64 register lanes, and emits selected assignments through a width-checked expression representation. An x86 decoder boundary repair recovered 18 missing metadata-backed starts across twelve linked zlib builds. The native report revision and dependent cache identities changed so saved analyses with old semantics can be distinguished and refreshed.
 
 Compact evidence now supports paged requests for typed expressions, carrier-width constraints, direct-call ABI observations, candidate object field accesses, reaching stack stores and concrete frame overlap. The native workspace adds stack navigation, a local declarations editor and import of paired engine-comparison evidence. Existing project notes, authorization, undo and redo remain the persistence mechanisms for analyst edits.
 

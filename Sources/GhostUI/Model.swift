@@ -94,9 +94,6 @@ struct Project: Codable, Identifiable {
   let id, name: String
   let approved: Int
 }
-func number(_ s: String) -> UInt64? {
-  UInt64(s.lowercased().hasPrefix("0x") ? String(s.dropFirst(2)) : s, radix: 16)
-}
 func executable(_ name: String) -> URL {
   Bundle.main.resourceURL!.appendingPathComponent(name)
 }
@@ -149,7 +146,12 @@ private struct PrivacyState: Decodable { let offline: Bool }
   @Published var data = Data()
   @Published var documentName = ""
   @Published var savedID: String?
-  @Published var report: Report?
+  private var functionAddresses = FunctionAddressIndex()
+  @Published var report: Report? {
+    didSet {
+      functionAddresses = FunctionAddressIndex(report?.functions ?? []) { ($0.address, $0.end) }
+    }
+  }
   @Published var file: URL?
   @Published var active = ""
   @Published var logs: [String] = []
@@ -168,11 +170,8 @@ private struct PrivacyState: Decodable { let offline: Bool }
   private var previous: [String] = [], future: [String] = []
   private var generation = UUID(), analyzedID = "", openedMode = "auto", openedSlice = 0
   var current: Routine? {
-    guard let n = number(active) else { return nil }
-    return report?.functions.last { f in
-      guard let start = number(f.address), let end = number(f.end) else { return false }
-      return n >= start && n < end
-    }
+    guard let n = number(active), let i = functionAddresses.containing(n) else { return nil }
+    return report?.functions[i]
   }
   var instruction: Instruction? { decodedInstruction(at: active) }
   private func decodedInstruction(at address: String) -> Instruction? {

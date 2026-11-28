@@ -30,17 +30,17 @@ The archived campaign comprises 940 generated source pairs compiled under six co
 | Outcome | Archived 9.1 | Titan candidate |
 | --- | ---: | ---: |
 | Proven equivalent | 2,150 | 2,150 |
-| Proven different | 1,355 | 1,351 |
+| Proven different | 1,355 | 1,355 |
 | Unsupported translation | 1,516 | 1,484 |
 | Incompatible entry carriers | 552 | 584 |
-| Inconclusive | 67 | 71 |
+| Inconclusive | 67 | 67 |
 | Observed incorrect equivalence results | 0 | 0 |
 | Witnesses with incorrect native replay | 0 | 0 |
 
-The candidate completed 6,503,750 return-value comparisons for equivalence verdicts and independently replayed all 1,351 witnesses. These finite checks cover the generated corpus. Inconclusive outcomes include solver resource limits. Counts alone cannot identify which pairs changed status. [Candidate results by architecture, optimization and seed](verification/titan/proof-differential.json)
+The final 10.0-titan.2 CLI completed 6,503,750 return-value comparisons for equivalence verdicts and independently replayed all 1,355 witnesses. These finite checks cover the generated corpus. Inconclusive outcomes include solver resource limits. Counts alone cannot identify which pairs changed status. [Candidate results by architecture, optimization and seed](verification/titan/proof-differential.json)
 
 The Full-profile MCP gate exercised seven CA-01 comparison cases through four routes. Three native counterexamples reproduced the expected differences, including a change confined to the upper 32 bits. Five warm repeats left zero proof verdicts in the persistent analysis cache. Both partial comparisons were refused. Cancellation interrupted six of six attempts, and the next request returned the expected verdict. A concurrent burst completed 32 proofs and 32 analyses without error. [MCP gate output](verification/titan/proof-gate-3000.json)
 
-The sustained workload completed 1,500 formal comparisons, 750 analyses and 750 searches in waves of eight. All 3,000 requests succeeded with zero incorrect observed verdicts. Elapsed time was 31.2 seconds, or 96.1 mixed requests per second. MCP resident memory started at 508 MiB, peaked at a sampled 758 MiB and remained at 758 MiB after 1.5 seconds idle. The archived 9.2 run recorded 17.4 seconds and 509/750/750 MiB respectively. Concurrent compilation and verification during the candidate run preclude a controlled throughput comparison. Resident growth during this finite interval warrants longer measurement before attributing it to solver retention or declaring a plateau.
+The sustained workload completed 1,500 formal comparisons, 750 analyses and 750 searches in waves of eight. All 3,000 requests succeeded with zero incorrect observed verdicts. Elapsed time was 17.5 seconds, or 171 mixed requests per second. MCP resident memory started at 507 MiB, peaked at a sampled 757 MiB and remained at 757 MiB after 1.5 seconds idle. The archived 9.2 run recorded 17.4 seconds and 509/750/750 MiB respectively. The first Titan snapshot recorded 31.2 seconds with concurrent compilation and verification. The final run and the historical run are single observations under uncontrolled host load. Resident growth during this finite interval warrants longer measurement before attributing it to solver retention or declaring a plateau.
 
 The separate in-process CA-02/CA-08 regression completed 3,000 sequential proofs, 60 interleaved decision-tree checks and 50 concurrently submitted proofs. Process RSS was 53 MiB at startup, 223 MiB after warm-up, and 271 MiB at completion. The 48 MiB warm-to-end increase satisfied the harness's threshold of less than 128 MiB. These are three sampled measurements. [Runtime log](verification/titan/proof-runtime-3000.log)

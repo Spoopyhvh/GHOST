@@ -4,7 +4,7 @@
 
 The macOS application uses an ad hoc signature. Developer ID signing and notarization have not been performed. The package script builds the application, checks its signature and relocated runtime, tests targeted evidence against the bundle, records the source commit, packages its Git ancestry and generates SHA-256 checksums. It creates a development archive without applying a final release tag.
 
-Current acceptance blockers include general memory effects and alias proofs, a complete structured typed IR, broader structure and signature inference, jump-table recovery and stripped-binary evaluation, full transactional type editing, evidence of interprocedural convergence, and performance parity. Future milestone tags remain contingent on their documented gates.
+Current acceptance blockers include general memory effects and alias proofs, a complete structured typed IR, broader structure and signature inference, jump-table recovery and stripped-image evaluation without function-start metadata, full transactional type editing, evidence of interprocedural convergence, and performance parity. Future milestone tags remain contingent on their documented gates.
 
 [Verified reconstruction](DECOMPILER_COVERAGE_REPORT.md) · [Real-world evaluation](REAL_WORLD_BENCHMARKS.md) · [Performance](PERFORMANCE_REPORT.md) · [Known limitations](KNOWN_LIMITATIONS.md) · [Milestone gates](TITAN_ROADMAP.md)
 

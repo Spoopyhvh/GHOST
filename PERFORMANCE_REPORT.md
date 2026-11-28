@@ -107,3 +107,17 @@ Seven alternating paired desktop trials after warmup measured a click through ex
 ## Fresh native application processes
 
 Five paired launches per build used separate temporary registries. A PID-scoped AppKit/accessibility probe recorded application launch completion and the first owned, accessible window. Ten distinct PIDs were matched to their expected bundles and terminated after observation. On 8.0, median launch completion was 123.93 ms and median first-window latency was 349.18 ms (range 342.00–367.30). On the 8.1 candidate these medians were 123.03 and 363.69 ms (range 357.30–381.25 for the window). The observed first-window median was 14.51 ms higher. Normal file caches, window-server scheduling and the five-pair sample leave its cause unresolved. [Startup observations](dist/v81/desktop/startup-times.json) · [Probe](tests/audit_native_startup.swift)
+
+## Native function selection
+
+Studio now prepares numeric function ranges whenever it loads or refreshes a report. Ordered, disjoint ranges support binary search. With overlapping or unsorted ranges, the lookup uses the original last-containing-function rule over the numeric ranges in report order. Malformed, empty, and reversed ranges match no address. The existing binary lookup for decoded instructions remains in use.
+
+A release build of GHOST's own GhostUI executable supplied Mach-O UUID `1e72d0ce-9e91-3929-86c3-536244d9403c`. GhostCLI decoded it with a 16,384-instruction budget, producing 344 function entries. An optimized Swift test ran 4,096 selections, deterministically distributed across those instructions, through the previous linear implementation and the production index. Both returned identical indices for all queries. A separate 655 comparisons covered unsorted, duplicate, overlapping, malformed and half-open boundary cases, including addresses near UInt64.max.
+
+| Operation | Elapsed milliseconds |
+| --- | ---: |
+| Construct numeric range index once | 0.151 |
+| Select containing function 4,096 times by reverse linear scan | 116.495 |
+| Select containing function 4,096 times with index | 0.143 |
+
+These are in-memory lookup timings from one paired run. They exclude rendering, object-file decoding, SwiftUI redraws, and project-store I/O. The workload uses a bounded portion of the executable. [Test and build instructions](tests/titan_function_navigation.swift) · [Machine output](verification/titan/function-navigation.json)

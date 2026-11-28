@@ -36,3 +36,9 @@ python3 tests/titan_zlib.py tests/corpus/zlib-1.3.1 /absolute/path/to/9.2/GhostC
 ```
 
 The dataset covers symbol-bearing Mach-O object files. Debug metadata, stripped binaries, dynamically linked applications, other libraries, indirect-call behavior, external side effects and generalization to unseen source remain outside this measurement.
+
+## Linked and stripped follow-up
+
+Twelve further builds of the same source subset were linked with a controlled entry point, for both architectures at three optimization levels with both debug and non-debug compilation. Each binary was also stripped. The runner verifies the text-section bytes and virtual address before comparing starts against its unstripped companion. The 9.2 CLI recovered 106/124 starts and Titan recovered 124/124 in the stripped binaries. Precision against the text-symbol reference was 100% for both. Across the twelve stripped files, twelve text-associated symbols remained in the nm output, including linker symbols outside the measured interval. This dataset was used to diagnose and repair the decoder boundary issue. It is a regression dataset for that improvement.
+
+[Paired linked/stripped results](verification/titan/zlib-stripped.json) · [Reproduction script](tests/titan_stripped.py) · [Cause and applicability](CONTROL_FLOW_REPORT.md)

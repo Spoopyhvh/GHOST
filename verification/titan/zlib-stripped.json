@@ -1,0 +1,705 @@
+{
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "engines": {
+    "baseline": "ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c",
+    "candidate": "9b9e57fbfd8ca43ae5b6d9c7f588e6aa0b694440b51b75b33971c043a41a103c"
+  },
+  "rows": [
+    {
+      "architecture": "arm64",
+      "optimization": "-O0",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "-O0",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "28a65084626c2802d8584588d9b84d6c375fc5948649dadb4b426badf6b50a24",
+          "address": 4294968448,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "-O1",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "-O1",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "50da0749265f9d2633a0cb16900f2e6a36ec03177392109b9a1720f9dd9a0703",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "-O2",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "-O2",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 0,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "703d89795abdbc920ace4af74dce747879a82d325ed09538515c5a8d5aeab67a",
+          "address": 4294968448,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O0",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 8,
+          "matched": 8,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 8,
+          "matched": 8,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O0",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 8,
+          "matched": 8,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 8,
+          "matched": 8,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "3bb7ebab7b37c0f62d331f89bb2892f318776919d673a6e95324809f5874f546",
+          "address": 4294968464,
+          "reference": 11,
+          "reported": 11,
+          "matched": 11,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O1",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O1",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "d3b526fa3945ea5e8a79dcaa8f2b570bf80f44080d987f990ea026820ab8a833",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O2",
+      "debug": false,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "-O2",
+      "debug": true,
+      "remainingTextSymbols": 1,
+      "baseline": {
+        "original": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 7,
+          "matched": 7,
+          "onlyReference": [
+            "_compress2",
+            "_uncompress2",
+            "_main"
+          ],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      },
+      "candidate": {
+        "original": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        },
+        "stripped": {
+          "textSHA256": "bff3b377df032b12a7922942292acf579cd56f911dc3ca947ed778805e963998",
+          "address": 4294968464,
+          "reference": 10,
+          "reported": 10,
+          "matched": 10,
+          "onlyReference": [],
+          "onlyGhost": [],
+          "modeledAmongMatches": 1,
+          "instructionLimitReached": false
+        }
+      }
+    }
+  ]
+}

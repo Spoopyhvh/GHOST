@@ -317,14 +317,29 @@ Analysis analyze(const Image &m, unsigned limit) {
     auto p = bytes.data();
     size_t left = bytes.size();
     U va = s.va;
+    std::optional<U> trailingZero;
     while (left && a.ins.size() < limit) {
       U off = m.sliceOffset + s.offset + (s.fileSize - left);
-      if (cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
+      if ((!trailingZero || va != *trailingZero) &&
+          cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
         auto row = normalize(d, *raw, m, off);
+        // Zero fill after a return decodes in pairs on x86. An odd final
+        // zero can consume the prologue at an independently recorded start.
+        // Mark the tail byte unknown and restart at the recorded entry.
+        if (d.x86 && row.flow == "return") {
+          const auto anchor = m.starts.lower_bound(va);
+          if (anchor != m.starts.end()) {
+            const U gap = anchor->first - va;
+            if ((gap & 1) && gap < left &&
+                std::all_of(p, p + gap, [](uint8_t byte) { return byte == 0; }))
+              trailingZero = anchor->first - 1;
+          }
+        }
         if (row.direct && row.flow == "call")
           starts.emplace(row.target, "direct call");
         a.ins.push_back(std::move(row));
       } else {
+        trailingZero.reset();
         unsigned skip = std::min<size_t>(d.instructionAlignment, left);
         Str hex;
         constexpr char chars[] = "0123456789abcdef";

@@ -6,10 +6,10 @@ The proof verifier and generated-pair harnesses predate Titan. A separate verifi
 
 | Verification workload | Observed result |
 | --- | --- |
-| Four archived seeds, ARM64 and x86-64, O0/O1/O2 | 5,640 pair-builds. 2,150 equivalences received 6,503,750 full-return comparisons. All 1,351 reported differences replayed. Zero observed incorrect certificates or replay mismatches. 1,484 unsupported, 584 incompatible carriers and 71 inconclusive. |
+| Four archived seeds, ARM64 and x86-64, O0/O1/O2 | 5,640 pair-builds. 2,150 equivalences received 6,503,750 full-return comparisons. All 1,355 reported differences replayed. Zero observed incorrect certificates or replay mismatches. 1,484 unsupported, 584 incompatible carriers and 67 inconclusive. |
 | Four MCP routes for seven comparison cases | All 28 route verdicts agreed with expectations. Each available solver counterexample reproduced through independent execution. No stored proof verdicts after warm repeats. |
 | Cancellation and concurrent requests | Six cancellations followed by a successful verification. A burst of 32 comparisons and 32 analyses completed without wrong verdicts or request failures. |
-| Sustained mixed requests | 3,000 successful, zero wrong verdicts. Sampled peak and final MCP RSS 758 MiB. |
+| Sustained mixed requests | 3,000 successful, zero wrong verdicts. Sampled peak and final MCP RSS 757 MiB. |
 | In-process runtime | 3,050 proofs plus 60 decision-tree checks. Resident memory rose 48 MiB after warm-up. |
 
 Reproduce the differential on the current CLI by running one process per build. Use 180 pairs for seeds 0x91f00d, 0x91f00e, and 0x91f00f and 400 pairs for 0x91f010. Replace the final argument with each of arm64-O0, arm64-O1, arm64-O2, x86_64-O0, x86_64-O1 and x86_64-O2 and give every output its own path.

@@ -1,0 +1,3 @@
+Opened 18 comparison rows from verification/titan/zlib-paired.json
+Passed empty, disagreement, legacy, malformed and oversized comparison reports
+{"functions":344,"hits":4096,"indexConstructionMs":0.172791,"indexedLookupMs":0.16625000000000001,"instructions":16384,"legacyBoundaryChecks":655,"linearLookupMs":122.177166,"lookups":4096}

@@ -1,17 +1,17 @@
 {
-  "cliSHA256": "ab0cddfd27a5a3dd98b5ab21100f805e9480f0cdff49e3afdb7fc4bbf96da5d6",
+  "cliSHA256": "9b9e57fbfd8ca43ae5b6d9c7f588e6aa0b694440b51b75b33971c043a41a103c",
   "node": "26.13.0",
   "compiler": "Apple clang 21.0.0 (clang-2100.4.1.1)",
   "pairBuilds": 5640,
   "totals": {
-    "proven-different": 1351,
+    "proven-different": 1355,
     "not-comparable": 584,
     "proven-equivalent": 2150,
     "unsupported": 1484,
-    "inconclusive": 71
+    "inconclusive": 67
   },
   "nativeChecksPerEquivalentVerdict": 3025,
-  "nativeCounterexamplesReplayed": 1351,
+  "nativeCounterexamplesReplayed": 1355,
   "falseCertificatesObserved": 0,
   "badCounterexamples": 0,
   "runs": [
@@ -160,18 +160,18 @@
         "arm64-O0": {
           "not-comparable": 23,
           "proven-equivalent": 64,
-          "proven-different": 74,
+          "proven-different": 75,
           "unsupported": 16,
-          "inconclusive": 3,
-          "nativeChecks": 138
+          "inconclusive": 2,
+          "nativeChecks": 139
         }
       },
       "totals": {
         "not-comparable": 23,
         "proven-equivalent": 64,
-        "proven-different": 74,
+        "proven-different": 75,
         "unsupported": 16,
-        "inconclusive": 3
+        "inconclusive": 2
       },
       "falseCertificates": [],
       "badCounterexamples": []
@@ -427,17 +427,17 @@
           "unsupported": 50,
           "not-comparable": 71,
           "proven-equivalent": 131,
-          "proven-different": 142,
-          "inconclusive": 6,
-          "nativeChecks": 273
+          "proven-different": 144,
+          "inconclusive": 4,
+          "nativeChecks": 275
         }
       },
       "totals": {
         "unsupported": 50,
         "not-comparable": 71,
         "proven-equivalent": 131,
-        "proven-different": 142,
-        "inconclusive": 6
+        "proven-different": 144,
+        "inconclusive": 4
       },
       "falseCertificates": [],
       "badCounterexamples": []
@@ -449,18 +449,18 @@
         "arm64-O1": {
           "unsupported": 73,
           "proven-equivalent": 177,
-          "proven-different": 99,
+          "proven-different": 100,
           "not-comparable": 46,
-          "inconclusive": 5,
-          "nativeChecks": 276
+          "inconclusive": 4,
+          "nativeChecks": 277
         }
       },
       "totals": {
         "unsupported": 73,
         "proven-equivalent": 177,
-        "proven-different": 99,
+        "proven-different": 100,
         "not-comparable": 46,
-        "inconclusive": 5
+        "inconclusive": 4
       },
       "falseCertificates": [],
       "badCounterexamples": []
