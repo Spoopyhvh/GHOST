@@ -15,7 +15,7 @@ codesign --verify --deep --strict "$app"
 plutil -lint "$app/Contents/Info.plist"
 test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 100d1
 git archive --format=tar.gz --prefix=GHOST-Titan/ --output="$archives/source.tar.gz" HEAD
-git bundle create "$archives/history.bundle" HEAD
+git bundle create "$archives/history.bundle" HEAD --tags
 git bundle verify "$archives/history.bundle"
 cp "$code/GHOST-SBOM.cdx.json" "$archives/SBOM.cdx.json"
 git rev-parse HEAD > "$archives/REVISION"
