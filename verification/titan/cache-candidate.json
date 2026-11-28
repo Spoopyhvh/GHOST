@@ -1,0 +1,104 @@
+{
+ "generated": "2026-11-28T23:25:15.795Z",
+ "cycles": 5,
+ "libcapstoneReportBytes": 17530389,
+ "rows": [
+  {
+   "operation": "overview libcapstone",
+   "coldMs": 207.1,
+   "warmNewSessionMs": 104.3,
+   "warmSameSessionMs": 7.3,
+   "bytes": 2845,
+   "warmNewSpeedup": 2
+  },
+  {
+   "operation": "analyze 8 libcapstone functions",
+   "coldMs": 27,
+   "warmNewSessionMs": 19.7,
+   "warmSameSessionMs": 13.1,
+   "bytes": 9338,
+   "warmNewSpeedup": 1.4
+  },
+  {
+   "operation": "trace calls depth 3 libcapstone",
+   "coldMs": 16.6,
+   "warmNewSessionMs": 16.4,
+   "warmSameSessionMs": 12.5,
+   "bytes": 532,
+   "warmNewSpeedup": 1
+  },
+  {
+   "operation": "search all projects 'cs_'",
+   "coldMs": 73,
+   "warmNewSessionMs": 37.7,
+   "warmSameSessionMs": 28.5,
+   "bytes": 1535,
+   "warmNewSpeedup": 1.9
+  },
+  {
+   "operation": "analyze 8 synthetic functions",
+   "coldMs": 21.8,
+   "warmNewSessionMs": 11.8,
+   "warmSameSessionMs": 8.9,
+   "bytes": 10130,
+   "warmNewSpeedup": 1.8
+  },
+  {
+   "operation": "compare synthetic v1/v2 binaries",
+   "coldMs": 3.1,
+   "warmNewSessionMs": 3.4,
+   "warmSameSessionMs": 1.7,
+   "bytes": 920,
+   "warmNewSpeedup": 0.9
+  }
+ ],
+ "totals": {
+  "coldMs": 349,
+  "warmNewSessionMs": 193,
+  "warmSameSessionMs": 72
+ },
+ "cache": {
+  "entries": 26,
+  "valueBytes": 994719,
+  "fileBytes": 1044480,
+  "kinds": [
+   {
+    "kind": "callgraph",
+    "entries": 1,
+    "bytes": 156729
+   },
+   {
+    "kind": "compare-binaries",
+    "entries": 1,
+    "bytes": 269
+   },
+   {
+    "kind": "directory",
+    "entries": 2,
+    "bytes": 20936
+   },
+   {
+    "kind": "native-fn",
+    "entries": 16,
+    "bytes": 85122
+   },
+   {
+    "kind": "overview",
+    "entries": 1,
+    "bytes": 13598
+   },
+   {
+    "kind": "search-index",
+    "entries": 5,
+    "bytes": 718065
+   }
+  ],
+  "cumulative": {
+   "hits": 26,
+   "misses": 26,
+   "stores": 26,
+   "evictions": 0,
+   "corrupt": 0
+  }
+ }
+}

@@ -14,3 +14,5 @@ The same deterministic A/B harness ran against release fixtures and clean synthe
 The extra evidence references increased the Compact catalog by 220 bytes and the measured workflow responses by 60 bytes. Actual Codex input token usage was unavailable. The measurements include a changed host workload, so the latency differences in these files cannot establish a speedup. Function analysis retains a concise default and deeper evidence is requested through the existing paged ghost_evidence interface.
 
 [9.2 protocol run](verification/titan/mcp-9.2.json) · [Titan protocol run](verification/titan/mcp-candidate.json) · [Paired engine performance](PERFORMANCE_REPORT.md)
+
+The final integration gate also ran the six-workload persistent-cache benchmark. Cold, fresh-server warm and same-server warm observations and response sizes are recorded per request. [Final cache run](verification/titan/cache-candidate.json)
