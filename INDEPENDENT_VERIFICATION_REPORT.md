@@ -21,3 +21,5 @@ node tests/claude_audit/proof_runtime_memory.mjs 3000
 ```
 
 The first MCP gate attempt encountered a sandbox denial when sampling the test server with ps. The authorized rerun sampled the actual process and exited successfully. Timings include host contention from other release work. Performance parity and long-term memory stability require separate controlled measurements. [Scope and lifecycle detail](FORMAL_PROOF_SOUNDNESS.md) · [Generated results and CLI digest](verification/titan/proof-differential.json) · [MCP results](verification/titan/proof-gate-3000.json) · [Runtime output](verification/titan/proof-runtime-3000.log)
+
+A separate reviewer checked all 198 typed expression annotations in a 400-function workload against their SSA ID, instruction and width. The current GhostEMU and GhostSYM entry points reject the newly lifted operations outside their supported domains. A regression exercises 36 refusals, four supported controls and the corresponding evidence rows. [Consumer boundary regression](tests/titan_runtime_boundaries.mjs)

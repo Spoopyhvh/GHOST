@@ -12,6 +12,7 @@ node tests/titan_layout.mjs
 node tests/titan_signatures.mjs
 node tests/titan_ssa_validation.mjs
 node tests/titan_navigation.mjs
+node tests/titan_runtime_boundaries.mjs
 node tests/titan_declarations.mjs
 python3 tests/titan_failure_test.py
 node tests/titan_memory_dependencies.mjs
