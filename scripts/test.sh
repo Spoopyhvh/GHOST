@@ -85,6 +85,29 @@ python3 -I tests/trace_fixture_identity.py
 node tests/audit_mcp.mjs
 python3 tests/legacy.py
 python3 tests/codex.py
+# GHOST 9.1 independent audit regressions (tests/claude_audit).
+node tests/claude_audit/proof_projection.mjs
+node tests/claude_audit/proof_tamper.mjs
+node tests/claude_audit/proof_resource_leak.mjs 400
+node tests/claude_audit/mcp_authorization_sweep.mjs
+node tests/claude_audit/mcp_authorization_sweep.mjs --writes
+if [ "${GHOST_SKIP_HTTP:-0}" != 1 ]; then
+  node tests/claude_audit/mcp_authorization_sweep.mjs --http --writes
+fi
+python3 tests/claude_audit/native_differential.py --count 60
+for build in arm64-O1 x86_64-O0; do
+  node tests/claude_audit/proof_differential.mjs 0x91f00d 60 - "$build"
+done
+if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then
+  node tests/claude_audit/lua_simplify_differential.mjs 0x10a5eed 30
+fi
+if [ -n "${GHOST_BASELINE_ROOT:-}" ]; then
+  node tests/claude_audit/legacy_store_migration.mjs
+fi
+if [ -n "${GHOST_AUDIT_FUZZ_SECONDS:-}" ]; then
+  python3 tests/claude_audit/parser_fuzz.py --seconds "$GHOST_AUDIT_FUZZ_SECONDS" \
+    --cli build/claude-asan/GhostCLI --findings build/claude-fuzz-findings
+fi
 dist/GHOST.app/Contents/Resources/ghost-node tests/packaged-runtime.mjs
 codesign --verify --deep --strict dist/GHOST.app
 plutil -lint dist/GHOST.app/Contents/Info.plist

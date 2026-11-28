@@ -1,3 +1,13 @@
+# 9.1 additions (independent audit)
+
+- **Native decompiler scope.** Unless an instruction needs 64 bits, native pseudocode describes the low 32 bits of each integer value and return (`valueBits: 32`). A function returning a 64-bit value can therefore be shown with a `uint32_t` result. This is labeled in each function's `scope` field and is correct for that projection, but it is a partial reconstruction of a 64-bit function. The 9.1 differential counts it as correct within the stated projection.
+- **Native proofs** now compare the full architectural return register. Native reports saved by 9.0 (engine revision 9.0.0) must be saved again before `ghost_proof_compare_functions` accepts them. Other tools continue to read them.
+- **Proof workers** retire after 32 solver requests to bound Z3 memory. A request that lands on a retiring worker pays one worker start (typically well under a second).
+- **Lua simplification** can change the wording of a runtime error message: folding an operand removes the variable or field name Lua prints (for example `field 'k3'`). The error, its line and all values and side effects are unchanged.
+- **Debugger.** `Sources/GhostTrace/fixture.py` drives system LLDB against one SHA-256-pinned bundled fixture. It is a development test, not a product debugger. There is no debugger UI, MCP tool or arbitrary-target launch.
+- **Guest execution** is restricted Unicorn emulation of admitted straight-line arithmetic leaves (no branches, calls or syscalls). It is not executable or operating-system emulation.
+- **ChatGPT** live use still requires workspace permission for custom MCP servers, Platform `Tunnels Read + Use`, a provisioned tunnel and `tunnel-client`. No live ChatGPT call was made in the 9.1 audit.
+
 # 9.0 operating limits
 
 - Native analysis did not fully model ten of the original thirty builds. The successes project returns and confined frame effects. External aliasing, globals, FP/SIMD, arbitrary calls, recursion and jump tables can remain partial. Structured flow may fall back to labels. Integer carriers and type or signature notes do not establish original source declarations. [Native coverage](DECOMPILER_COVERAGE_REPORT.md)
@@ -21,9 +31,9 @@
 ## GHOST 8.0 engineering preview
 
 - The pinned image lab executes freshly compiled freestanding Mach-O images for the repository's own fixture. General user-supplied guest execution, relocation application, host or OS services, and remote execution remain outside the shipped workflow.
-- The native stack model proves disjoint, initialized, aligned four- and eight-byte objects in supported leaf frames. Overlapping slices and nonlocal memory remain partial. Native proofs compare a supported straight-line return projection. The finite-array solver remains a separate authored specification model.
+- The native stack model proves disjoint, initialized, aligned four- and eight-byte objects in supported leaf frames. Overlapping slices and nonlocal memory remain partial. Native proofs compare a supported straight-line return value over the full architectural return register (64 bits on ARM64 and x86-64, since 9.1). The finite-array solver remains a separate authored specification model.
 - The Lua layer records supported capture lifetimes and open tuples, with conservative fallbacks for malformed or ambiguous flow. Cleanup, open table append, general dispatch and Luau remain open.
-- Apple LLDB resolved the local debug fixture breakpoint. The host could not pause the process. Debugger UI and live workflow remain incomplete.
+- The fixed LLDB development script (one SHA-256-pinned owned fixture) reached its breakpoint and watchpoint, stepped, read registers and exited cleanly in the 9.1 audit. It is a test harness, not a product feature: there is no debugger UI, MCP tool or arbitrary-target launch.
 - The signed app bundles Node for the supported architecture. The 14.0 deployment target was verified from load commands. Clean startup and tool execution ran on macOS 27.2.1. Other macOS versions and notarization remain unverified.
 - Local signed packaging and protocol verification succeeded. Live ChatGPT testing needs an authorized tunnel configuration and account workspace approval.
 - Benchmarks cover a small held-out corpus of compiler-controlled objects. Results do not characterize general correctness, function-matching accuracy or large-project resource use.

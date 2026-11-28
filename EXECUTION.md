@@ -54,7 +54,7 @@ The local harness requires explicit launch permission and Apple Command Line Too
 python3 -I Sources/GhostTrace/fixture.py --launch-fixture
 ~~~
 
-The recorded verification reached an LLDB source breakpoint definition and macOS rejected pausing the launched process. Live stepping and watchpoints remain unverified. The harness changes no system debugger authorization settings. [Apple LLDB tutorial](https://lldb.llvm.org/use/tutorial.html)
+An earlier 8.x recording reached only the breakpoint definition because the managed environment refused to pause the process. With ordinary local debug authorization (9.0 and the 9.1 audit rerun) the script reached the breakpoint and watchpoint (observed value 22 for input 5), stepped and exited with status 0. The harness changes no system debugger authorization settings. [Apple LLDB tutorial](https://lldb.llvm.org/use/tutorial.html)
 
 ### Operation Integrity debugging verification
 

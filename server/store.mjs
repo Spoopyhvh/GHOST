@@ -109,7 +109,7 @@ export function approve(
     .update(bytes)
     .digest("hex");
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
-  const revision = "9.0.0";
+  const revision = "9.1.0";
   if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db

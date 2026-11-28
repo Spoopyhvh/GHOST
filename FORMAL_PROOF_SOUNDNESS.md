@@ -1,5 +1,12 @@
 # Formal proof soundness
 
+## 9.1 return-register scope
+
+A native certificate now concerns the whole architectural return register: 64 bits on ARM64 and x86-64, 32 bits on IA-32. When GhostCore analyzed a function in its low 32-bit projection, the translator widens it soundly: every accepted 32-bit write zero-extends on both 64-bit ISAs, and an entry register that reaches the return unchanged keeps all 64 bits. A 32-bit and a 64-bit analysis of the same carrier can therefore be compared. Before 9.1 the translator compared only the projected low word and certified different 64-bit functions as equivalent (audit finding CA-01). The result now reports `analysisProjectionBits` for each side and states the register width in `scope`.
+
+The provenance gate below is unchanged and was retested: coherently forged IR/SSA and altered stored bytes (with or without an updated digest) are refused. See [FORMAL_PROOF_AUDIT](FORMAL_PROOF_AUDIT.md).
+
+
 GHOST 9.0 binds native MCP proofs to the original approved capture. The handler reads the immutable saved bytes under a live grant, verifies the source digest, and recomputes the project ID using its format mode, slice and instruction budget. The bundled GhostCLI re-lifts the bytes under a bounded child-process deadline. The selected function interval must identify one executable section. Version, addresses, operations, widths, ordered arguments, definitions and use relationships must agree with the saved evidence. The translator also independently checks the return definition actually reaches the modeled return. Any disagreement produces an unsupported result. Final project and visibility checks still apply before delivery.
 
 Both operands need analysis from the current producer. Older reports remain readable. Save intact original bytes using the existing analysis settings to refresh derived evidence. This keeps the existing project identity, annotations and research records. When using a previously reviewed grant, reanalysis can keep its current state. [Grant review](LEGACY_GRANT_REVIEW.md)

@@ -4,7 +4,7 @@ For the 9.0 transport results, packaged launcher and the remaining private ChatG
 
 ## GHOST 9.0
 
-On this Mac use /Users/user/Projects/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP. Inside an installed copy use its Contents/Resources/GhostMCP launcher. The archive includes an example Codex configuration for the verified bundle. For one paginated function investigation call, append --function-context after the launcher in your client configuration. Discovery then includes ghost_get_function_context.
+From a development checkout use dist/GHOST.app/Contents/Resources/GhostMCP (as an absolute path in client configuration). Inside an installed copy use its Contents/Resources/GhostMCP launcher. The archive includes an example Codex configuration for the verified bundle. For one paginated function investigation call, append --function-context after the launcher in your client configuration. Discovery then includes ghost_get_function_context.
 
 **Settings → Review legacy grants…** pauses historical grants with unknown origin at migration. Review them locally and explicitly keep individual entries before offering their projects to a connected client. Separate sharing decisions apply to evidence and investigations. [Grant review](LEGACY_GRANT_REVIEW.md) · [Function context tool](FUNCTION_CONTEXT.md)
 
@@ -24,7 +24,7 @@ Copy the resulting 64-character ID. To withdraw access while retaining the proje
 The generated configuration is [dist/codex.toml](dist/codex.toml). This installation's local command is shown below. Run the add command once, then start a new Codex session.
 
 ~~~sh
-codex mcp add ghost -- /Users/user/Projects/GHOST/dist/GhostMCP
+codex mcp add ghost -- /path/to/GHOST/dist/GhostMCP
 codex mcp get ghost
 ~~~
 
@@ -57,7 +57,7 @@ Private offline mode blocks both transports in its selected workspace. The MCP A
 ~~~sh
 tunnel-client init --sample sample_mcp_stdio_local --profile ghost \
   --tunnel-id "$TUNNEL_ID" \
-  --mcp-command "/Users/user/Projects/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP"
+  --mcp-command "/path/to/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP"
 tunnel-client doctor --profile ghost --explain
 tunnel-client run --profile ghost
 ~~~
@@ -79,7 +79,7 @@ The tunnel makes an outbound connection and works while GHOST.app is closed. Pla
 In GHOST Settings, enable MCP, choose HTTP, enter a bearer credential of at least 32 characters and start the server. The default endpoint is **http://127.0.0.1:47831/mcp**. The Keychain buttons explicitly save and retrieve the credential. For headless operation, supply **GHOST_TOKEN** from a secret manager and start:
 
 ~~~sh
-/Users/user/Projects/GHOST/dist/GhostMCP --http
+/path/to/GHOST/dist/GhostMCP --http
 ~~~
 
 Configure an HTTP MCP client to send an Authorization header with the Bearer scheme. Use GHOST_PORT to select another loopback port. Use GHOST_REQUESTS_PER_MINUTE for a tool/resource call budget between 1 and 10,000. The default is 600. Set GHOST_WRITES=1 at startup only for clients authorized to change project annotations. Stop the headless process to rotate its token. A tunnel using the documented stdio profile avoids a second credential at the local HTTP hop.

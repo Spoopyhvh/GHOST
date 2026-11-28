@@ -25,7 +25,7 @@ try {
   assert.equal(now("save", fixture), id);
   assert.equal(now("save", privateFile), privateId);
   const refreshed = JSON.parse(now("inspect", id));
-  assert.equal(refreshed.info.engineRevision, "9.0.0");
+  assert.equal(refreshed.info.engineRevision, "9.1.0");
   assert.equal(refreshed.notes.find((row) => row.address === entry).text, "retained review");
   assert.deepEqual(JSON.parse(now("list")), []);
   assert.deepEqual(JSON.parse(now("grant-review")).items.map((row) => row.id), [id]);

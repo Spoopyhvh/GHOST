@@ -1,6 +1,6 @@
 export function engineCapabilities() {
   return {
-    release: "9.0.0",
+    release: "9.1.0",
     nativeFormats: ["Mach-O 64", "FAT Mach-O", "ELF64", "PE32", "PE32+", "Raw"],
     architectures: [
       { name: "arm64", coverage: "bounded integer and aligned stack-slot lift with decoding" },
