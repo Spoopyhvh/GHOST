@@ -16,6 +16,10 @@ for (const arch of ["arm64", "x64"]) {
   const damaged = structuredClone(joined);
   const phi = damaged.semantic.ssa.find((d) => d.op === "phi" &&
     d.operands.length === 2 && d.operands[0] !== d.operands[1]);
+  const producer = phi.operands[0];
+  phi.operands[0] = "#0";
+  assert.match(validateSSA(damaged).reason, /missing SSA input/);
+  phi.operands[0] = producer;
   phi.predecessors.reverse();
   assert.equal(validateSSA(damaged).status, "invalid");
   phi.predecessors[0] = phi.predecessors[1];

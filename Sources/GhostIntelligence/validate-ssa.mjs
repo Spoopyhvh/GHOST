@@ -87,7 +87,12 @@ export function validateSSA(fn) {
     }
     for (const [i, operand] of d.operands.entries()) {
       if (typeof operand !== "string") return invalid("Invalid SSA operand.", d.address);
-      if (/^#[0-9]+$/.test(operand)) continue;
+      if (operand.startsWith("#")) {
+        if (phi || !/^#(?:0|[1-9][0-9]{0,19})$/.test(operand) ||
+            BigInt(operand.slice(1)) > 0xffffffffffffffffn)
+          return invalid("Invalid literal or missing SSA input on a phi edge.", d.address);
+        continue;
+      }
       const source = defs.get(operand), label = d.predecessors[i];
       if (!source || (phi && (source.d.register !== d.register || source.d.width !== d.width)))
         return invalid("Missing SSA definition or incompatible phi input.", d.address);
