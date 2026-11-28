@@ -1,0 +1,3795 @@
++ set -eu
+++ dirname scripts/test.sh
++ cd scripts/..
++ python3 tests/engine.py
+Passed Mach-O, FAT, PE, ELF, raw, CFG edges, nm symbols, decoder differential, malformed inputs and bounds
+{'arm64_fixture_bytes': 33504, 'instructions': 35, 'cold_cli_roundtrip_ms_median_10': 9.96, 'raw_input_bytes': 160000, 'capped_instructions': 32768, 'raw_cli_json_roundtrip_seconds': 0.772}
++ python3 tests/semantics.py
+Passed five conservative fallback regressions and 80 deterministic instruction mutations
+Passed ARM64/x86-64 joins, SSA links, loop recovery, bounded budgets and 226 native/source/reconstructed scalar comparisons
++ python3 tests/corpus.py
+Passed 12 Mach-O corpus variants, 278 compiler-spill, nested-loop and factorial comparisons against native source and independent expectations and matched/mismatched dSYM checks. {'arm64-O0': 2, 'arm64-O1': 3, 'arm64-O2': 1, 'x86_64-O0': 2, 'x86_64-O1': 3, 'x86_64-O2': 1}
++ python3 tests/native_widths.py
+PASS arm64 648 machine/reconstructed/expected comparisons
+PASS x86_64 648 machine/reconstructed/expected comparisons
+PASS exact 64-bit constants, provenance, phi, mixed flag diagnostics and Itanium symbol demangling
++ python3 tests/titan_arm_shifted.py
+54 ARM64 routines, 6102 native comparisons, one explicit decline
++ python3 tests/titan_x86_movzx.py
+8 x86-64 MOVZX routines, 800 original/reconstructed comparisons, one memory decline
++ python3 tests/titan_padding_discovery.py
+PASS linked symbol after odd zero padding, fallthrough and nonzero-prefix refusals, disjoint linear instruction spans
++ node tests/titan_types.mjs
+{"time":"2026-11-28T23:20:37.044Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.048Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.050Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.051Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.054Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.056Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.057Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.059Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.060Z","tool":"evidence","status":"ok"}
+Passed production SSA bit widths, mixed interpretations, uncertainty, malformed reports and Compact MCP paging
++ node tests/titan_layout.mjs
+{"time":"2026-11-28T23:20:37.632Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.636Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:37.637Z","tool":"evidence","status":"ok"}
+Validated ARM64 byte, word and doubleword source fields, subregister and self-load lifetimes, call, writeback and block barriers, missing evidence and paged Compact retrieval.
++ node tests/titan_signatures.mjs
+{"time":"2026-11-28T23:20:38.088Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.092Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.094Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.095Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.097Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.237Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.239Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.241Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.242Z","tool":"evidence","status":"ok"}
+{"time":"2026-11-28T23:20:38.244Z","tool":"evidence","status":"ok"}
+PASS 2 linked binaries, 6 direct sites, W/E zero-extension widths, last writes, opaque/partial/CFG barriers, malformed evidence, Compact paging
++ node tests/titan_ssa_validation.mjs
+Passed cross-ISA SSA dominance, phi edge coverage and swapped predecessor regression
++ node tests/titan_navigation.mjs
+{"time":"2026-11-28T23:20:38.858Z","tool":"evidence","status":"ok"}
+Passed original byte offsets, expression navigation, validated SSA, byte reaching stores and alias references
++ node tests/titan_runtime_boundaries.mjs
+PASS 36 explicit GhostEMU/GhostSYM refusals, four supported control executions, original operation preserved in flow evidence
++ node tests/titan_declarations.mjs
+PASS private project declaration and variable edits, function anchoring, invalid writes, three undo/redo steps, unchanged engine evidence
++ scripts/titan-desktop-tests.sh
+Opened 18 comparison rows from verification/titan/zlib-paired.json
+Passed empty, disagreement, legacy, malformed and oversized comparison reports
+{"functions":344,"hits":4096,"indexConstructionMs":0.16079199999999999,"indexedLookupMs":0.140542,"instructions":16384,"legacyBoundaryChecks":655,"linearLookupMs":114.068,"lookups":4096}
++ python3 tests/titan_failure_test.py
+Passed input minimization, native replay, atomic record publication and repeat deduplication
++ node tests/titan_memory_dependencies.mjs
+arm64 passed overlapping bytes, join roots, shared predecessors, cycles, malformed SSA and partial coverage
+x86_64 passed overlapping bytes, join roots, shared predecessors, cycles, malformed SSA and partial coverage
++ python3 tests/native_metadata.py
+PASS Objective-C selectors/class-name byte offsets, universal slices, Swift types, unwind sections and chained-fixups headers
++ node tests/native_widths_mcp.mjs
+{"time":"2026-11-28T23:20:54.977Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:20:54.979Z","tool":"get_ssa","status":"ok"}
+{"time":"2026-11-28T23:20:54.982Z","tool":"get_function_signature","status":"ok"}
+{"time":"2026-11-28T23:20:54.984Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:20:54.985Z","tool":"decompile","status":"ok"}
+PASS authorized 64-bit SSA, constants, signatures, types and decompile over MCP
+ld: warning: ignoring duplicate libraries: '-lobjc'
+{"time":"2026-11-28T23:20:55.253Z","tool":"get_native_metadata","status":"ok"}
+{"time":"2026-11-28T23:20:55.255Z","tool":"get_native_metadata","status":"ok"}
+PASS native metadata schema, pagination, selector evidence and live revocation over MCP
++ lua_args=()
++ '[' -n '' ']'
++ node tests/lua_source.mjs
+Passed 120 seeded source mutations and parser provenance checks
+{"suite":"GhostLua source","sourceProfiles":5,"corpusBytes":986,"benchmarkBytes":6190,"benchmarkMedianMs":8.56}
++ node tests/lua-bytecode.mjs
+GhostLua: 18 compiler chunks, 4666 truncated prefixes, 600 seeded mutations, 0 live compiler listing comparisons.
+GhostLua: fixed calls and tail calls, open tuples, variadic slots and 5.4 table stores verified
++ node tests/lua-lexical-mcp.mjs
+{"time":"2026-11-28T23:20:56.469Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:20:56.472Z","tool":"lua_get_cfg","status":"ok"}
+{"time":"2026-11-28T23:20:56.474Z","tool":"lua_disassemble","status":"ok"}
+{"time":"2026-11-28T23:20:56.476Z","tool":"lua_decompile","status":"ok"}
+{"transport":"stdio","delivered":["lua_list_functions","lua_get_cfg","lua_disassemble","lua_decompile"],"privateDenied":true,"revokedDenied":true}
++ node tests/lua-reconstruction.mjs
+{
+  "counts": {
+    "supported": 72,
+    "partial": 6,
+    "unsupported": 1,
+    "incorrect": 0
+  },
+  "cases": [
+    {
+      "dialect": "lua-5.1.5",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.0",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.1",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.1.5",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.0",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.1",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "Luau",
+      "fixture": "unsupported-chunk-format",
+      "supported": 0,
+      "partial": 0,
+      "unsupported": 1,
+      "incorrect": 0
+    }
+  ],
+  "checkedWithRuntime": 0
+}
++ node tests/lua_correlate.mjs
+Passed six debug-enabled Lua source/chunk correlations and stripped, mismatch, ambiguity and paging checks
++ node tests/scalar-exec.mjs
+Passed scalar state transitions, wrapping, 64-bit traces, checkpoints, breakpoints, 6 finite-domain cases, bounded loops and extension schema
++ node tests/scalar-native-effects.mjs
+[
+  {
+    "arch": "arm64",
+    "modeledFunctions": 9,
+    "machineComparisons": 1331,
+    "unknownOrMalformedDeclined": 6,
+    "checkpointReplay": true,
+    "flagExpressionWidths": true
+  },
+  {
+    "arch": "x86_64",
+    "modeledFunctions": 9,
+    "machineComparisons": 1331,
+    "unknownOrMalformedDeclined": 6,
+    "checkpointReplay": true,
+    "flagExpressionWidths": true
+  }
+]
++ node tests/offline.mjs
+Passed offline startup gate, immutable hashes, and permitted static Lua analysis with outbound networking denied
++ node tests/store_cache.mjs
+Passed cache reads under a concurrent write transaction, explicit grants and expected-ID checks
++ node tests/proof.mjs
+PASS Z3 64-bit proof, independent counterexample, signed shifts, assumption checks, strategy parity and exploration budget
++ node tests/native_stack_proof.mjs
+PASS native stack widths, byte-level overlap reconstruction, 256 compiled reconstruction comparisons, cross-ISA proof, and independent native counterexample replay
++ node tests/intelligence.mjs
+Passed ARM64 and x86-64 behavior evidence, phi routes, forward/backward slices, loop bounds, stack provenance, unresolved effects, pagination and five tool schemas
++ node tests/evidence.mjs
+Passed observed native and Lua locations, digest checks, revisions, attributed evidence, checkpoints, sharing, pagination and output schemas
++ node tests/javascript.mjs
+PASS JavaScript scopes, 4 semantic cases, byte ranges, unsupported binding diagnostics and 96 seeded mutations
++ node tests/wasm.mjs
+Passed Wasm section/import/export metadata, structured CFG, stack effects, exact i64, bounded partial decoding, 121 truncations, 128 mutations and two LLVM disassembly comparisons
++ '[' 1 = 1 ']'
++ .deps/bin/python -I tests/emulation_lab.py
+PASS 50 Unicorn ARM64/x86-64 fixtures with independently assembled bytes, mapped state, stepping, watchpoints and replay
++ .deps/bin/python -I tests/emulation_image.py
+{
+  "scope": "Repository-pinned freestanding Mach-O fixtures",
+  "comparisonCount": 64,
+  "heldoutDefinition": "Separate seeded values for the same function",
+  "nativeOracle": "Apple clang -O1 host C program and independent integer formula",
+  "guards": "Protected code, unmapped heap guards, budget and overlap tests",
+  "command": ".deps/bin/python -I tests/emulation_image.py",
+  "jitRequirement": "Run with normal local JIT permissions. The managed agent sandbox requires approval.",
+  "results": [
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 117.43,
+      "comparisonMs": 457.44,
+      "instructions": 35,
+      "imageBytes": 32896,
+      "mappedImageBytes": 114688,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 323.02,
+      "comparisonMs": 199.23,
+      "instructions": 14,
+      "imageBytes": 32896,
+      "mappedImageBytes": 114688,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 491.34,
+      "comparisonMs": 257.58,
+      "instructions": 29,
+      "imageBytes": 8320,
+      "mappedImageBytes": 77824,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 377.42,
+      "comparisonMs": 124.6,
+      "instructions": 13,
+      "imageBytes": 8320,
+      "mappedImageBytes": 77824,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    }
+  ]
+}
++ .deps/bin/python -I tests/audit_guest.py
+{
+  "checks": [
+    {
+      "test": "arm64 call frame alignment",
+      "passed": true
+    },
+    {
+      "test": "arm64 full legacy replay",
+      "passed": true
+    },
+    {
+      "test": "arm64 snapshot ownership",
+      "passed": true
+    },
+    {
+      "test": "arm64 terminal image fault restored",
+      "passed": true
+    },
+    {
+      "test": "arm64 restored fault is terminal",
+      "passed": true
+    },
+    {
+      "test": "x86_64 call frame alignment",
+      "passed": true
+    },
+    {
+      "test": "x86_64 full legacy replay",
+      "passed": true
+    },
+    {
+      "test": "x86_64 snapshot ownership",
+      "passed": true
+    },
+    {
+      "test": "x86_64 terminal image fault restored",
+      "passed": true
+    },
+    {
+      "test": "x86_64 restored fault is terminal",
+      "passed": true
+    }
+  ]
+}
++ .deps/bin/python -I tests/guest_leaf_execution.py
+{
+  "programs": [
+    {
+      "arch": "arm64",
+      "kernel": "weighted",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7a0aedd1424c79abfa3f8e8770450d7ad50142150c2d893e907999fa3eec505e"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "weighted",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7a0aedd1424c79abfa3f8e8770450d7ad50142150c2d893e907999fa3eec505e"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "weighted",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "4ee8d9bc4a68716a51d494bc1a6bda753f781f3e9818fe46adfe9dea815be7ff"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "weighted",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "4ee8d9bc4a68716a51d494bc1a6bda753f781f3e9818fe46adfe9dea815be7ff"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "affine",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "66d8768b55e500ccd967f1bd7cfbaa438f14fced8015fe3e42c50cb1bd5987c0"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "affine",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "66d8768b55e500ccd967f1bd7cfbaa438f14fced8015fe3e42c50cb1bd5987c0"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "affine",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "9bc593c842cef3fc46b3b257a4da6b47a77aea7220940abf873defb533a4ac6d"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "affine",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "9bc593c842cef3fc46b3b257a4da6b47a77aea7220940abf873defb533a4ac6d"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "blend",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "edeb3316b0546c1f59d076ba7b5b2b6eb207767d131375ca4ec87b08ea1e5ec6"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "blend",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "edeb3316b0546c1f59d076ba7b5b2b6eb207767d131375ca4ec87b08ea1e5ec6"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "blend",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7e9680acc09886b1a6d09ac9e50f24b1174694b5808bc2a3b699b66ed74934eb"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "blend",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7e9680acc09886b1a6d09ac9e50f24b1174694b5808bc2a3b699b66ed74934eb"
+    }
+  ],
+  "comparisons": 144,
+  "denials": {
+    "arm64 replaced file": "Captured bytes differ from the approved identity or size",
+    "arm64 digest": "Captured bytes differ from the approved identity or size",
+    "arm64 ISA": "Expected a thin, static executable for the approved CPU",
+    "arm64 symbol": "Expected exactly one approved fixture symbol: _ghost_other",
+    "arm64 wrong ABI": "Expected an aligned fixed-offset ARM array read",
+    "arm64 mutable function": "ARM operation outside the leaf subset: str",
+    "arm64 five-element function": "Array read outside the four aligned input elements",
+    "x86_64 replaced file": "Captured bytes differ from the approved identity or size",
+    "x86_64 digest": "Captured bytes differ from the approved identity or size",
+    "x86_64 ISA": "Expected a thin, static executable for the approved CPU",
+    "x86_64 symbol": "Expected exactly one approved fixture symbol: _ghost_other",
+    "x86_64 wrong ABI": "x86 operation outside the leaf subset: mov",
+    "x86_64 mutable function": "x86 operation outside the leaf subset: mov",
+    "x86_64 five-element function": "Array read outside the four aligned input elements",
+    "weighted dynamic library": "Expected a thin, static executable for the approved CPU",
+    "arm64 infinite scalar": "The binary64 input contract accepts only finite values",
+    "x86_64 infinite scalar": "The binary64 input contract accepts only finite values",
+    "affine dynamic library": "Expected a thin, static executable for the approved CPU",
+    "blend dynamic library": "Expected a thin, static executable for the approved CPU",
+    "symlink": "[Errno 62] Too many levels of symbolic links: '/var/folders/2q/t36szf3j1gg94dqsgmf_98cw0000gn/T/ghost-owned-leaves-mp5eg3a3/symlink'"
+  },
+  "cliCases": 3,
+  "oracle": "Host separately compiled O0 plus independent Python formulas",
+  "inputCoverage": "Same 12 vectors per build. Includes wraparound, negative zero and a subnormal.",
+  "sourceSHA256": "70c632b13f450a86529b7552d8b8eed1ba947a9774aa4ad56ad5b95caac82602",
+  "unicorn": "2.1.4"
+}
++ python3 tests/architectures.py
+PASS A32, Thumb, RV32/64 raw encodings and nonzero-address RISC-V ELF64 branches
++ node tests/vm-image.mjs
+PASS native static image maps, FAT offsets, ELF load selection, W^X, conflict and file/address bounds
++ node tests/memory-proof.mjs
+PASS finite-array SMT equivalence, alias cases, direct witness replay, guarded bounds, exact 64-bit outputs and malformed-input limits
++ node tests/python.mjs
+GhostPython verified 1191 opcode, argument and source records against CPython dis
+GhostPython rejected all 3403 truncated prefixes and handled 300 seeded mutations
+GhostPython ran 2 live compiler differential fixtures plus both checked-in compiler oracles
++ node tests/jvm.mjs
+GhostJVM: 2 javap class cases, 116 instruction records, 4524 rejected prefixes, 300 handled deterministic mutations
++ node tests/knowledge.mjs
+PASS Knowledge graph from GhostCore fixtures, SSA values and literals, bounded traversal, transactional rebuild, and live grant/revision checks
++ node tests/program.mjs
+PASS GhostScript v2 instruction/SSA reports, output and source bounds, version compatibility, and rejection of unsafe steps
++ node tests/program-cli.mjs
+PASS GhostScript local CLI, private and revoked projects, and v1 report compatibility
++ node tests/bridge.mjs
+PASS GhostBridge preview, apply, identity and size limits, rollback, history, private offline operation and original input integrity
++ node tests/static-language-integration.mjs dist/GHOST.app/Contents/Resources
+{"time":"2026-11-28T23:21:31.798Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:31.803Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:31.808Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:31.812Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:32.420Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:32.423Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:32.426Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:32.429Z","tool":"language_get_records","status":"ok"}
+GhostPython and GhostJVM CLI, MCP paging, project approval and live revocation passed
++ node tests/compat.mjs
+{"time":"2026-11-28T23:21:33.336Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:33.339Z","tool":"decompile","status":"ok"}
+{"time":"2026-11-28T23:21:33.429Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:33.433Z","tool":"get_function","status":"ok"}
+{"time":"2026-11-28T23:21:33.577Z","tool":"get_function","status":"ok"}
+{"time":"2026-11-28T23:21:33.647Z","tool":"get_function","status":"ok"}
+No annotation to redo
+Passed live schema-1 reads, in-place upgrade, annotation history, budget-specific private snapshots and local diff
++ node tests/protocol.mjs
+{"time":"2026-11-28T23:21:35.729Z","tool":"list_projects","status":"ok"}
+{"time":"2026-11-28T23:21:35.739Z","tool":"open_project","status":"ok"}
+{"time":"2026-11-28T23:21:35.744Z","tool":"list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:35.748Z","tool":"disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:35.943Z","tool":"list_strings","status":"ok"}
+{"time":"2026-11-28T23:21:35.946Z","tool":"get_cfg","status":"ok"}
+{"time":"2026-11-28T23:21:35.951Z","tool":"disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:35.954Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:35.959Z","tool":"get_ssa","status":"ok"}
+{"time":"2026-11-28T23:21:35.963Z","tool":"get_dominators","status":"ok"}
+{"time":"2026-11-28T23:21:35.967Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:35.971Z","tool":"get_decompilation_diagnostics","status":"ok"}
+{"time":"2026-11-28T23:21:35.973Z","tool":"get_dataflow","status":"ok"}
+{"time":"2026-11-28T23:21:35.977Z","tool":"get_function_signature","status":"ok"}
+{"time":"2026-11-28T23:21:35.980Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:21:35.983Z","tool":"get_analysis_confidence","status":"ok"}
+{"time":"2026-11-28T23:21:35.985Z","tool":"get_analysis_provenance","status":"ok"}
+{"time":"2026-11-28T23:21:35.987Z","tool":"get_function_fingerprint","status":"ok"}
+{"time":"2026-11-28T23:21:35.990Z","tool":"get_source_mapping","status":"ok"}
+{"time":"2026-11-28T23:21:35.992Z","tool":"get_variable_references","status":"ok"}
+{"time":"2026-11-28T23:21:35.995Z","tool":"get_debug_info","status":"ok"}
+{"time":"2026-11-28T23:21:35.997Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:35.999Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.003Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.005Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:36.007Z","tool":"get_status","status":"ok"}
+{"time":"2026-11-28T23:21:36.009Z","tool":"get_native_metadata","status":"ok"}
+{"time":"2026-11-28T23:21:36.012Z","tool":"get_binary_info","status":"ok"}
+{"time":"2026-11-28T23:21:36.013Z","tool":"list_architectures","status":"ok"}
+{"time":"2026-11-28T23:21:36.015Z","tool":"list_sections","status":"ok"}
+{"time":"2026-11-28T23:21:36.017Z","tool":"get_function","status":"ok"}
+{"time":"2026-11-28T23:21:36.018Z","tool":"get_instruction","status":"ok"}
+{"time":"2026-11-28T23:21:36.019Z","tool":"get_call_graph","status":"ok"}
+{"time":"2026-11-28T23:21:36.020Z","tool":"get_xrefs","status":"ok"}
+{"time":"2026-11-28T23:21:36.021Z","tool":"search_strings","status":"ok"}
+{"time":"2026-11-28T23:21:36.022Z","tool":"list_imports","status":"ok"}
+{"time":"2026-11-28T23:21:36.023Z","tool":"list_exports","status":"ok"}
+{"time":"2026-11-28T23:21:36.024Z","tool":"list_symbols","status":"ok"}
+{"time":"2026-11-28T23:21:36.025Z","tool":"resolve_address","status":"ok"}
+{"time":"2026-11-28T23:21:36.027Z","tool":"search_instructions","status":"ok"}
+{"time":"2026-11-28T23:21:36.028Z","tool":"get_analysis_summary","status":"ok"}
+{"time":"2026-11-28T23:21:36.029Z","tool":"export_report","status":"ok"}
+{"time":"2026-11-28T23:21:36.030Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:36.031Z","tool":"get_dominators","status":"ok"}
+{"time":"2026-11-28T23:21:36.032Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:36.034Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:36.035Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.037Z","tool":"read_bytes","status":"ok"}
+{"time":"2026-11-28T23:21:36.039Z","tool":"compare_binaries","status":"ok"}
+{"time":"2026-11-28T23:21:36.041Z","tool":"decompile","status":"ok"}
+{"time":"2026-11-28T23:21:36.363Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.364Z","tool":"get_source_mapping","status":"ok"}
+{"time":"2026-11-28T23:21:36.365Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.366Z","tool":"get_indirect_branches","status":"ok"}
+{"time":"2026-11-28T23:21:36.368Z","tool":"get_function_signature","status":"ok"}
+{"time":"2026-11-28T23:21:36.369Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:36.371Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:36.372Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:21:36.373Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:36.564Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.566Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.567Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:36.568Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.569Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.570Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:36.571Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.571Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.572Z","tool":"get_function_diff","status":"ok"}
+Passed UUID-matched debug metadata, SCCs and three controlled cross-version function comparisons
+Passed discovery, schemas, project isolation, function, bytes, CFG, lift, comparison, resource and concurrency checks
+{"time":"2026-11-28T23:21:36.809Z","tool":"lua_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:36.812Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.815Z","tool":"lua_get_function","status":"ok"}
+{"time":"2026-11-28T23:21:36.817Z","tool":"lua_get_ast","status":"ok"}
+{"time":"2026-11-28T23:21:36.819Z","tool":"lua_get_cfg","status":"ok"}
+{"time":"2026-11-28T23:21:36.820Z","tool":"lua_get_constants","status":"ok"}
+{"time":"2026-11-28T23:21:36.822Z","tool":"lua_get_call_graph","status":"ok"}
+{"time":"2026-11-28T23:21:36.824Z","tool":"lua_get_xrefs","status":"ok"}
+{"time":"2026-11-28T23:21:36.826Z","tool":"lua_get_simplified_source","status":"ok"}
+{"time":"2026-11-28T23:21:36.828Z","tool":"lua_get_transformation_log","status":"ok"}
+{"time":"2026-11-28T23:21:36.988Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:36.990Z","tool":"lua_disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:36.992Z","tool":"lua_decompile","status":"ok"}
+{"time":"2026-11-28T23:21:36.994Z","tool":"lua_get_upvalues","status":"ok"}
+{"time":"2026-11-28T23:21:36.995Z","tool":"get_privacy_status","status":"ok"}
+{"time":"2026-11-28T23:21:36.997Z","tool":"get_extension_info","status":"ok"}
+{"time":"2026-11-28T23:21:37.000Z","tool":"verify_project_integrity","status":"ok"}
+{"time":"2026-11-28T23:21:37.276Z","tool":"lua_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:37.445Z","tool":"lua_correlate_source","status":"ok"}
+{"time":"2026-11-28T23:21:37.594Z","tool":"verify_project_integrity","status":"ok"}
+Passed all Lua tools, paginated actual data, local extension, live offline gate, audit and digest mismatch
+{"time":"2026-11-28T23:21:37.953Z","tool":"get_evidence","status":"ok"}
+{"time":"2026-11-28T23:21:37.957Z","tool":"list_evidence","status":"ok"}
+{"time":"2026-11-28T23:21:37.960Z","tool":"get_evidence_history","status":"ok"}
+{"time":"2026-11-28T23:21:38.242Z","tool":"list_investigations","status":"ok"}
+{"time":"2026-11-28T23:21:38.245Z","tool":"get_investigation_report","status":"ok"}
+{"time":"2026-11-28T23:21:38.318Z","tool":"get_investigation_report","status":"ok"}
+{"time":"2026-11-28T23:21:38.385Z","tool":"get_evidence_history","status":"ok"}
+Passed shared research records, attributed hypotheses, revision paging, private-by-default and live MCP revocation
+{"time":"2026-11-28T23:21:38.694Z","tool":"analyze_function_behavior","status":"ok"}
+{"time":"2026-11-28T23:21:38.702Z","tool":"trace_dataflow_forward","status":"ok"}
+{"time":"2026-11-28T23:21:38.708Z","tool":"trace_dataflow_backward","status":"ok"}
+{"time":"2026-11-28T23:21:38.715Z","tool":"get_dependency_graph","status":"ok"}
+{"time":"2026-11-28T23:21:38.724Z","tool":"get_memory_dependencies","status":"ok"}
+Indexing requires a locally approved project
+{"time":"2026-11-28T23:21:39.186Z","tool":"atlas_search","status":"ok"}
+{"time":"2026-11-28T23:21:39.189Z","tool":"atlas_find_similar_functions","status":"ok"}
+{"time":"2026-11-28T23:21:39.265Z","tool":"atlas_search","status":"ok"}
+{"time":"2026-11-28T23:21:39.510Z","tool":"proof_compare_expressions","status":"ok"}
+{"time":"2026-11-28T23:21:39.551Z","tool":"sym_explore_decision_tree","status":"ok"}
+{"time":"2026-11-28T23:21:39.846Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:21:40.079Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:40.081Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:40.084Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:40.259Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:40.260Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:40.262Z","tool":"language_get_records","status":"ok"}
+Passed 5.0 behavior slices, published evidence, Atlas privacy, Z3 proofs, cross-ISA equivalence and static language tools
+{"time":"2026-11-28T23:21:40.473Z","tool":"vm_get_memory_map","status":"ok"}
+{"time":"2026-11-28T23:21:40.476Z","tool":"vm_translate_image_address","status":"ok"}
+{"time":"2026-11-28T23:21:40.616Z","tool":"proof_compare_memory_effects","status":"ok"}
+{"time":"2026-11-28T23:21:40.621Z","tool":"get_engine_capabilities","status":"ok"}
+{"time":"2026-11-28T23:21:40.775Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:40.777Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:40.779Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:41.002Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:41.004Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:41.005Z","tool":"language_get_records","status":"ok"}
+Passed bounded image translation, symbolic array proof, capabilities, and approved CPython/JVM MCP workflows
+Indexing requires an approved project
+{"time":"2026-11-28T23:21:41.406Z","tool":"knowledge_query","status":"ok"}
+{"time":"2026-11-28T23:21:41.412Z","tool":"knowledge_get_relationships","status":"ok"}
+{"time":"2026-11-28T23:21:41.417Z","tool":"knowledge_trace_dependencies","status":"ok"}
+{"time":"2026-11-28T23:21:41.422Z","tool":"atlas_search_literals","status":"ok"}
+{"time":"2026-11-28T23:21:41.514Z","tool":"atlas_search_literals","status":"ok"}
+Passed four knowledge/literal tools, call evidence, private indexing rejection and live revocation
+{"time":"2026-11-28T23:21:41.905Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:21:41.907Z","tool":"get_memory_dependencies","status":"ok"}
+PASS existing MCP proof and memory tools cover promoted 64-bit stack slots and enforce both project grants
+Passed live revocation and original byte integrity
++ '[' 0 '!=' 1 ']'
++ node tests/protocol.mjs --http
+GhostMCP listening on 127.0.0.1:49581
+{"time":"2026-11-28T23:21:43.013Z","tool":"list_projects","status":"ok"}
+{"time":"2026-11-28T23:21:43.029Z","tool":"open_project","status":"ok"}
+{"time":"2026-11-28T23:21:43.039Z","tool":"list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.059Z","tool":"disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:43.216Z","tool":"get_cfg","status":"ok"}
+{"time":"2026-11-28T23:21:43.224Z","tool":"list_strings","status":"ok"}
+{"time":"2026-11-28T23:21:43.237Z","tool":"disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:43.248Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:43.262Z","tool":"get_ssa","status":"ok"}
+{"time":"2026-11-28T23:21:43.271Z","tool":"get_dominators","status":"ok"}
+{"time":"2026-11-28T23:21:43.286Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:43.297Z","tool":"get_decompilation_diagnostics","status":"ok"}
+{"time":"2026-11-28T23:21:43.305Z","tool":"get_dataflow","status":"ok"}
+{"time":"2026-11-28T23:21:43.315Z","tool":"get_function_signature","status":"ok"}
+{"time":"2026-11-28T23:21:43.322Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:21:43.331Z","tool":"get_analysis_confidence","status":"ok"}
+{"time":"2026-11-28T23:21:43.339Z","tool":"get_analysis_provenance","status":"ok"}
+{"time":"2026-11-28T23:21:43.349Z","tool":"get_function_fingerprint","status":"ok"}
+{"time":"2026-11-28T23:21:43.356Z","tool":"get_source_mapping","status":"ok"}
+{"time":"2026-11-28T23:21:43.366Z","tool":"get_variable_references","status":"ok"}
+{"time":"2026-11-28T23:21:43.380Z","tool":"get_debug_info","status":"ok"}
+{"time":"2026-11-28T23:21:43.388Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:43.395Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.403Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.410Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:43.416Z","tool":"get_status","status":"ok"}
+{"time":"2026-11-28T23:21:43.421Z","tool":"get_native_metadata","status":"ok"}
+{"time":"2026-11-28T23:21:43.427Z","tool":"get_binary_info","status":"ok"}
+{"time":"2026-11-28T23:21:43.436Z","tool":"list_architectures","status":"ok"}
+{"time":"2026-11-28T23:21:43.447Z","tool":"list_sections","status":"ok"}
+{"time":"2026-11-28T23:21:43.452Z","tool":"get_function","status":"ok"}
+{"time":"2026-11-28T23:21:43.456Z","tool":"get_instruction","status":"ok"}
+{"time":"2026-11-28T23:21:43.460Z","tool":"get_call_graph","status":"ok"}
+{"time":"2026-11-28T23:21:43.464Z","tool":"get_xrefs","status":"ok"}
+{"time":"2026-11-28T23:21:43.468Z","tool":"search_strings","status":"ok"}
+{"time":"2026-11-28T23:21:43.473Z","tool":"list_imports","status":"ok"}
+{"time":"2026-11-28T23:21:43.477Z","tool":"list_exports","status":"ok"}
+{"time":"2026-11-28T23:21:43.481Z","tool":"list_symbols","status":"ok"}
+{"time":"2026-11-28T23:21:43.485Z","tool":"resolve_address","status":"ok"}
+{"time":"2026-11-28T23:21:43.490Z","tool":"search_instructions","status":"ok"}
+{"time":"2026-11-28T23:21:43.495Z","tool":"get_analysis_summary","status":"ok"}
+{"time":"2026-11-28T23:21:43.499Z","tool":"export_report","status":"ok"}
+{"time":"2026-11-28T23:21:43.509Z","tool":"get_ir","status":"ok"}
+{"time":"2026-11-28T23:21:43.515Z","tool":"get_dominators","status":"ok"}
+{"time":"2026-11-28T23:21:43.520Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:43.525Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:43.531Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.547Z","tool":"read_bytes","status":"ok"}
+{"time":"2026-11-28T23:21:43.554Z","tool":"compare_binaries","status":"ok"}
+{"time":"2026-11-28T23:21:43.559Z","tool":"decompile","status":"ok"}
+{"time":"2026-11-28T23:21:43.877Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.883Z","tool":"get_source_mapping","status":"ok"}
+{"time":"2026-11-28T23:21:43.887Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:43.893Z","tool":"get_indirect_branches","status":"ok"}
+{"time":"2026-11-28T23:21:43.904Z","tool":"get_function_signature","status":"ok"}
+{"time":"2026-11-28T23:21:43.910Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:43.915Z","tool":"list_structures","status":"ok"}
+{"time":"2026-11-28T23:21:43.920Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:21:43.925Z","tool":"get_loop_analysis","status":"ok"}
+{"time":"2026-11-28T23:21:44.123Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.128Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.132Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:44.141Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.146Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.151Z","tool":"get_function_diff","status":"ok"}
+{"time":"2026-11-28T23:21:44.156Z","tool":"search_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.160Z","tool":"match_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.165Z","tool":"get_function_diff","status":"ok"}
+Passed UUID-matched debug metadata, SCCs and three controlled cross-version function comparisons
+Passed discovery, schemas, project isolation, function, bytes, CFG, lift, comparison, resource and concurrency checks
+{"time":"2026-11-28T23:21:44.384Z","tool":"lua_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:44.390Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.399Z","tool":"lua_get_function","status":"ok"}
+{"time":"2026-11-28T23:21:44.404Z","tool":"lua_get_ast","status":"ok"}
+{"time":"2026-11-28T23:21:44.409Z","tool":"lua_get_cfg","status":"ok"}
+{"time":"2026-11-28T23:21:44.414Z","tool":"lua_get_constants","status":"ok"}
+{"time":"2026-11-28T23:21:44.418Z","tool":"lua_get_call_graph","status":"ok"}
+{"time":"2026-11-28T23:21:44.422Z","tool":"lua_get_xrefs","status":"ok"}
+{"time":"2026-11-28T23:21:44.427Z","tool":"lua_get_simplified_source","status":"ok"}
+{"time":"2026-11-28T23:21:44.431Z","tool":"lua_get_transformation_log","status":"ok"}
+{"time":"2026-11-28T23:21:44.581Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:44.586Z","tool":"lua_disassemble","status":"ok"}
+{"time":"2026-11-28T23:21:44.591Z","tool":"lua_decompile","status":"ok"}
+{"time":"2026-11-28T23:21:44.595Z","tool":"lua_get_upvalues","status":"ok"}
+{"time":"2026-11-28T23:21:44.600Z","tool":"get_privacy_status","status":"ok"}
+{"time":"2026-11-28T23:21:44.605Z","tool":"get_extension_info","status":"ok"}
+{"time":"2026-11-28T23:21:44.610Z","tool":"verify_project_integrity","status":"ok"}
+{"time":"2026-11-28T23:21:44.826Z","tool":"lua_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:44.974Z","tool":"lua_correlate_source","status":"ok"}
+{"time":"2026-11-28T23:21:45.115Z","tool":"verify_project_integrity","status":"ok"}
+Passed all Lua tools, paginated actual data, local extension, live offline gate, audit and digest mismatch
+{"time":"2026-11-28T23:21:45.455Z","tool":"get_evidence","status":"ok"}
+{"time":"2026-11-28T23:21:45.463Z","tool":"list_evidence","status":"ok"}
+{"time":"2026-11-28T23:21:45.469Z","tool":"get_evidence_history","status":"ok"}
+{"time":"2026-11-28T23:21:45.734Z","tool":"list_investigations","status":"ok"}
+{"time":"2026-11-28T23:21:45.740Z","tool":"get_investigation_report","status":"ok"}
+{"time":"2026-11-28T23:21:45.819Z","tool":"get_investigation_report","status":"ok"}
+{"time":"2026-11-28T23:21:45.888Z","tool":"get_evidence_history","status":"ok"}
+Passed shared research records, attributed hypotheses, revision paging, private-by-default and live MCP revocation
+{"time":"2026-11-28T23:21:46.152Z","tool":"analyze_function_behavior","status":"ok"}
+{"time":"2026-11-28T23:21:46.161Z","tool":"trace_dataflow_forward","status":"ok"}
+{"time":"2026-11-28T23:21:46.168Z","tool":"trace_dataflow_backward","status":"ok"}
+{"time":"2026-11-28T23:21:46.173Z","tool":"get_dependency_graph","status":"ok"}
+{"time":"2026-11-28T23:21:46.179Z","tool":"get_memory_dependencies","status":"ok"}
+Indexing requires a locally approved project
+{"time":"2026-11-28T23:21:46.509Z","tool":"atlas_search","status":"ok"}
+{"time":"2026-11-28T23:21:46.515Z","tool":"atlas_find_similar_functions","status":"ok"}
+{"time":"2026-11-28T23:21:46.583Z","tool":"atlas_search","status":"ok"}
+{"time":"2026-11-28T23:21:46.800Z","tool":"proof_compare_expressions","status":"ok"}
+{"time":"2026-11-28T23:21:46.840Z","tool":"sym_explore_decision_tree","status":"ok"}
+{"time":"2026-11-28T23:21:47.095Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:21:47.319Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:47.325Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:47.332Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:47.517Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:47.527Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:47.533Z","tool":"language_get_records","status":"ok"}
+Passed 5.0 behavior slices, published evidence, Atlas privacy, Z3 proofs, cross-ISA equivalence and static language tools
+{"time":"2026-11-28T23:21:47.749Z","tool":"vm_get_memory_map","status":"ok"}
+{"time":"2026-11-28T23:21:47.756Z","tool":"vm_translate_image_address","status":"ok"}
+{"time":"2026-11-28T23:21:47.907Z","tool":"proof_compare_memory_effects","status":"ok"}
+{"time":"2026-11-28T23:21:47.917Z","tool":"get_engine_capabilities","status":"ok"}
+{"time":"2026-11-28T23:21:48.081Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:48.086Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:48.092Z","tool":"language_get_records","status":"ok"}
+{"time":"2026-11-28T23:21:48.316Z","tool":"language_get_info","status":"ok"}
+{"time":"2026-11-28T23:21:48.324Z","tool":"language_list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:48.328Z","tool":"language_get_records","status":"ok"}
+Passed bounded image translation, symbolic array proof, capabilities, and approved CPython/JVM MCP workflows
+Indexing requires an approved project
+{"time":"2026-11-28T23:21:48.694Z","tool":"knowledge_query","status":"ok"}
+{"time":"2026-11-28T23:21:48.702Z","tool":"knowledge_get_relationships","status":"ok"}
+{"time":"2026-11-28T23:21:48.713Z","tool":"knowledge_trace_dependencies","status":"ok"}
+{"time":"2026-11-28T23:21:48.720Z","tool":"atlas_search_literals","status":"ok"}
+{"time":"2026-11-28T23:21:48.803Z","tool":"atlas_search_literals","status":"ok"}
+Passed four knowledge/literal tools, call evidence, private indexing rejection and live revocation
+{"time":"2026-11-28T23:21:49.262Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:21:49.269Z","tool":"get_memory_dependencies","status":"ok"}
+PASS existing MCP proof and memory tools cover promoted 64-bit stack slots and enforce both project grants
+Passed live revocation and original byte integrity
++ node tests/permissions.mjs --http
+{
+  "cases": [
+    {
+      "name": "malformed-json",
+      "http": 400,
+      "code": -32700,
+      "id": null,
+      "bodyBytes": 89
+    },
+    {
+      "name": "unknown-method",
+      "http": 200,
+      "code": -32601,
+      "id": 52,
+      "bodyBytes": 101
+    },
+    {
+      "name": "invalid-rpc-params",
+      "http": 400,
+      "code": -32600,
+      "id": 53,
+      "bodyBytes": 123
+    },
+    {
+      "name": "invalid-tool-params",
+      "http": 200,
+      "code": null,
+      "id": 54,
+      "bodyBytes": 239
+    },
+    {
+      "name": "invalid-revision",
+      "http": 400,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 198
+    },
+    {
+      "name": "mismatched-revision",
+      "http": 400,
+      "code": -32602,
+      "id": 51,
+      "bodyBytes": 263
+    },
+    {
+      "name": "foreign-origin",
+      "http": 403,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 99
+    },
+    {
+      "name": "foreign-host",
+      "http": 403,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 97
+    },
+    {
+      "name": "unknown-session-get",
+      "http": 405,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 83
+    },
+    {
+      "name": "unknown-session-delete",
+      "http": 405,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 83
+    },
+    {
+      "name": "exact-request-limit",
+      "http": 200,
+      "code": null,
+      "id": 51,
+      "bodyBytes": 146335
+    },
+    {
+      "name": "over-request-limit",
+      "http": 413,
+      "code": -32000,
+      "id": null,
+      "bodyBytes": 123
+    },
+    {
+      "name": "recover-after-errors",
+      "http": 200,
+      "code": null,
+      "id": 55,
+      "bodyBytes": 410
+    },
+    {
+      "name": "same-id-independent-request",
+      "http": 200,
+      "code": null,
+      "id": 55,
+      "bodyBytes": 235
+    },
+    {
+      "name": "sdk-recovery",
+      "pass": true,
+      "logicalResultBytes": 134,
+      "sdkToolResultBytes": 352,
+      "httpBodyBytes": 410
+    }
+  ]
+}
+Passed untrusted literal, private saves, grants, annotations, resource ACL, disable and revocation tests
+PASS authenticated HTTP tested all five writes, live revocation and original file integrity
++ node tests/function_context.mjs --http
+GhostMCP listening on 127.0.0.1:46867
+{"time":"2026-11-28T23:21:52.595Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:52.619Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:52.634Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:52.891Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:53.086Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:53.303Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:53.525Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:53.641Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:21:54.233Z","tool":"get_function_context","status":"ok"}
+{
+  "transport": "authenticated-loopback-http",
+  "discovered": 97,
+  "checked": [
+    "strict_schema",
+    "historical_v1_snapshot_with_null_source_hash_and_no_semantic_model",
+    "sha_and_provenance",
+    "instruction_and_pseudocode_ground_truth",
+    "cfg_edges",
+    "arm64_x86_64_executable_and_both_fat_slices",
+    "evidence_separate_grants",
+    "sibling_function_exclusion",
+    "independent_section_offsets",
+    "revision_guard",
+    "private_project_denial",
+    "invalid_input_and_budget",
+    "writer_barrier_record_revocation",
+    "writer_barrier_emergency_disconnect",
+    "writer_barrier_offline_denial",
+    "writer_barrier_project_revocation",
+    "source_byte_disagreement",
+    "original_input_integrity"
+  ],
+  "pass": true
+}
++ node tests/permissions.mjs
+{"time":"2026-11-28T23:21:55.587Z","tool":"search_strings","status":"ok"}
+{"time":"2026-11-28T23:21:55.592Z","tool":"list_functions","status":"ok"}
+{"time":"2026-11-28T23:21:55.598Z","tool":"rename_function","status":"ok"}
+{"time":"2026-11-28T23:21:55.601Z","tool":"create_bookmark","status":"ok"}
+{"time":"2026-11-28T23:21:55.603Z","tool":"add_comment","status":"ok"}
+{"time":"2026-11-28T23:21:55.606Z","tool":"get_function","status":"ok"}
+{"time":"2026-11-28T23:21:55.613Z","tool":"assign_type","status":"ok"}
+{"time":"2026-11-28T23:21:55.617Z","tool":"set_function_signature","status":"ok"}
+{"time":"2026-11-28T23:21:55.622Z","tool":"get_inferred_types","status":"ok"}
+{"time":"2026-11-28T23:21:55.625Z","tool":"decompile","status":"ok"}
+Passed untrusted literal, private saves, grants, annotations, resource ACL, disable and revocation tests
+PASS stdio tested all five writes, live revocation and original file integrity
++ node tests/mcp_budget.mjs
+PASS 64 KiB stdio request bound closes oversized input without running analysis
++ node tests/write_gate.mjs
+PASS all project grants and offline/disabled states are enforced in the annotation write statement
++ python3 tests/audit_input.py
+{
+  "checks": [
+    {
+      "name": "regular",
+      "pass": true
+    },
+    {
+      "name": "nonregular",
+      "pass": true
+    },
+    {
+      "name": "directory",
+      "pass": true
+    },
+    {
+      "name": "language invalid budget",
+      "pass": true
+    },
+    {
+      "name": "adjacent virtual sections",
+      "pass": true
+    },
+    {
+      "name": "ambiguous virtual sections",
+      "pass": true
+    }
+  ],
+  "failures": []
+}
++ python3 tests/audit_native_elf.py
+[
+  {
+    "target": "aarch64_be-linux-gnu",
+    "reference": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "decoded": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "functions": [
+      "audit_adjust"
+    ],
+    "referencedFunction": "audit_adjust",
+    "nativeReferenceComparisons": 11,
+    "passed": true
+  },
+  {
+    "target": "aarch64-linux-gnu",
+    "reference": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "decoded": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "functions": [
+      "audit_adjust"
+    ],
+    "referencedFunction": "audit_adjust",
+    "nativeReferenceComparisons": 11,
+    "passed": true
+  },
+  {
+    "target": "x86_64-linux-gnu",
+    "reference": [
+      [
+        0,
+        "lea"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "decoded": [
+      [
+        0,
+        "lea"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "functions": [
+      "audit_adjust"
+    ],
+    "referencedFunction": "audit_adjust",
+    "nativeReferenceComparisons": 11,
+    "passed": true
+  },
+  {
+    "target": "arm64-apple-macos14",
+    "reference": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "decoded": [
+      [
+        0,
+        "add"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "functions": [
+      "_audit_adjust"
+    ],
+    "referencedFunction": "_audit_adjust",
+    "nativeReferenceComparisons": 11,
+    "passed": true
+  },
+  {
+    "target": "x86_64-apple-macos14",
+    "reference": [
+      [
+        0,
+        "lea"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "decoded": [
+      [
+        0,
+        "lea"
+      ],
+      [
+        4,
+        "ret"
+      ]
+    ],
+    "functions": [
+      "_audit_adjust"
+    ],
+    "referencedFunction": "_audit_adjust",
+    "nativeReferenceComparisons": 11,
+    "passed": true
+  }
+]
++ python3 tests/audit_native_flags.py
+[
+  {
+    "architecture": "arm64",
+    "correctPartial": [
+      "_audit_unsupported"
+    ],
+    "unexpectedPartial": [],
+    "machineAndReconstructionComparisons": 40
+  },
+  {
+    "architecture": "x86_64",
+    "correctPartial": [
+      "_audit_unsupported",
+      "_audit_flag_clobber"
+    ],
+    "unexpectedPartial": [],
+    "machineAndReconstructionComparisons": 30
+  }
+]
++ python3 tests/audit_native_flow.py
+[
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Stack promotion requires a closed leaf with known effects"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "0",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Stack promotion requires a closed leaf with known effects"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "recursive",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "1",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "arm64",
+    "optimization": "2",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "0",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "recursive",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "1",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "exchange_mix",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "early",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "exits",
+    "status": "modeled",
+    "comparedInputs": 64
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "recursive",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "Reaching flags lack a modeled producer with one width and condition family"
+  },
+  {
+    "architecture": "x86_64",
+    "optimization": "2",
+    "function": "alias_pair",
+    "status": "partial",
+    "comparedInputs": 0,
+    "firstDiagnostic": "instruction outside the integer model"
+  }
+]
++ python3 tests/audit_native_cfg.py
+{
+  "functions": 34,
+  "dominatorPairs": 158,
+  "localEdges": 52,
+  "modeledFunctions": 29,
+  "phiInputs": 18,
+  "defUseLinks": 178,
+  "livenessPairs": 124,
+  "detectedControlMutations": 2,
+  "ssaUnavailable": 5
+}
++ python3 tests/ascension_native.py
+[
+  {
+    "architecture": "arm64",
+    "modeled": [
+      {
+        "name": "held_carry",
+        "comparisons": 121
+      },
+      {
+        "name": "held_signed",
+        "comparisons": 121
+      },
+      {
+        "name": "held_mixed_flags",
+        "comparisons": 121
+      },
+      {
+        "name": "held_register_byte",
+        "comparisons": 121
+      },
+      {
+        "name": "held_stack_phi",
+        "comparisons": 363
+      },
+      {
+        "name": "held_splice",
+        "comparisons": 121
+      },
+      {
+        "name": "held_splice_changed",
+        "comparisons": 121
+      }
+    ],
+    "uninitializedRefused": true
+  },
+  {
+    "architecture": "x86_64",
+    "modeled": [
+      {
+        "name": "held_carry",
+        "comparisons": 121
+      },
+      {
+        "name": "held_signed",
+        "comparisons": 121
+      },
+      {
+        "name": "held_mixed_flags",
+        "comparisons": 121
+      },
+      {
+        "name": "held_register_byte",
+        "comparisons": 121
+      },
+      {
+        "name": "held_stack_phi",
+        "comparisons": 363
+      },
+      {
+        "name": "held_splice",
+        "comparisons": 121
+      },
+      {
+        "name": "held_splice_changed",
+        "comparisons": 121
+      }
+    ],
+    "uninitializedRefused": true
+  }
+]
++ python3 tests/ascension_holdout_c.py
+{
+  "sourceSHA256": "8f8f60ad874fc5aea487b620d574097cb9e14d4f580e85b131a3d4ecb1dbcd29",
+  "cliSHA256": "9b9e57fbfd8ca43ae5b6d9c7f588e6aa0b694440b51b75b33971c043a41a103c",
+  "engineRevisions": [
+    "10.0-titan.2"
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "host": "Apple Silicon; x86_64 original and reconstructed pairs execute via Rosetta",
+  "samplesPerFunction": 289,
+  "seed": "0x48db71",
+  "reconstructionCompiler": "-O1 -fsanitize=undefined -fsanitize-trap=undefined",
+  "variantCount": 42,
+  "classificationCounts": {
+    "correct-on-test-domain": 19,
+    "partial": 23
+  },
+  "sourceFunctions": [
+    "tide64",
+    "narrow_score",
+    "choose_gap",
+    "weave_rows",
+    "lane_read",
+    "float_pair",
+    "apply_nested"
+  ],
+  "originalComparisons": 12138,
+  "reconstructionComparisons": 5491,
+  "rows": [
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "tide64",
+      "instructionSHA256": "305629a1631c0294f88b8032c4408bb4f4f89df78a57a58e4c7f05351c6b6567",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "narrow_score",
+      "instructionSHA256": "7a8331ce6f6f0ab80cd3d46bc339fed9ac60fa9f9a3e3aedec68e0917c6aaf1b",
+      "address": "0x40",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x58",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "choose_gap",
+      "instructionSHA256": "307ae25a42ba8634f96e7afdefe84ea7d8e9491c9ac1d9b2d459428bf27dacc6",
+      "address": "0x84",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "weave_rows",
+      "instructionSHA256": "231decb2c9caf324a50b6950c7d0839259fcb19cb6ad35c33f390edf8127dcec",
+      "address": "0x138",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "lane_read",
+      "instructionSHA256": "bce306e36fa4f2faba0e54e686b7b0fe7c027d2728ecf4cd5df6fd4b3dfa404e",
+      "address": "0x25c",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x274",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x274",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x288",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "float_pair",
+      "instructionSHA256": "c6c4237690e25295a4fdbacae8ec34bfa6885aa024371f1a84baa8c11559dd1f",
+      "address": "0x298",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x29c",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x29c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2a0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "name": "apply_nested",
+      "instructionSHA256": "a3a786a5559311ad7ebc2919a33ab5e275cd896666d8aa7b420bc2b4ad311c26",
+      "address": "0x2c8",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x2cc",
+          "reason": "Stack promotion requires a closed leaf with known effects"
+        },
+        {
+          "address": "0x2cc",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x2d0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "tide64",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "narrow_score",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "address": "0x18",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "choose_gap",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "address": "0x38",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "weave_rows",
+      "instructionSHA256": "803fd13ff5e11731e19f291892c3d9db62d53654127d343b5f9b90d790801d6d",
+      "address": "0x68",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "lane_read",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "address": "0xf4",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0xf8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x104",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "float_pair",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "address": "0x110",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x110",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x114",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x118",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O1",
+      "name": "apply_nested",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "address": "0x128",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x128",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x12c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x130",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "tide64",
+      "instructionSHA256": "aa8330247c86502633c2464f76dad8230360e580426220e062f1737e8f3dac1e",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "narrow_score",
+      "instructionSHA256": "0980953d5d460eea1fbb229b39b5aaaf672c7721c9d0c3c4f4771db7b3d58a61",
+      "address": "0x18",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "choose_gap",
+      "instructionSHA256": "cce631194f9963f23ab295288f5129ed6d9a3e13c07157d22e40cd91c6dcef95",
+      "address": "0x38",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "weave_rows",
+      "instructionSHA256": "4c6b27c317dc9b50b2ae6c9ddcf70f675cca58f9f77abfdb91c088f05f90e648",
+      "address": "0x68",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "lane_read",
+      "instructionSHA256": "9d058ff17c6c8fa4e25bbe5b1a9bff5e58696d3d0a16c5a4597a6bb3b4eaaec3",
+      "address": "0x37c",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x38c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "float_pair",
+      "instructionSHA256": "433fe990b946ffabbc77fa2f54e36d9fee79d2e7a2d81ebda5f738d0c4882993",
+      "address": "0x398",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x398",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x39c",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3a0",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "name": "apply_nested",
+      "instructionSHA256": "59d0ba6f77ed84c3d2035b15d7549d69b49e0f20e02d9542463215097ad85b18",
+      "address": "0x3b0",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x3b0",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b4",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x3b8",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "tide64",
+      "instructionSHA256": "44fbbf39ea5a741acbc07d3387c34d0f7f02485563b3438f991f38e682b14fae",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "narrow_score",
+      "instructionSHA256": "b17870840df0a971f8dca6c2e8f18f80b732ae36a10219c94a6841978d2cfd85",
+      "address": "0x40",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x54",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x58",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x5c",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "choose_gap",
+      "instructionSHA256": "6fc2997d3ec4fce3752ed2ed02e46bd05e1d10b17f20b978ff1911bd66d04f03",
+      "address": "0x80",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "weave_rows",
+      "instructionSHA256": "741a40895190c0332c2111a4d85a9bd461502612c593ac404373c4600a9857d1",
+      "address": "0x100",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "lane_read",
+      "instructionSHA256": "97c3abfa2978e0e5d174d2244f54a2f9ecc607ce1ec2fca32840e6a18cef607f",
+      "address": "0x1d0",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x1e8",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x1fb",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "float_pair",
+      "instructionSHA256": "8419589c958fe7b46475ad334891b0ad550b596eb44d0a5039b47f01b3732383",
+      "address": "0x210",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x214",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x219",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x21e",
+          "reason": "pending object-file relocation"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "name": "apply_nested",
+      "instructionSHA256": "1bffce1992db4ded31a2ec519496203836ff6894047e3ae41775ab65c90a50ec",
+      "address": "0x240",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x244",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x260",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x269",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "tide64",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "narrow_score",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "address": "0x20",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "choose_gap",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "address": "0x50",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "weave_rows",
+      "instructionSHA256": "e61ef5055fbd08728714602a4e8555321266f1c1a8c57889bc184a040993708f",
+      "address": "0x80",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x8d",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0xf7",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "lane_read",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "address": "0x100",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x109",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x111",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "float_pair",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "address": "0x120",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x124",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x12c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x134",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O1",
+      "name": "apply_nested",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "address": "0x140",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x144",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x146",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x150",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "tide64",
+      "instructionSHA256": "4e3bd70afa01614a8dea57b2e0dcce508e6fc95aa208ced0cfb74c5e575f4137",
+      "address": "0x0",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "narrow_score",
+      "instructionSHA256": "98f3753c2d1c9aba75215a116d9ecbed91bfb2cd02bddcf5a6ab3c4a3201fd1a",
+      "address": "0x20",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "choose_gap",
+      "instructionSHA256": "3ac9c2bf30a44e2adc3d11032795db0b90f602a72f294914fa835a1d0a701468",
+      "address": "0x50",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x6a",
+          "reason": "Reaching flags lack a modeled producer with one width and condition family"
+        },
+        {
+          "address": "0x67",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "weave_rows",
+      "instructionSHA256": "406cb90212375c46b337679f6e1d038d3d7aac7bac00c40c98a8d52568ea4643",
+      "address": "0x80",
+      "modelStatus": "modeled",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 289,
+      "classification": "correct-on-test-domain"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "lane_read",
+      "instructionSHA256": "8b7e4a4f1a3e3960e1df8ad1ecbeaee4a859f0a51014612494dc8b5b626a45f5",
+      "address": "0x330",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x339",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x341",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "float_pair",
+      "instructionSHA256": "e7ba244f076cec98f08aa927d3f374b2d75865ba56325b1e9d23f47a89c028ea",
+      "address": "0x350",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x354",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x35c",
+          "reason": "pending object-file relocation"
+        },
+        {
+          "address": "0x364",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "name": "apply_nested",
+      "instructionSHA256": "4fd9c5bf556a6811e3d42f28a3388fb8f85aea72ca363317993918c30907e643",
+      "address": "0x370",
+      "modelStatus": "partial",
+      "originalComparisons": 289,
+      "reconstructionComparisons": 0,
+      "diagnostics": [
+        {
+          "address": "0x374",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x376",
+          "reason": "instruction outside the integer model"
+        },
+        {
+          "address": "0x380",
+          "reason": "instruction outside the integer model"
+        }
+      ],
+      "classification": "partial"
+    }
+  ]
+}
++ node tests/audit_proof.mjs
+{
+  "tests": 9,
+  "failures": 0,
+  "results": [
+    {
+      "name": "scalar proof retains the assumptions actually submitted",
+      "pass": true
+    },
+    {
+      "name": "exploration preserves its tested predicates and return expressions",
+      "pass": true
+    },
+    {
+      "name": "an empty decision-tree domain is reported as inconclusive",
+      "pass": true
+    },
+    {
+      "name": "the CLI rejects an unrecognized assumption field",
+      "pass": true
+    },
+    {
+      "name": "unsigned wrap and signed 8-bit shifts match exhaustive truth tables",
+      "pass": true,
+      "detail": {
+        "assignments": 512
+      }
+    },
+    {
+      "name": "finite-array replay handles masked indices and conditional values",
+      "pass": true
+    },
+    {
+      "name": "a difficult satisfiability query never produces a false proof from unknown",
+      "pass": true,
+      "detail": {
+        "actualStatus": "inconclusive",
+        "diagnostics": [
+          "Assumption query returned unknown"
+        ]
+      }
+    },
+    {
+      "name": "inconsistent saved SSA cannot certify a false native equivalence",
+      "pass": true,
+      "detail": {
+        "machineOracle": [
+          "1",
+          "4294967297"
+        ],
+        "malformedSnapshots": 3
+      }
+    },
+    {
+      "name": "stored native proof rejects an outdated lift on either side",
+      "pass": true
+    }
+  ]
+}
++ node tests/audit_proof_runtime.mjs
+{
+  "unicodeEntry": true,
+  "results": [
+    {
+      "module": "proof",
+      "status": 0,
+      "output": "proven-equivalent",
+      "stderr": ""
+    },
+    {
+      "module": "memory",
+      "status": 0,
+      "output": "proven-equivalent",
+      "stderr": ""
+    }
+  ]
+}
++ node tests/audit_proof_mcp.mjs
+{
+  "transport": "SDK stdio",
+  "inputHashesUnchanged": true,
+  "results": [
+    {
+      "name": "unedited separate return values",
+      "expected": "proven-different",
+      "actual": "proven-different",
+      "pass": true
+    },
+    {
+      "name": "damaged operand-width evidence",
+      "expected": "unsupported",
+      "actual": "unsupported",
+      "pass": true
+    },
+    {
+      "name": "coherently edited IR and SSA are not instruction evidence",
+      "expected": "unsupported",
+      "actual": "unsupported",
+      "pass": true
+    },
+    {
+      "name": "changed decoding profile cannot replace capture identity",
+      "expected": "unsupported",
+      "actual": "unsupported",
+      "pass": true
+    },
+    {
+      "name": "stale left snapshot",
+      "expected": "unsupported",
+      "actual": "unsupported",
+      "pass": true
+    },
+    {
+      "name": "stale right snapshot",
+      "expected": "unsupported",
+      "actual": "unsupported",
+      "pass": true
+    },
+    {
+      "name": "restored original records",
+      "expected": "proven-different",
+      "actual": "proven-different",
+      "pass": true
+    }
+  ]
+}
++ node tests/ascension_byte_proof.mjs
+{"time":"2026-11-28T23:22:26.395Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:26.532Z","tool":"proof_compare_functions","status":"ok"}
+{
+  "equivalent": "proven-equivalent",
+  "different": "proven-different",
+  "matchedAuthoritativeLift": "Re-lifted approved source blobs, matched capture identities and instruction-indexed IR/SSA",
+  "nativeReplayArchitectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "counterexample": {
+    "inputs": {
+      "arg0": "0x100000001",
+      "arg1": "0x0"
+    },
+    "left": "0x1",
+    "right": "0x100000000"
+  }
+}
++ node tests/audit_address.mjs
+{"time":"2026-11-28T23:22:27.800Z","tool":"read_bytes","status":"ok"}
+{"time":"2026-11-28T23:22:27.810Z","tool":"resolve_address","status":"ok"}
+PASS two production MCP address operations on overlapping ELF and unambiguous raw intervals
++ node tests/audit_lua.mjs
+{
+  "runtimeChecks": [],
+  "failures": []
+}
++ '[' -n '' ']'
++ echo 'Skipped six-runtime Lua differential checks (set GHOST_LUA_COMPILERS)'
+Skipped six-runtime Lua differential checks (set GHOST_LUA_COMPILERS)
++ node tests/audit_language_scope.mjs
+{
+  "checks": [
+    {
+      "name": "switch selector and case local bind in their evaluated environments",
+      "pass": true
+    },
+    {
+      "name": "static-block var cannot escape its block",
+      "pass": true
+    },
+    {
+      "name": "class self-reference survives reassignment of the outer declaration",
+      "pass": true
+    },
+    {
+      "name": "an LLVM address relocation is withheld while the adjacent function remains modeled",
+      "pass": true
+    },
+    {
+      "name": "the encoded relocation target identifies the code section regardless of suffix",
+      "pass": true
+    },
+    {
+      "name": "a newer unsupported relocation layout withholds all affected semantic claims",
+      "pass": true
+    },
+    {
+      "name": "a truncated relocation crossing into the next instruction is rejected",
+      "pass": true
+    },
+    {
+      "name": "explicit Wasm return takes the signature suffix of the operand stack",
+      "pass": true
+    },
+    {
+      "name": "implicit Wasm end with extra stack values stays unresolved",
+      "pass": true
+    }
+  ],
+  "llvm": "/var/folders/2q/t36szf3j1gg94dqsgmf_98cw0000gn/T/ghost-language-integrity-2Wqpgn/indices.o:\tfile format wasm\n\nDisassembly of section CODE:\n\n00000000 <CODE>:\n        # 2 functions in section.\n\n00000001 <where>:\n\n       3: 41 88 80 80 80 00    \ti32.const\t8\n\t\t\t00000004:  R_WASM_MEMORY_ADDR_SLEB\ttable+8\n       9: 0b           \tend\n\n0000000a <seven>:\n\n       c: 41 07        \ti32.const\t7\n       e: 0b           \tend"
+}
++ node tests/audit_store.mjs
+{
+  "suite": "storage-integrity",
+  "results": [
+    {
+      "test": "unknown-legacy-grants",
+      "pass": true
+    },
+    {
+      "test": "same-length-content-recovery",
+      "pass": true
+    },
+    {
+      "test": "invalid-info-recovery",
+      "pass": true
+    },
+    {
+      "test": "evidence-matches-snapshot-bytes",
+      "pass": true
+    },
+    {
+      "test": "lua-evidence-within-source-span",
+      "pass": true
+    },
+    {
+      "test": "authorization-at-audit-commit",
+      "pass": true
+    },
+    {
+      "test": "mcp-annotation-audit-atomicity",
+      "pass": true
+    },
+    {
+      "test": "simultaneous-evidence-revisions",
+      "pass": true
+    },
+    {
+      "test": "interrupted-save",
+      "pass": true
+    },
+    {
+      "test": "failed-migration-rollback",
+      "pass": true
+    }
+  ]
+}
++ node tests/grant_review.mjs
+{
+  "passed": 6,
+  "checks": [
+    "schema_without_approval_stays_private_and_is_never_review_eligible",
+    "one_time_inventory_private_and_new_grant_exclusion",
+    "independent_record_permissions_and_offline",
+    "default_denial_atomic_and_idempotent_hold",
+    "stale_request_and_concurrent_decisions",
+    "ordinary_revoke_resolves_held_queue_and_preserves_projects"
+  ]
+}
++ node tests/backup_store.mjs
+{
+  "status": "passed",
+  "bytes": 237568,
+  "pages": 58,
+  "preservedUnmigratedSchema": true,
+  "ownerMode": "0600",
+  "committedWalRows": 2,
+  "excludedPendingApprovalChanges": 1,
+  "independentReader": "/usr/bin/sqlite3",
+  "privateEvidenceRevision": true,
+  "danglingForeignKeyPreventedPublication": true,
+  "noClobber": [
+    "existing",
+    "symlink",
+    "dangling symlink",
+    "stale sidecar",
+    "reserved sidecar name",
+    "concurrent publication"
+  ]
+}
++ node tests/function_context.mjs
+{"time":"2026-11-28T23:22:40.357Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:40.368Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:40.372Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:40.548Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:40.728Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:40.916Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:41.111Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:41.237Z","tool":"get_function_context","status":"ok"}
+{"time":"2026-11-28T23:22:41.917Z","tool":"get_function_context","status":"ok"}
+{
+  "transport": "stdio",
+  "discovered": 97,
+  "checked": [
+    "strict_schema",
+    "historical_v1_snapshot_with_null_source_hash_and_no_semantic_model",
+    "sha_and_provenance",
+    "instruction_and_pseudocode_ground_truth",
+    "cfg_edges",
+    "arm64_x86_64_executable_and_both_fat_slices",
+    "evidence_separate_grants",
+    "sibling_function_exclusion",
+    "independent_section_offsets",
+    "revision_guard",
+    "private_project_denial",
+    "invalid_input_and_budget",
+    "writer_barrier_record_revocation",
+    "writer_barrier_emergency_disconnect",
+    "writer_barrier_offline_denial",
+    "writer_barrier_project_revocation",
+    "source_byte_disagreement",
+    "original_input_integrity"
+  ],
+  "pass": true
+}
++ python3 -I tests/trace_fixture_identity.py
+PASS altered debugger fixture rejected before compiler or debugger startup
++ node tests/audit_mcp.mjs
+{
+  "discovered": 101,
+  "privateProjectChecks": 88,
+  "rows": [
+    {
+      "name": "ghost_get_status",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_list_projects",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_open_project",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_binary_info",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_architectures",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_sections",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_strings",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_symbols",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_imports",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_exports",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_function",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_instruction",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_disassemble",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_search_instructions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_search_strings",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_cfg",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_decompile",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_call_graph",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_xrefs",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_resolve_address",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_read_bytes",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_analysis_summary",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_compare_binaries",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_export_report",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_rename_function",
+      "readOnly": false,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_add_comment",
+      "readOnly": false,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_create_bookmark",
+      "readOnly": false,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_engine_capabilities",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_knowledge_query",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_knowledge_get_relationships",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_knowledge_trace_dependencies",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_atlas_search_literals",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_vm_get_memory_map",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_vm_translate_image_address",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_atlas_search",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_atlas_find_similar_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_language_get_info",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_language_list_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_language_get_records",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_proof_compare_expressions",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_sym_explore_decision_tree",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_proof_compare_memory_effects",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_proof_compare_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_analyze_function_behavior",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_trace_dataflow_forward",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_trace_dataflow_backward",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_dependency_graph",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_memory_dependencies",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_evidence",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_evidence",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_evidence_history",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_investigations",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_investigation_report",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_native_metadata",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_info",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_list_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_function",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_ast",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_disassemble",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_decompile",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_constants",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_upvalues",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_cfg",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_call_graph",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_xrefs",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_simplified_source",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_get_transformation_log",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_lua_correlate_source",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_privacy_status",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_verify_project_integrity",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_extension_info",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_overview",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_analyze",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_search",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_trace",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_compare",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_evidence",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_resume",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_batch",
+      "readOnly": true,
+      "rejectedInvalid": true
+    },
+    {
+      "name": "ghost_get_ir",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_ssa",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_dominators",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_decompilation_diagnostics",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_loop_analysis",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_dataflow",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_variable_references",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_list_structures",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_inferred_types",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_function_signature",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_analysis_confidence",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_analysis_provenance",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_function_fingerprint",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_match_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_function_diff",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_search_functions",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_indirect_branches",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_debug_info",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_get_source_mapping",
+      "readOnly": true,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_assign_type",
+      "readOnly": false,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    },
+    {
+      "name": "ghost_set_function_signature",
+      "readOnly": false,
+      "rejectedInvalid": true,
+      "privateProjectDenied": true
+    }
+  ]
+}
++ python3 tests/legacy.py
+Passed 2025-11-25 initialization, capabilities and discovery
++ python3 tests/codex.py
+Codex app-server observed live revocation using /Users/user/Projects/GHOST-Titan/dist/GhostMCP
+Codex app-server called ghost_analyze_function_behavior on an approved fixture
+Codex app-server discovered 96 Ghost tools
++ node tests/claude_audit/proof_projection.mjs
+{"time":"2026-11-28T23:22:47.443Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:47.958Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:48.277Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:49.133Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:49.171Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:49.203Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:22:49.244Z","tool":"proof_compare_functions","status":"ok"}
+{
+  "test": "CA-01 projection soundness",
+  "cases": [
+    {
+      "left": "arm64:ident",
+      "right": "arm64:lowonly",
+      "expected": "proven-different",
+      "status": "proven-different",
+      "replay": {
+        "inputs": {
+          "arg0": "0x100000000"
+        },
+        "left": "0x100000000",
+        "right": "0x0"
+      }
+    },
+    {
+      "left": "arm64:movfull",
+      "right": "arm64:movlow",
+      "expected": "proven-different",
+      "status": "proven-different",
+      "replay": {
+        "inputs": {
+          "arg0": "0x100000000"
+        },
+        "left": "0x100000000",
+        "right": "0x0"
+      }
+    },
+    {
+      "left": "x86_64:ident",
+      "right": "x86_64:lowonly",
+      "expected": "proven-different",
+      "status": "proven-different",
+      "replay": {
+        "inputs": {
+          "arg0": "0x100000000"
+        },
+        "left": "0x100000000",
+        "right": "0x0"
+      }
+    },
+    {
+      "left": "arm64:ident",
+      "right": "x86_64:ident",
+      "expected": "proven-equivalent",
+      "status": "proven-equivalent"
+    },
+    {
+      "left": "arm64:lowonly",
+      "right": "x86_64:lowonly",
+      "expected": "proven-equivalent",
+      "status": "proven-equivalent"
+    },
+    {
+      "left": "arm64:sum32",
+      "right": "arm64:sum32b",
+      "expected": "proven-equivalent",
+      "status": "proven-equivalent"
+    },
+    {
+      "left": "arm64:sum32",
+      "right": "x86_64:sum32",
+      "expected": "proven-equivalent",
+      "status": "proven-equivalent"
+    }
+  ]
+}
+PASS 32-bit projections never certify functions with different 64-bit returns; counterexamples replayed natively
++ node tests/claude_audit/proof_tamper.mjs
+{"genuine":"proven-different","coherentForgedIRSSA":"unsupported","sourceBytesWithStaleHash":"unsupported","sourceBytesWithUpdatedHash":"unsupported"}
+PASS forged IR/SSA and altered source bytes never produced an equivalence certificate
++ node tests/claude_audit/proof_resource_leak.mjs 1000
+{"test":"CA-02 proof worker heap","requests":1000,"seconds":14.901,"slowestMs":456}
+PASS a long-lived GhostMCP server answered every proof request without exhausting Z3 memory
++ node tests/claude_audit/proof_runtime_memory.mjs 2000
+{"test":"CA-02/CA-08 in-process proof runtime","proofs":2050,"rssStartMiB":52,"rssAfterWarmupMiB":239,"rssEndMiB":236}
+PASS proof contexts are freed deterministically and concurrent callers are serialized
++ node tests/claude_audit/mcp_authorization_sweep.mjs
+Indexing requires a locally approved project
+Indexing requires an approved project
+{
+  "transport": "stdio",
+  "writesEnabled": false,
+  "tools": 96,
+  "calls": 193,
+  "okWithApproved": 64,
+  "okWithUnapproved": [],
+  "leaks": [],
+  "hintMismatches": [],
+  "errors": {
+    "unapprovedProject": {
+      "Project unavailable or access revoked": 70,
+      "No knowledge index for the current approved snapshot": 4,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Project access revoked": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1
+    },
+    "approved": {
+      "End must follow start": 1,
+      "Unknown knowledge node in the current index": 2,
+      "Choose an approved JavaScript, Python, JVM or WebAssembly project": 3,
+      "Input validation error: Invalid arguments for tool ghost_proof_compare_expressio": 1,
+      "Input validation error: Invalid arguments for tool ghost_sym_explore_decision_tr": 1,
+      "spec must be an object": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Evidence unavailable": 2,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Choose an approved Lua project": 7,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Choose one Lua source and one Lua bytecode snapshot": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Ambiguous function name a: _alpha@0x0, _beta@0xc": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1
+    },
+    "unapprovedOther": {
+      "Project unavailable or access revoked": 6,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1
+    }
+  }
+}
+PASS 96 tools, 193 calls over stdio: no unapproved-project or private-record disclosure
++ node tests/claude_audit/mcp_authorization_sweep.mjs --writes
+Indexing requires a locally approved project
+Indexing requires an approved project
+{
+  "transport": "stdio",
+  "writesEnabled": true,
+  "tools": 101,
+  "calls": 203,
+  "okWithApproved": 68,
+  "okWithUnapproved": [],
+  "leaks": [],
+  "hintMismatches": [],
+  "errors": {
+    "unapprovedProject": {
+      "Project unavailable or access revoked": 75,
+      "No knowledge index for the current approved snapshot": 4,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Project access revoked": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1
+    },
+    "approved": {
+      "End must follow start": 1,
+      "Unknown knowledge node in the current index": 2,
+      "Choose an approved JavaScript, Python, JVM or WebAssembly project": 3,
+      "Input validation error: Invalid arguments for tool ghost_proof_compare_expressio": 1,
+      "Input validation error: Invalid arguments for tool ghost_sym_explore_decision_tr": 1,
+      "spec must be an object": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Evidence unavailable": 2,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Choose an approved Lua project": 7,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Choose one Lua source and one Lua bytecode snapshot": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Give anchor (instruction address or SSA id) or variable": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1,
+      "Unknown modeled variable": 1
+    },
+    "unapprovedOther": {
+      "Project unavailable or access revoked": 6,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1
+    }
+  }
+}
+PASS 101 tools, 203 calls over stdio: no unapproved-project or private-record disclosure
++ '[' 0 '!=' 1 ']'
++ node tests/claude_audit/mcp_authorization_sweep.mjs --http --writes
+Indexing requires a locally approved project
+Indexing requires an approved project
+{
+  "transport": "http",
+  "writesEnabled": true,
+  "tools": 101,
+  "calls": 203,
+  "okWithApproved": 68,
+  "okWithUnapproved": [],
+  "leaks": [],
+  "hintMismatches": [],
+  "errors": {
+    "unapprovedProject": {
+      "Project unavailable or access revoked": 75,
+      "No knowledge index for the current approved snapshot": 4,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Project access revoked": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1
+    },
+    "approved": {
+      "End must follow start": 1,
+      "Unknown knowledge node in the current index": 2,
+      "Choose an approved JavaScript, Python, JVM or WebAssembly project": 3,
+      "Input validation error: Invalid arguments for tool ghost_proof_compare_expressio": 1,
+      "Input validation error: Invalid arguments for tool ghost_sym_explore_decision_tr": 1,
+      "spec must be an object": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_forward:": 1,
+      "Input validation error: Invalid arguments for tool ghost_trace_dataflow_backward": 1,
+      "Evidence unavailable": 2,
+      "Input validation error: Invalid arguments for tool ghost_get_investigation_repor": 1,
+      "Choose an approved Lua project": 7,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_function: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_disassemble: functi": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_decompile: function": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_constants: func": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_upvalues: funct": 1,
+      "Input validation error: Invalid arguments for tool ghost_lua_get_cfg: functionId": 1,
+      "Choose one Lua source and one Lua bytecode snapshot": 1,
+      "Input validation error: Invalid arguments for tool ghost_analyze: targets: Too s": 1,
+      "Give anchor (instruction address or SSA id) or variable": 1,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1,
+      "Input validation error: Invalid arguments for tool ghost_batch: ops: Too small: ": 1,
+      "Unknown modeled variable": 1
+    },
+    "unapprovedOther": {
+      "Project unavailable or access revoked": 6,
+      "Input validation error: Invalid arguments for tool ghost_evidence: refs: Too sma": 1
+    }
+  }
+}
+PASS 101 tools, 203 calls over http: no unapproved-project or private-record disclosure
++ python3 tests/claude_audit/native_differential.py --count 60
+arm64-O0 {'complete-correct': 22, 'partial': 38}
+arm64-O1 {'correct-partial-projection': 4, 'partial': 25, 'complete-correct': 31}
+arm64-O2 {'correct-partial-projection': 4, 'partial': 25, 'complete-correct': 31}
+arm64-Os {'correct-partial-projection': 4, 'partial': 25, 'complete-correct': 31}
+x86_64-O0 {'complete-correct': 31, 'partial': 28, 'correct-partial-projection': 1}
+x86_64-O1 {'correct-partial-projection': 6, 'complete-correct': 39, 'partial': 15}
+x86_64-O2 {'correct-partial-projection': 6, 'complete-correct': 39, 'partial': 15}
+x86_64-Os {'correct-partial-projection': 6, 'complete-correct': 39, 'partial': 15}
+{"complete-correct": 263, "partial": 186, "correct-partial-projection": 31}
++ for build in arm64-O1 x86_64-O0
++ node tests/claude_audit/proof_differential.mjs 0x91f00d 60 - arm64-O1
+arm64-O1 {"proven-different":17,"unsupported":10,"proven-equivalent":23,"not-comparable":8,"inconclusive":2,"nativeChecks":40}
+{"totals":{"proven-different":17,"unsupported":10,"proven-equivalent":23,"not-comparable":8,"inconclusive":2},"falseCertificates":0,"badCounterexamples":0}
++ for build in arm64-O1 x86_64-O0
++ node tests/claude_audit/proof_differential.mjs 0x91f00d 60 - x86_64-O0
+x86_64-O0 {"proven-different":19,"proven-equivalent":19,"inconclusive":3,"not-comparable":2,"unsupported":17,"nativeChecks":38}
+{"totals":{"proven-different":19,"proven-equivalent":19,"inconclusive":3,"not-comparable":2,"unsupported":17},"falseCertificates":0,"badCounterexamples":0}
++ '[' -n '' ']'
++ '[' -n /private/tmp/claude-501/-Users-user/0d947b8a-ba68-4fdb-8068-28694642e77f/scratchpad/base81 ']'
++ node tests/claude_audit/legacy_store_migration.mjs
+{"failedMigrationPreservedOriginal":true,"projects":3,"heldAfterUpgrade":2,"mcpBeforeReview":0,"keptAfterReview":1,"reapprovalBlocked":true,"oldServerDenied":true,"notesPreserved":true,"evidenceSharingPreserved":true}
+PASS 8.1 store upgraded with default-deny grants, preserved identities, notes and record-level sharing
++ '[' -n '' ']'
++ node tests/efficiency/settings.mjs
+Expected one of compact, standard, full
+Cache limit must be 16-8192 MiB
+PASS efficiency settings: profile, detail, cache enable/limit/clear and statistics reset take effect
++ node tests/efficiency/security_regression.mjs
+{
+ "profileEnforcement": {
+  "compactTools": 8,
+  "legacyCallRejected": true
+ },
+ "unapprovedProject": {
+  "probes": 11,
+  "rejected": true,
+  "searchHits": 0
+ },
+ "privateRecords": {
+  "hidden": true
+ },
+ "references": {
+  "malformedRejected": true,
+  "staleRejected": true,
+  "scoped": true,
+  "oversizedRejected": true,
+  "digestNotCredential": true
+ },
+ "batch": {
+  "unknownToolRejected": true,
+  "nestingRejected": true,
+  "maxOpsEnforced": true,
+  "unknownArgumentsRejected": true,
+  "duplicatesCollapsed": 15,
+  "formalCapped": true
+ },
+ "oversized": {
+  "longQueryRejected": true,
+  "oversizedRequestRejected": true,
+  "detailedBytes": 26877,
+  "briefBytes": 10165,
+  "briefTruncatedWithMarkers": true
+ },
+ "revocation": {
+  "cachedResultsDenied": true,
+  "concurrentInFlight": 48,
+  "deliveredBeforeRevocation": 35,
+  "deliveredAfter": 0,
+  "auditOkAfterRevocation": 0
+ },
+ "sharingWithdrawal": {
+  "hiddenImmediately": true
+ },
+ "modifiedReports": {
+  "cacheInvalidated": true,
+  "staleRevisionRejected": true,
+  "forgedProofStatus": "unsupported",
+  "batchForgedStatus": "unsupported",
+  "refForgedStatus": "unsupported"
+ },
+ "cacheCorruption": {
+  "corruptedRowsRecomputed": 2,
+  "damagedFileRecovered": true,
+  "killedDuringWrites": 3,
+  "integrity": "ok",
+  "digestMismatches": 0
+ },
+ "concurrentCache": {
+  "servers": 2,
+  "requestsEach": 24,
+  "mismatched": 0
+ },
+ "exhaustion": {
+  "flood": 160,
+  "ok": 68,
+  "queueFull": 92,
+  "otherErrors": 0,
+  "responsiveAfter": true
+ },
+ "disconnect": {
+  "disableDenied": true,
+  "reenableRestores": true,
+  "offlineDenied": true,
+  "offlineStartRefused": true
+ },
+ "integrity": {
+  "originalFilesUnchanged": true,
+  "storedSourcesVerified": 4
+ },
+ "callsChecked": 54
+}
+PASS efficiency security regression: 15 groups, no disclosure
++ node tests/efficiency/proof_gate.mjs 600
+{
+ "routes": [
+  {
+   "left": "arm64:ident",
+   "right": "arm64:lowonly",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "arm64:movfull",
+   "right": "arm64:movlow",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "x86_64:ident",
+   "right": "x86_64:lowonly",
+   "expected": "proven-different",
+   "legacy": "proven-different",
+   "compound": "proven-different",
+   "batch": "proven-different",
+   "ref": "proven-different",
+   "replay": {
+    "inputs": {
+     "arg0": "0x100000000"
+    },
+    "left": "0x100000000",
+    "right": "0x0"
+   }
+  },
+  {
+   "left": "arm64:ident",
+   "right": "x86_64:ident",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:lowonly",
+   "right": "x86_64:lowonly",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:sum32",
+   "right": "arm64:sum32b",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  },
+  {
+   "left": "arm64:sum32",
+   "right": "x86_64:sum32",
+   "expected": "proven-equivalent",
+   "legacy": "proven-equivalent",
+   "compound": "proven-equivalent",
+   "batch": "proven-equivalent",
+   "ref": "proven-equivalent"
+  }
+ ],
+ "warm": {
+  "repeats": 5,
+  "ms": [
+   34,
+   36,
+   41,
+   41,
+   45
+  ],
+  "proofRowsInCache": 0
+ },
+ "partial": {
+  "changedPair": "unsupported",
+  "identicalPartialPair": "unsupported"
+ },
+ "cancellation": {
+  "attempts": 6,
+  "cancelled": 6,
+  "statusAfter": "proven-equivalent"
+ },
+ "concurrent": {
+  "proofs": 32,
+  "analyses": 32,
+  "wrongVerdicts": 0,
+  "failed": 0,
+  "failures": []
+ },
+ "sustained": {
+  "requests": 600,
+  "ok": 600,
+  "failed": 0,
+  "wrongVerdicts": 0,
+  "seconds": 7.6,
+  "throughputPerSecond": 79.2,
+  "rssStartMiB": 522,
+  "rssPeakMiB": 631,
+  "rssEndMiB": 631,
+  "samplesMiB": [
+   522,
+   527,
+   563,
+   575,
+   593,
+   606,
+   612,
+   623,
+   630,
+   631
+  ]
+ },
+ "falseCertificates": 0
+}
+PASS proof gate: four routes agree, counterexamples replayed natively, no proof caching, no false certificates
++ GHOST_AB_STRICT=1
++ node tests/efficiency/ab_benchmark.mjs
+┌─────────┬────┬───────┬───────┬───────┬───────┬───────┬───────┬───────┬────────┬────────┬─────────┐
+│ (index) │ id │ A_req │ B_req │ A_tok │ B_tok │ req-% │ tok-% │ A_ms  │ B_cold │ B_warm │ missing │
+├─────────┼────┼───────┼───────┼───────┼───────┼───────┼───────┼───────┼────────┼────────┼─────────┤
+│ 0       │ 1  │ 9     │ 1     │ 1982  │ 529   │ 88.9  │ 73.3  │ 27.5  │ 73.6   │ 89.3   │ 0       │
+│ 1       │ 2  │ 6     │ 1     │ 1105  │ 347   │ 83.3  │ 68.7  │ 9.2   │ 2.9    │ 3.5    │ 0       │
+│ 2       │ 3  │ 27    │ 1     │ 6211  │ 1857  │ 96.3  │ 70.1  │ 22.8  │ 4.5    │ 3.9    │ 0       │
+│ 3       │ 4  │ 4     │ 1     │ 3676  │ 230   │ 75    │ 93.7  │ 6.3   │ 3.9    │ 3.3    │ 0       │
+│ 4       │ 5  │ 3     │ 1     │ 484   │ 188   │ 66.7  │ 61.1  │ 16.4  │ 14.3   │ 4.5    │ 0       │
+│ 5       │ 6  │ 3     │ 1     │ 483   │ 408   │ 66.7  │ 15.5  │ 242.8 │ 244.4  │ 242.8  │ 0       │
+│ 6       │ 7  │ 4     │ 1     │ 608   │ 396   │ 75    │ 34.9  │ 6.4   │ 4.3    │ 4.5    │ 0       │
+│ 7       │ 8  │ 3     │ 2     │ 810   │ 443   │ 33.3  │ 45.3  │ 7     │ 4.8    │ 4.8    │ 0       │
+│ 8       │ 9  │ 9     │ 1     │ 1982  │ 50    │ 88.9  │ 97.5  │ 7.9   │ 2.3    │ 2.2    │ 0       │
+│ 9       │ 10 │ 14    │ 2     │ 10691 │ 1039  │ 85.7  │ 90.3  │ 11.9  │ 6.9    │ 5.5    │ 0       │
+└─────────┴────┴───────┴───────┴───────┴───────┴───────┴───────┴───────┴────────┴────────┴─────────┘
+{
+ "catalogs": {
+  "full": {
+   "tools": 96,
+   "bytes": 141968,
+   "modelFacingBytes": 62794,
+   "estTokens": 15699
+  },
+  "standard": {
+   "tools": 32,
+   "bytes": 46232,
+   "modelFacingBytes": 24315,
+   "estTokens": 6079
+  },
+  "compact": {
+   "tools": 8,
+   "bytes": 9726,
+   "modelFacingBytes": 8894,
+   "estTokens": 2224
+  }
+ },
+ "totals": {
+  "A": {
+   "requests": 82,
+   "singleCopyBytes": 112110,
+   "estTokens": 28028,
+   "coldMs": 358
+  },
+  "B": {
+   "requests": 12,
+   "singleCopyBytes": 21937,
+   "estTokens": 5485,
+   "coldMs": 362,
+   "warmNewSessionMs": 364
+  },
+  "requestReductionPct": 85.4,
+  "responseTokenReductionPct": 80.4
+ },
+ "qualityFailures": []
+}
++ node tests/efficiency/cache_benchmark.mjs
+┌─────────┬────────────────────────────────────┬────────┬──────────────────┬───────────────────┬───────┬────────────────┐
+│ (index) │ operation                          │ coldMs │ warmNewSessionMs │ warmSameSessionMs │ bytes │ warmNewSpeedup │
+├─────────┼────────────────────────────────────┼────────┼──────────────────┼───────────────────┼───────┼────────────────┤
+│ 0       │ 'overview libcapstone'             │ 207.1  │ 104.3            │ 7.3               │ 2845  │ 2              │
+│ 1       │ 'analyze 8 libcapstone functions'  │ 27     │ 19.7             │ 13.1              │ 9338  │ 1.4            │
+│ 2       │ 'trace calls depth 3 libcapstone'  │ 16.6   │ 16.4             │ 12.5              │ 532   │ 1              │
+│ 3       │ "search all projects 'cs_'"        │ 73     │ 37.7             │ 28.5              │ 1535  │ 1.9            │
+│ 4       │ 'analyze 8 synthetic functions'    │ 21.8   │ 11.8             │ 8.9               │ 10130 │ 1.8            │
+│ 5       │ 'compare synthetic v1/v2 binaries' │ 3.1    │ 3.4              │ 1.7               │ 920   │ 0.9            │
+└─────────┴────────────────────────────────────┴────────┴──────────────────┴───────────────────┴───────┴────────────────┘
+{"totals":{"coldMs":349,"warmNewSessionMs":193,"warmSameSessionMs":72},"cache":{"entries":26,"valueBytes":994719,"kinds":[{"kind":"callgraph","entries":1,"bytes":156729},{"kind":"compare-binaries","entries":1,"bytes":269},{"kind":"directory","entries":2,"bytes":20936},{"kind":"native-fn","entries":16,"bytes":85122},{"kind":"overview","entries":1,"bytes":13598},{"kind":"search-index","entries":5,"bytes":718065}]}}
++ dist/GHOST.app/Contents/Resources/ghost-node tests/packaged-runtime.mjs
+PASS relocated signed bundle, macOS 14.0 CLI target, pinned Node and license with no external Node on PATH
+{"time":"2026-11-28T23:25:20.860Z","tool":"proof_compare_memory_effects","status":"ok"}
+{"time":"2026-11-28T23:25:20.954Z","tool":"list_functions","status":"ok"}
+{"time":"2026-11-28T23:25:20.980Z","tool":"proof_compare_functions","status":"ok"}
+{"time":"2026-11-28T23:25:20.984Z","tool":"lua_get_info","status":"ok"}
+{"time":"2026-11-28T23:25:20.992Z","tool":"analyze","status":"ok"}
+{"time":"2026-11-28T23:25:21.013Z","tool":"compare","status":"ok"}
+{"time":"2026-11-28T23:25:21.016Z","tool":"analyze","status":"ok"}
+PASS compound tools from the relocated bundle
+PASS portable native and Lua CLI, Z3 through CLI and MCP, and live project grant and revocation
++ codesign --verify --deep --strict dist/GHOST.app
++ plutil -lint dist/GHOST.app/Contents/Info.plist
+dist/GHOST.app/Contents/Info.plist: OK

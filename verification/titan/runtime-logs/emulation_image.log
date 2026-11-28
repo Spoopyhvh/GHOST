@@ -1,0 +1,63 @@
+{
+  "scope": "Repository-pinned freestanding Mach-O fixtures",
+  "comparisonCount": 64,
+  "heldoutDefinition": "Separate seeded values for the same function",
+  "nativeOracle": "Apple clang -O1 host C program and independent integer formula",
+  "guards": "Protected code, unmapped heap guards, budget and overlap tests",
+  "command": ".deps/bin/python -I tests/emulation_image.py",
+  "jitRequirement": "Run with normal local JIT permissions. The managed agent sandbox requires approval.",
+  "results": [
+    {
+      "architecture": "arm64",
+      "optimization": "O0",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 108.02,
+      "comparisonMs": 591.29,
+      "instructions": 35,
+      "imageBytes": 32896,
+      "mappedImageBytes": 114688,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "arm64",
+      "optimization": "O2",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 515.13,
+      "comparisonMs": 300.0,
+      "instructions": 14,
+      "imageBytes": 32896,
+      "mappedImageBytes": 114688,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O0",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 618.07,
+      "comparisonMs": 310.28,
+      "instructions": 29,
+      "imageBytes": 8320,
+      "mappedImageBytes": 77824,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    },
+    {
+      "architecture": "x86_64",
+      "optimization": "O2",
+      "cases": 16,
+      "additionalSeededCases": 10,
+      "compileAndPlanMs": 447.55,
+      "comparisonMs": 195.25,
+      "instructions": 13,
+      "imageBytes": 8320,
+      "mappedImageBytes": 77824,
+      "mappedStackHeapBytes": 8192,
+      "zeroFillBytes": 65536
+    }
+  ]
+}

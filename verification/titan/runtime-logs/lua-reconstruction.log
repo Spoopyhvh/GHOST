@@ -1,0 +1,115 @@
+{
+  "counts": {
+    "supported": 72,
+    "partial": 6,
+    "unsupported": 1,
+    "incorrect": 0
+  },
+  "cases": [
+    {
+      "dialect": "lua-5.1.5",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.0",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.1",
+      "fixture": "capture-cells",
+      "supported": 6,
+      "partial": 0,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.1.5",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.0",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "luajit-2.1",
+      "fixture": "open-tuples",
+      "supported": 6,
+      "partial": 1,
+      "unsupported": 0,
+      "incorrect": 0
+    },
+    {
+      "dialect": "Luau",
+      "fixture": "unsupported-chunk-format",
+      "supported": 0,
+      "partial": 0,
+      "unsupported": 1,
+      "incorrect": 0
+    }
+  ],
+  "checkedWithRuntime": 12
+}

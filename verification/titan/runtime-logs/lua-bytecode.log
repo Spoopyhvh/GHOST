@@ -1,0 +1,2 @@
+GhostLua: 18 compiler chunks, 4666 truncated prefixes, 600 seeded mutations, 12 live compiler listing comparisons.
+GhostLua: fixed calls and tail calls, open tuples, variadic slots and 5.4 table stores verified

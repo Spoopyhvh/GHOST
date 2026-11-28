@@ -1,0 +1,9 @@
+{
+  "bundle": "/private/tmp/ghost-titan-desktop-kr21wzxm/GHOST Titan Inspector Test.app",
+  "identifier": "studio.ghost.titan.inspector.f1f375880ebd43529b6fb744c28358e7",
+  "store": "/private/tmp/ghost-titan-desktop-kr21wzxm/registry",
+  "uiBinaryOrigin": "debug SwiftPM build",
+  "offline": true,
+  "report": "/Users/user/Projects/GHOST-Titan/verification/titan/zlib-paired.json",
+  "uiTextSHA256": "2c20d2f91a36167e85b76b70681afd56d973c20862ca6cb66c5271a2533bb470"
+}

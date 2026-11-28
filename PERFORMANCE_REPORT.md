@@ -13,6 +13,12 @@ Compile zlib 1.3.1 `deflate.c` with `clang -arch arm64 -O2 -c`. The resulting ob
 
 A parent process measured monotonic time from child launch to exit, collected the child's maximum resident set with `wait4` and checked its exit status. The observed warm medians increased 8.6% on deflate and 9.7% on the generated scalars. Peak RSS varied across runs. The generated output contained 198 assignment lines with expression provenance. Each definition ID, instruction address and width matched the corresponding SSA definition. The timing includes process startup and report writing. Phase timings, GUI responsiveness, hardware cache counters and forced cold-disk comparison remain unmeasured.
 
+## Packaged large-project measurements
+
+The final engine processed 65,536 instructions of the 4.49 MB GHOST UI executable in a median 1.818 seconds with 213.8 MiB peak process RSS. It reported 1,295 functions and emitted a 46.6 MiB snapshot. On the bundled Capstone library the same budget took 1.321 seconds and 154.6 MiB. A first project save of the application took 1.366 seconds, followed by a median cached save of 0.141 seconds. These measurements include process startup and serialization. [Packaged benchmark output](verification/titan/large-project-performance.json)
+
+A same-input 8,192-instruction save test measured 648 ms then 141 ms median on five repeat saves for 9.2, versus 516 ms then 147 ms for Titan. Host load and filesystem cache state were uncontrolled. This is insufficient to attribute a database speedup.
+
 # Operation Integrity II performance (9.1)
 
 Apple M4, macOS 27.2.1, packaged 9.1 bundle. `tests/claude_audit/benchmark.py`; medians; peak RSS from `/usr/bin/time -l` per command.

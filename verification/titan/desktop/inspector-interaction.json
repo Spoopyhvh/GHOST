@@ -1,0 +1,38 @@
+{
+  "method": "Codex native computer use, interactive accessibility-tree observation",
+  "app": "test-specific ad hoc signed bundle with built Debug GhostUI and release resources",
+  "reportSHA256": "f98c14e28fca136c479a816ed3a7aa3c324e552b901c818ec75a3287113125e7",
+  "launchResult": "macOS open exit 0; GHOST workspace window observed",
+  "navigation": [
+    "Disagreement Inspector toolbar button",
+    "Disagreement Inspector window",
+    "Open comparison report\u2026",
+    "native Open dialog",
+    "selected zlib-paired.json",
+    "Candidate, Function starts",
+    "Instruction starts",
+    "Reference only",
+    "Baseline"
+  ],
+  "selectedBuild": "adler32.c arm64 -O0",
+  "functionMatched": 5,
+  "functionAddressesDisplayed": [
+    "0x0",
+    "0x7ec",
+    "0x824",
+    "0x858",
+    "0x9dc"
+  ],
+  "instructionMatched": 644,
+  "instructionReferenceOnly": 0,
+  "instructionGhostOnly": 0,
+  "referenceOnlyEmptyState": "No addresses in this set.",
+  "displayedCandidateSHA256": "9b9e57fbfd8ca43ae5b6d9c7f588e6aa0b694440b51b75b33971c043a41a103c",
+  "displayedBaselineSHA256": "ff03e69dc5e8f43d9d14a1810a998c1e6167dcf4393e10302d0ce58e3ad21d5c",
+  "displayedTools": [
+    "Apple nm -nm",
+    "Apple otool -tv"
+  ],
+  "appExited": true,
+  "evidenceScope": "New window route, file panel import, view selection, empty state and compiler/build identity. Observations collected from the test application accessibility tree."
+}

@@ -1,0 +1,26 @@
+Passed 120 seeded source mutations and parser provenance checks
+5.1 closure and dispatch matched the trusted interpreter
+5.1 128 arithmetic expressions matched the trusted interpreter
+5.1 128 positive arithmetic expressions matched the trusted interpreter
+5.1 long-string newline normalization matched the trusted interpreter
+5.2 closure and dispatch matched the trusted interpreter
+5.2 128 arithmetic expressions matched the trusted interpreter
+5.2 128 positive arithmetic expressions matched the trusted interpreter
+5.2 long-string newline normalization matched the trusted interpreter
+5.3 closure and dispatch matched the trusted interpreter
+5.3 128 arithmetic expressions matched the trusted interpreter
+5.3 128 positive arithmetic expressions matched the trusted interpreter
+5.3 long-string newline normalization matched the trusted interpreter
+5.4 closure and dispatch matched the trusted interpreter
+5.4 128 arithmetic expressions matched the trusted interpreter
+5.4 128 positive arithmetic expressions matched the trusted interpreter
+5.4 long-string newline normalization matched the trusted interpreter
+LuaJIT closure and dispatch matched the trusted interpreter
+LuaJIT 128 arithmetic expressions matched the trusted interpreter
+LuaJIT 128 positive arithmetic expressions matched the trusted interpreter
+LuaJIT long-string newline normalization matched the trusted interpreter
+LuaJIT closure and dispatch matched the trusted interpreter
+LuaJIT 128 arithmetic expressions matched the trusted interpreter
+LuaJIT 128 positive arithmetic expressions matched the trusted interpreter
+LuaJIT long-string newline normalization matched the trusted interpreter
+{"suite":"GhostLua source","sourceProfiles":5,"corpusBytes":986,"benchmarkBytes":6190,"benchmarkMedianMs":12.95}

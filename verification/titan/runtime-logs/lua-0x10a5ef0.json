@@ -1,0 +1,159 @@
+{
+  "seed": "0x10a5ef0",
+  "programs": 150,
+  "runtimes": [
+    "lua-5.1.5",
+    "lua-5.2.4",
+    "lua-5.3.6",
+    "lua-5.4.8",
+    "LuaJIT-2.0",
+    "LuaJIT-2.1"
+  ],
+  "transformedPrograms": 638,
+  "transformations": 2178,
+  "comparisons": 919,
+  "mismatches": [],
+  "diagnosticTextOnly": [
+    {
+      "program": 5,
+      "dialect": "auto",
+      "runtime": "lua-5.1.5",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "auto",
+      "runtime": "lua-5.2.4",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "auto",
+      "runtime": "lua-5.3.6",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value (field 'k1')\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "auto",
+      "runtime": "LuaJIT-2.0",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "auto",
+      "runtime": "LuaJIT-2.1",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "5.1",
+      "runtime": "lua-5.1.5",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "5.2",
+      "runtime": "lua-5.2.4",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "5.3",
+      "runtime": "lua-5.3.6",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value (field 'k1')\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.0",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 5,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.1",
+      "before": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on field 'k1' (a string value)\nfnil,finf,ffalse\n",
+      "after": "self|inf;recip|false|chunk:11: attempt to perform arithmetic on a nil value;true|false;false|chunk:13: attempt to perform arithmetic on a string value\nfnil,finf,ffalse\n"
+    },
+    {
+      "program": 52,
+      "dialect": "5.2",
+      "runtime": "lua-5.2.4",
+      "before": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on field 'k3' (a nil value);then|true|-inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n",
+      "after": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value;then|true|-inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n"
+    },
+    {
+      "program": 52,
+      "dialect": "5.3",
+      "runtime": "lua-5.3.6",
+      "before": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value (field 'k3');then|true|inf;false|chunk:14: attempt to perform arithmetic on a table value (upvalue 'm')\nf1,idxk,f2,f2,f1\n",
+      "after": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value;then|true|inf;false|chunk:14: attempt to perform arithmetic on a table value (upvalue 'm')\nf1,idxk,f2,f2,f1\n"
+    },
+    {
+      "program": 52,
+      "dialect": "5.4",
+      "runtime": "lua-5.4.8",
+      "before": "recip|false|chunk:10: attempt to mul a 'string' with a 'string';false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value (field 'k3');then|true|inf;false|chunk:14: attempt to perform arithmetic on a table value (upvalue 'm')\nf1,idxk,f2,f2,f1\n",
+      "after": "recip|false|chunk:10: attempt to mul a 'string' with a 'string';false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value;then|true|inf;false|chunk:14: attempt to perform arithmetic on a table value (upvalue 'm')\nf1,idxk,f2,f2,f1\n"
+    },
+    {
+      "program": 52,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.0",
+      "before": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on field 'k3' (a nil value);then|true|-inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n",
+      "after": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value;then|true|-inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n"
+    },
+    {
+      "program": 52,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.1",
+      "before": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on field 'k3' (a nil value);then|true|inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n",
+      "after": "recip|false|chunk:10: attempt to perform arithmetic on a string value;false|chunk:11: attempt to perform arithmetic on a boolean value;recip|false|chunk:12: attempt to perform arithmetic on a nil value;then|true|inf;false|chunk:14: attempt to perform arithmetic on upvalue 'm' (a table value)\nf1,idxk,f2,f2,f1\n"
+    },
+    {
+      "program": 60,
+      "dialect": "5.2",
+      "runtime": "lua-5.2.4",
+      "before": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on field 'k2' (a boolean value);true|inf\n\n",
+      "after": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value;true|inf\n\n"
+    },
+    {
+      "program": 60,
+      "dialect": "5.3",
+      "runtime": "lua-5.3.6",
+      "before": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value (field 'k2');true|inf\n\n",
+      "after": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value;true|inf\n\n"
+    },
+    {
+      "program": 60,
+      "dialect": "5.4",
+      "runtime": "lua-5.4.8",
+      "before": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value (field 'k2');true|inf\n\n",
+      "after": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value;true|inf\n\n"
+    },
+    {
+      "program": 60,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.0",
+      "before": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on field 'k2' (a boolean value);true|inf\n\n",
+      "after": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value;true|inf\n\n"
+    },
+    {
+      "program": 60,
+      "dialect": "LuaJIT",
+      "runtime": "LuaJIT-2.1",
+      "before": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on field 'k2' (a boolean value);true|inf\n\n",
+      "after": "then|false|chunk:10: attempt to perform arithmetic on a nil value;self|inf;recip|false|chunk:12: attempt to perform arithmetic on a boolean value;true|inf\n\n"
+    }
+  ],
+  "withheld": 238
+}

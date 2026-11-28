@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "test": "arm64 call frame alignment",
+      "passed": true
+    },
+    {
+      "test": "arm64 full legacy replay",
+      "passed": true
+    },
+    {
+      "test": "arm64 snapshot ownership",
+      "passed": true
+    },
+    {
+      "test": "arm64 terminal image fault restored",
+      "passed": true
+    },
+    {
+      "test": "arm64 restored fault is terminal",
+      "passed": true
+    },
+    {
+      "test": "x86_64 call frame alignment",
+      "passed": true
+    },
+    {
+      "test": "x86_64 full legacy replay",
+      "passed": true
+    },
+    {
+      "test": "x86_64 snapshot ownership",
+      "passed": true
+    },
+    {
+      "test": "x86_64 terminal image fault restored",
+      "passed": true
+    },
+    {
+      "test": "x86_64 restored fault is terminal",
+      "passed": true
+    }
+  ]
+}

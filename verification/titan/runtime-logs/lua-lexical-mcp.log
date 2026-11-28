@@ -1,0 +1,5 @@
+{"time":"2026-11-28T23:22:53.329Z","tool":"lua_list_functions","status":"ok"}
+{"time":"2026-11-28T23:22:53.335Z","tool":"lua_get_cfg","status":"ok"}
+{"time":"2026-11-28T23:22:53.338Z","tool":"lua_disassemble","status":"ok"}
+{"time":"2026-11-28T23:22:53.342Z","tool":"lua_decompile","status":"ok"}
+{"transport":"stdio","delivered":["lua_list_functions","lua_get_cfg","lua_disassemble","lua_decompile"],"privateDenied":true,"revokedDenied":true}

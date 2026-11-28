@@ -1,0 +1,128 @@
+{
+  "programs": [
+    {
+      "arch": "arm64",
+      "kernel": "weighted",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7a0aedd1424c79abfa3f8e8770450d7ad50142150c2d893e907999fa3eec505e"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "weighted",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7a0aedd1424c79abfa3f8e8770450d7ad50142150c2d893e907999fa3eec505e"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "weighted",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "4ee8d9bc4a68716a51d494bc1a6bda753f781f3e9818fe46adfe9dea815be7ff"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "weighted",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "4ee8d9bc4a68716a51d494bc1a6bda753f781f3e9818fe46adfe9dea815be7ff"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "affine",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "66d8768b55e500ccd967f1bd7cfbaa438f14fced8015fe3e42c50cb1bd5987c0"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "affine",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "66d8768b55e500ccd967f1bd7cfbaa438f14fced8015fe3e42c50cb1bd5987c0"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "affine",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "9bc593c842cef3fc46b3b257a4da6b47a77aea7220940abf873defb533a4ac6d"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "affine",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "9bc593c842cef3fc46b3b257a4da6b47a77aea7220940abf873defb533a4ac6d"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "blend",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "edeb3316b0546c1f59d076ba7b5b2b6eb207767d131375ca4ec87b08ea1e5ec6"
+    },
+    {
+      "arch": "arm64",
+      "kernel": "blend",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 6,
+      "sha256": "edeb3316b0546c1f59d076ba7b5b2b6eb207767d131375ca4ec87b08ea1e5ec6"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "blend",
+      "opt": "O1",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7e9680acc09886b1a6d09ac9e50f24b1174694b5808bc2a3b699b66ed74934eb"
+    },
+    {
+      "arch": "x86_64",
+      "kernel": "blend",
+      "opt": "O2",
+      "cases": 12,
+      "instructionCount": 5,
+      "sha256": "7e9680acc09886b1a6d09ac9e50f24b1174694b5808bc2a3b699b66ed74934eb"
+    }
+  ],
+  "comparisons": 144,
+  "denials": {
+    "arm64 replaced file": "Captured bytes differ from the approved identity or size",
+    "arm64 digest": "Captured bytes differ from the approved identity or size",
+    "arm64 ISA": "Expected a thin, static executable for the approved CPU",
+    "arm64 symbol": "Expected exactly one approved fixture symbol: _ghost_other",
+    "arm64 wrong ABI": "Expected an aligned fixed-offset ARM array read",
+    "arm64 mutable function": "ARM operation outside the leaf subset: str",
+    "arm64 five-element function": "Array read outside the four aligned input elements",
+    "x86_64 replaced file": "Captured bytes differ from the approved identity or size",
+    "x86_64 digest": "Captured bytes differ from the approved identity or size",
+    "x86_64 ISA": "Expected a thin, static executable for the approved CPU",
+    "x86_64 symbol": "Expected exactly one approved fixture symbol: _ghost_other",
+    "x86_64 wrong ABI": "x86 operation outside the leaf subset: mov",
+    "x86_64 mutable function": "x86 operation outside the leaf subset: mov",
+    "x86_64 five-element function": "Array read outside the four aligned input elements",
+    "weighted dynamic library": "Expected a thin, static executable for the approved CPU",
+    "arm64 infinite scalar": "The binary64 input contract accepts only finite values",
+    "x86_64 infinite scalar": "The binary64 input contract accepts only finite values",
+    "affine dynamic library": "Expected a thin, static executable for the approved CPU",
+    "blend dynamic library": "Expected a thin, static executable for the approved CPU",
+    "symlink": "[Errno 62] Too many levels of symbolic links: '/var/folders/2q/t36szf3j1gg94dqsgmf_98cw0000gn/T/ghost-owned-leaves-8y5mj7xj/symlink'"
+  },
+  "cliCases": 3,
+  "oracle": "Host separately compiled O0 plus independent Python formulas",
+  "inputCoverage": "Same 12 vectors per build. Includes wraparound, negative zero and a subnormal.",
+  "sourceSHA256": "70c632b13f450a86529b7552d8b8eed1ba947a9774aa4ad56ad5b95caac82602",
+  "unicorn": "2.1.4"
+}
