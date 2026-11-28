@@ -92,6 +92,8 @@ export function efficiencyReport(db, session = null) {
     if (s.ended) return false;
     try { process.kill(s.pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
   };
+  const revisions = db.prepare("SELECT id,name,report_revision AS revision,CASE WHEN json_valid(info) THEN json_extract(info,'$.engineRevision') END AS engine FROM projects WHERE approved=1 ORDER BY name LIMIT 64").all()
+    .map((r) => ({ project: r.id, name: r.name, revision: `r:${r.id.slice(0, 12)}:${r.revision}:${r.engine ?? "legacy"}` }));
   const byTool = db.prepare("SELECT tool, kind, count(*) AS n, coalesce(sum(bytes),0) AS bytes, round(avg(local_ms),2) AS avgMs FROM mcp_efficiency GROUP BY tool ORDER BY n DESC LIMIT 40").all().map((r) => ({ ...r, estimatedTokens: estimateTokens(r.bytes) }));
   return {
     measured: "bytes, durations, cache events, worker concurrency and resident memory are measured by GhostMCP",
@@ -103,6 +105,8 @@ export function efficiencyReport(db, session = null) {
     session: latest ? { id: latest, ...summarize(db.prepare(aggregate + " WHERE session=? GROUP BY kind").all(latest)) } : null,
     cumulative: summarize(db.prepare(aggregate + " GROUP BY kind").all()),
     byTool,
+    revisions,
+    modelTokens: "Not visible to GhostMCP. Codex reports model token usage to its own client (codex exec --json turn.completed usage).",
   };
 }
 

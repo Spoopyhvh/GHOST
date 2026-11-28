@@ -234,6 +234,7 @@ struct Workbench: View {
   @ObservedObject var studio: Studio
   @FieldState private var showDiff = false
   @FieldState private var showActivity = false
+  @FieldState private var showEfficiency = false
   @FieldState private var showMemoryProof = false
   @Environment(\.openWindow) private var openWindow
   @FieldState private var showDependencies = false
@@ -400,6 +401,11 @@ struct Workbench: View {
       .sheet(isPresented: $showMemoryProof) { MemoryProofView() }
       .sheet(isPresented: $showDependencies) { DependencyView(studio: studio) }
       .sheet(isPresented: $showActivity) { ActivityView() }
+      .sheet(isPresented: $showEfficiency) { EfficiencyView() }
+      .onAppear {
+        // Verification hook: open a workspace at launch for screenshot tests.
+        if ProcessInfo.processInfo.environment["GHOST_UI_OPEN"] == "efficiency" { showEfficiency = true }
+      }
       .toolbar {
         Button {
           showMemoryProof = true
@@ -410,6 +416,11 @@ struct Workbench: View {
           showActivity = true
         } label: {
           Label("MCP Activity", systemImage: "list.bullet.rectangle")
+        }
+        Button {
+          showEfficiency = true
+        } label: {
+          Label("Efficiency", systemImage: "gauge.with.dots.needle.67percent")
         }
 
         Button(action: studio.pick) { Label("Open", systemImage: "folder") }

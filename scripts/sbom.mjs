@@ -38,6 +38,6 @@ for (const [path, pinned] of Object.entries(lock.packages)) {
 known.sort((a, b) => a.purl < b.purl ? -1 : a.purl > b.purl ? 1 : 0);
 console.log(JSON.stringify({
   bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
-  metadata: { component: component("GHOST", "9.1.0", "application") },
+  metadata: { component: component("GHOST", "9.2.0", "application") },
   components: known,
 }, null, 2));

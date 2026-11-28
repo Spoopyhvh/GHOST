@@ -1105,10 +1105,10 @@ async function batch(ctx, a) {
 // Registration
 // ---------------------------------------------------------------------------
 export function registerCompoundTools(tool, { z, project, db, load, operations, storeDir }) {
-  const detail = z.enum(["brief", "standard", "detailed"]).optional()
-    .describe("brief (default, ~1k tokens), standard (~4k) or detailed (paged)");
-  const known = z.array(z.string().regex(/^[0-9a-f]{16}$/)).max(64).optional()
-    .describe("Digests (d/digest) you already hold; unchanged results come back as a short marker");
+  // Parameter text is repeated in every tool declaration a client renders;
+  // keep it short. The enum already names the detail levels.
+  const detail = z.enum(["brief", "standard", "detailed"]).optional();
+  const known = z.array(z.string().regex(/^[0-9a-f]{16}$/)).max(64).optional().describe("digests already held");
   const target = z.string().min(1).max(128);
   const run = (fn) => async (args) => {
     const meta = {};
