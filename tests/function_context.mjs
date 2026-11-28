@@ -113,7 +113,11 @@ try {
   const { tools } = await client.listTools();
   const definition = tools.find((t) => t.name === "ghost_get_function_context");
   assert(definition, "context opt-in did not advertise the operation");
-  assert.equal(tools.length, 89);
+  // 9.2 Full profile: 9.1 read catalog + get_function_context + 8 compound tools.
+  const catalog = JSON.parse(readFileSync("tests/efficiency/tool-catalog.json", "utf8"));
+  assert.deepEqual(tools.map((t) => t.name).sort(),
+    [...catalog.read, "ghost_get_function_context", ...catalog.compound].sort());
+  assert.equal(tools.length, 97);
   assert.equal(definition.annotations.readOnlyHint, true);
   assert.equal(definition.inputSchema.additionalProperties, false);
   assert(definition.outputSchema.properties.data);

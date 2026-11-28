@@ -2,6 +2,18 @@
 
 For the 9.0 transport results, packaged launcher and the remaining private ChatGPT connection steps, see [MCP verification](MCP_VERIFICATION_REPORT.md).
 
+## GHOST 9.2: Compact profile (recommended for agents)
+
+Start GhostMCP with `--profile compact` to expose eight compound tools (`ghost_overview`, `ghost_analyze`, `ghost_search`, `ghost_trace`, `ghost_compare`, `ghost_evidence`, `ghost_resume`, `ghost_batch`) instead of the full catalog:
+
+~~~sh
+codex mcp add ghost -- /path/to/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP --profile compact
+claude mcp add ghost -- /path/to/GHOST/dist/GHOST.app/Contents/Resources/GhostMCP --profile compact
+scripts/install-skill.sh codex          # or: claude-code
+~~~
+
+Without `--profile`, the server uses the default stored in GHOST.app → Efficiency (initially `full`, the 88 legacy read tools plus the compound tools). [Profiles](MCP_COMPACT_PROFILE.md) · [Compound tools](MCP_COMPOUND_TOOLS.md) · [Codex usage](CODEX_OPTIMIZATION.md) · [Cache](CACHE_ARCHITECTURE.md)
+
 ## GHOST 9.0
 
 From a development checkout use dist/GHOST.app/Contents/Resources/GhostMCP (as an absolute path in client configuration). Inside an installed copy use its Contents/Resources/GhostMCP launcher. The archive includes an example Codex configuration for the verified bundle. For one paginated function investigation call, append --function-context after the launcher in your client configuration. Discovery then includes ghost_get_function_context.
