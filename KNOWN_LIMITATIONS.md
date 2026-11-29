@@ -65,7 +65,7 @@ Paired CLI timings regressed on both profiled objects. No phase-by-phase hardwar
 
 ## Binary and instruction coverage
 
-- Inputs are limited to 32 MiB. Instruction traversals default to 32,768 decoded instructions and allow up to 65,536. The header flags report traversal truncation. Projects that produce more than 64 MiB of JSON cannot be imported into the registry.
+- Native inputs are limited to 128 MiB. Instruction traversals default to 32,768 decoded instructions and allow up to 65,536. The header flags report traversal truncation. Projects that produce more than 64 MiB of JSON cannot be imported into the registry.
 - Mach-O supports 64-bit thin images and common big-endian FAT/FAT64 directories. Symbol tables, LC_FUNCTION_STARTS, LC_MAIN, dylib commands and section relocation records are decoded. Dyld chained imports, export tries, full DWARF type and location expression coverage, legacy thread entry commands and every dylib command variant remain incomplete. A stripped executable can have an incomplete symbol inventory.
 - ELF64 supports ordinary section and program tables, symbol and dynamic entries, and raw REL/RELA relocation metadata. Extended section numbering, sectionless executables and relocation application remain open. Relocatable objects can have ambiguous section-relative addresses. The current engine rejects overlapping decoded code ranges.
 - PE32/PE32+ cover basic headers, sections, conventional import tables, named exports and base relocation blocks. Delay imports, forwarded-export interpretation, ordinal-only exports, COFF/PDB debugging information and exceptional control flow need more work. PE testing uses small generated images. Real-world Windows coverage is less established than Mach-O coverage.

@@ -65,7 +65,8 @@ int main(int argc, char **argv) {
     return languageCLI(argv[1], argv[2]);
   const bool namedFile = strcmp(argv[1], "-") != 0;
   int fd = STDIN_FILENO;
-  constexpr size_t maxBytes = 32u * 1024 * 1024;
+  constexpr size_t maxBytes = GHOST_MAX_NATIVE_INPUT_BYTES;
+  std::vector<uint8_t> bytes;
   if (namedFile) {
     fd = open(argv[1], O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     struct stat st {};
@@ -74,8 +75,13 @@ int main(int argc, char **argv) {
       std::cerr << "expected a readable regular file\n";
       return 1;
     }
+    if (st.st_size < 0 || static_cast<uint64_t>(st.st_size) > maxBytes) {
+      close(fd);
+      std::cerr << "input exceeds 128 MiB\n";
+      return 1;
+    }
+    bytes.reserve(static_cast<size_t>(st.st_size));
   }
-  std::vector<uint8_t> bytes;
   std::array<uint8_t, 65536> block;
   for (;;) {
     const ssize_t count = read(fd, block.data(), block.size());
@@ -83,7 +89,7 @@ int main(int argc, char **argv) {
     if (count == 0) break;
     if (count < 0 || static_cast<size_t>(count) > maxBytes - bytes.size()) {
       if (namedFile) close(fd);
-      std::cerr << (count < 0 ? "input read failed\n" : "input exceeds 32 MiB\n");
+      std::cerr << (count < 0 ? "input read failed\n" : "input exceeds 128 MiB\n");
       return 1;
     }
     bytes.insert(bytes.end(), block.data(), block.data() + count);

@@ -45,7 +45,7 @@ Use a section's returned `next` for its next page. Include the returned `snapsho
 - The function name is the saved analysis name. Existing project annotations and manual declarations remain available through `ghost_get_function` and `ghost_get_function_signature`.
 - Only evidence captured at the current report revision and anchored to one of the selected function's actual instructions is included. Each returned record must also have its own live sharing decision. Notes and author labels are explicitly classified as unverified. The ordinary evidence tools provide separately shared historical revisions.
 - The tool supports native functions with a unique address and a contiguous file-backed interval. Ambiguous or inconsistent mappings produce an error. Language functions, arbitrary process memory, imports without bodies, and operating-system execution are outside its scope.
-- Responses use the server's existing byte limit and worker timeout. Source hash verification reads at most 32 MiB per invocation. Repeated paging repeats verification.
+- Responses use the server's existing byte limit and worker timeout. Source hash verification reads at most 128 MiB per invocation. Repeated paging repeats verification.
 
 ## Verification
 

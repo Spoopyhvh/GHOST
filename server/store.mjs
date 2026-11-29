@@ -1,3 +1,4 @@
+import { maxNativeInputBytes } from "./input-limits.mjs";
 import { installGrantReview } from "./grant-review.mjs";
 import { installKnowledge } from "./knowledge.mjs";
 import { installEvidence } from "./evidence.mjs";
@@ -87,8 +88,8 @@ export function approve(
   let bytes;
   try {
     const st = fstatSync(fd);
-    if (!st.isFile() || st.size < 1 || st.size > 32 * 1024 * 1024)
-      throw Error("Expected a regular file up to 32 MiB");
+    if (!st.isFile() || st.size < 1 || st.size > maxNativeInputBytes)
+      throw Error("Expected a regular file up to 128 MiB");
     bytes = Buffer.alloc(st.size);
     let pos = 0;
     while (pos < bytes.length) {

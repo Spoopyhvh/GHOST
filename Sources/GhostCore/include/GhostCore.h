@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#define GHOST_MAX_NATIVE_INPUT_BYTES (128u * 1024u * 1024u)
 #ifdef __cplusplus
 extern "C" {
 #endif

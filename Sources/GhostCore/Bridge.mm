@@ -458,8 +458,8 @@ extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
   @autoreleasepool {
     NSDictionary *result;
     try {
-      require(bytes && size && size <= 32 * 1024 * 1024,
-              "input must be 1 byte to 32 MiB");
+      require(bytes && size && size <= GHOST_MAX_NATIVE_INPUT_BYTES,
+              "input must be 1 byte to 128 MiB");
       auto image = parse({{bytes, size}}, mode ? mode : "auto", slice);
       require(limit > 0 && limit <= 65536,
               "instruction budget must be between 1 and 65536");

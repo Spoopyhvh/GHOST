@@ -1,3 +1,4 @@
+import { maxNativeInputBytes } from "./input-limits.mjs";
 import { createHash } from "node:crypto";
 import { getEvidence } from "./evidence.mjs";
 
@@ -85,9 +86,9 @@ function buildContext(db, args, load, findFunction, sectionAt, windowOf) {
   const row = db
     .prepare(
       "SELECT source,source_hash,report_revision FROM projects WHERE id=? AND approved=1" +
-        " AND length(source) BETWEEN 1 AND 33554432",
+        " AND length(source) BETWEEN 1 AND ?",
     )
-    .get(args.project);
+    .get(args.project, maxNativeInputBytes);
   if (!row) throw Error("Project unavailable or access revoked");
   if (
     args.reportRevision !== undefined &&

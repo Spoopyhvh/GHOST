@@ -1,3 +1,4 @@
+import { maxNativeInputBytes } from "./input-limits.mjs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -26,7 +27,7 @@ export function captureVerifier(db, findFunction) {
       const { analysisMode: mode, sliceIndex: slice, instructionBudget: budget } = report.info;
       if (!modes.has(mode) || !Number.isInteger(slice) || slice < 0 || slice > 0xffffffff ||
           !Number.isInteger(budget) || budget < 1 || budget > 65536 ||
-          !source?.length || source.length > 32 * 1024 * 1024 ||
+          !source?.length || source.length > maxNativeInputBytes ||
           hash !== createHash("sha256").update(source).digest("hex"))
         throw Error("Native capture identity cannot be verified. Save the intact original again.");
       const sliceKey = report.info.captureSlice ?? String(slice);

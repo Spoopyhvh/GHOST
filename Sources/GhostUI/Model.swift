@@ -228,12 +228,12 @@ private struct PrivacyState: Decodable { let offline: Bool }
           let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
           defer { try? handle.close() }
           var status = stat()
-          let maximum = 32 * 1024 * 1024
+          let maximum = 128 * 1024 * 1024
           guard fstat(fd, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
             status.st_size <= Int64(maximum) else {
-            throw Failure(message: "Choose a regular file up to 32 MiB")
+            throw Failure(message: "Choose a regular file up to 128 MiB")
           }
-          var bytes = Data()
+          var bytes = Data(capacity: Int(status.st_size))
           while let chunk = try handle.read(upToCount: min(65536, maximum + 1 - bytes.count)),
             !chunk.isEmpty {
             bytes.append(chunk)
