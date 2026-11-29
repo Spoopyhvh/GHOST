@@ -250,6 +250,15 @@ struct Workbench: View {
   @FieldState private var showDependencies = false
   @FieldState private var address = ""
   @AppStorage("appearance") var appearance = GutsTheme.name
+  @ObservedObject private var theme = ThemeLibrary.shared
+  @Environment(\.accessibilityReduceMotion) private var reducedMotion
+  @FieldState private var visible = false
+  @FieldState private var intro = false
+  @FieldState private var consideredIntro = false
+  private var themed: Bool { isGuts || appearance == "Custom" }
+  private var moving: Bool {
+    theme.media.animates(visible: visible, reducedMotion: reducedMotion, analyzing: studio.busy)
+  }
   private var isGuts: Bool { appearance == GutsTheme.name }
   var body: some View {
     VStack(spacing: 0) {
@@ -261,14 +270,20 @@ struct Workbench: View {
       } else if let r = studio.report {
         HSplitView {
           Navigator(studio: studio)
-            .scrollContentBackground(isGuts ? .hidden : .automatic)
-            .background(isGuts ? GutsTheme.plum : Color.clear)
+            .scrollContentBackground(themed ? .hidden : .automatic)
+            .background {
+              if themed {
+                GutsTheme.plum
+                ThemeArtwork(paths: theme.media.sidebar.isEmpty && theme.media.panelWallpaper
+                  ? theme.media.backgrounds : theme.media.sidebar, options: theme.media, moving: moving)
+              }
+            }
           VStack(alignment: .leading, spacing: 0) {
             HStack {
               Image(systemName: "cpu")
               Text(studio.documentName).bold()
               Spacer()
-              Text(r.info.architecture).font(.caption.monospaced()).foregroundStyle(violet)
+              Text(r.info.architecture).font(.caption.monospaced()).foregroundStyle(themed ? theme.media.tint : violet)
             }.padding(12)
             Picker("View", selection: $studio.tab) {
               ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA", "Coverage"], id: \.self) { Text($0) }
@@ -276,7 +291,7 @@ struct Workbench: View {
             if let f = studio.current {
               HStack {
                 Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
-                  .font(mono).foregroundStyle(violet)
+                  .font(mono).foregroundStyle(themed ? theme.media.tint : violet)
                 Spacer()
                 if let project = studio.savedID {
                   Button("Edit declaration…") {
@@ -364,7 +379,7 @@ struct Workbench: View {
                           Text(i.bytes).frame(minWidth: 88, alignment: .leading).foregroundStyle(
                             .secondary)
                           if studio.tab == "Assembly" {
-                            Text(i.mnemonic).foregroundStyle(violet)
+                            Text(i.mnemonic).foregroundStyle(themed ? theme.media.tint : violet)
                             Text(i.operands)
                           } else {
                             Text("file " + i.offset)
@@ -402,10 +417,12 @@ struct Workbench: View {
           Inspector(studio: studio)
             .background(isGuts ? GutsTheme.plum : Color.clear)
         }
+      } else if themed {
+        SleeveWelcome(options: theme.media, moving: moving && !intro, guts: isGuts, pick: studio.pick)
       } else {
         VStack(spacing: 16) {
           Image(systemName: isGuts ? "star" : "waveform.path.ecg.rectangle").font(.system(size: 54, weight: .thin))
-            .foregroundStyle(violet)
+            .foregroundStyle(themed ? theme.media.tint : violet)
           Text("GHOST").font(.system(size: 32, weight: .semibold, design: .monospaced)).tracking(6)
           Text("Drop an executable to inspect its machine code.").foregroundStyle(.secondary)
           Button("Open binary…", action: studio.pick).controlSize(.large)
@@ -427,6 +444,23 @@ struct Workbench: View {
         ).padding(.horizontal, 10).padding(.bottom, 6)
       }
     }.frame(minWidth: 850, minHeight: 530)
+      .background(ThemeWindowVisibility(visible: $visible))
+      .overlay {
+        if intro && themed && studio.report == nil && !studio.busy && !reducedMotion {
+          SleeveIntro(options: theme.media, moving: moving, guts: isGuts) {
+            withAnimation(.easeOut(duration: 0.16)) { intro = false }
+          }.transition(.opacity)
+        }
+      }
+      .task(id: visible) {
+        guard visible, !consideredIntro else { return }
+        consideredIntro = true
+        guard themed, theme.media.showIntro, moving, studio.report == nil, !studio.busy else { return }
+        withAnimation(.easeIn(duration: 0.22)) { intro = true }
+        do { try await Task.sleep(for: .seconds(2.8)) } catch { intro = false; return }
+        withAnimation(.easeOut(duration: 0.3)) { intro = false }
+      }
+      .onChange(of: studio.busy) { _, busy in if busy { intro = false } }
       .sheet(isPresented: $showMemoryProof) { MemoryProofView() }
       .sheet(isPresented: $showDependencies) { DependencyView(studio: studio) }
       .sheet(isPresented: $showActivity) { ActivityView() }
@@ -487,7 +521,14 @@ struct Workbench: View {
           }
         }
         if studio.busy {
-          ProgressView().controlSize(.small)
+          if themed {
+            if theme.media.loading.isEmpty {
+              VioletDisc(moving: moving, intensity: theme.media.intensity).frame(width: 21, height: 21)
+            } else {
+              ThemeArtwork(paths: theme.media.loading, options: theme.media, moving: moving,
+                           decorativeOverlay: false).frame(width: 22, height: 22)
+            }
+          } else { ProgressView().controlSize(.small) }
           Button("Cancel", action: studio.cancel)
         }
         Button(action: studio.approve) { Label("Approve for MCP", systemImage: "lock.open") }

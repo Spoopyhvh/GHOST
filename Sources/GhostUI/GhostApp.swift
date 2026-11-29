@@ -3,7 +3,6 @@ import SwiftUI
 
 struct Preferences: View {
   @ObservedObject var studio: Studio
-  @AppStorage("appearance") var appearance = GutsTheme.name
   @FieldState private var token = ""
   @FieldState private var writes = false
   @FieldState private var transport = "HTTP"
@@ -15,11 +14,6 @@ struct Preferences: View {
   var body: some View {
     Form {
       SwiftUI.Section("Workspace") {
-        Picker("Appearance", selection: $appearance) {
-          Text(GutsTheme.name).tag(GutsTheme.name)
-          Text("Graphite").tag("Graphite")
-          Text("System").tag("System")
-        }
         Picker("Next file", selection: $studio.rawMode) {
           ForEach(
             [
@@ -148,6 +142,11 @@ struct Preferences: View {
     }.defaultSize(width: 940, height: 620)
     Window("Disagreement Inspector", id: "comparison-inspector") { ComparisonInspector().modifier(WorkspaceAppearance()) }
       .defaultSize(width: 930, height: 620)
-    Settings { Preferences(studio: studio).modifier(WorkspaceAppearance()) }
+    Settings {
+      TabView {
+        Preferences(studio: studio).tabItem { Label("General", systemImage: "gearshape") }
+        AppearanceSettings().tabItem { Label("Appearance", systemImage: "paintpalette") }
+      }.modifier(WorkspaceAppearance())
+    }
   }
 }
