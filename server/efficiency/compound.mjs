@@ -320,19 +320,23 @@ function luaCore(report, fid) {
   if (!f) throw Error("Unknown Lua function " + fid);
   const lines = (L.originalSource ?? "").split(/\r\n|\n\r|[\r\n]/);
   const span = f.line && f.endLine ? lines.slice(f.line - 1, f.endLine).map((t, i) => [f.line + i, t]) : [];
-  const calls = (L.callGraph ?? []).filter((c) => c.from === fid).map((c) => [c.line, c.name, c.target, c.confidence]);
-  const callers = (L.callGraph ?? []).filter((c) => c.target === fid).map((c) => [c.line, c.from, c.name]);
-  const consts = (L.constants ?? []).filter((c) => c.function === fid).map((c) => [c.raw, c.line, c.kind]);
+  const calls = (L.callGraph ?? []).filter((c) => c.from === fid).map((c) => [c.line ?? c.pc, c.name ?? c.kind, c.target ?? c.to, c.confidence]);
+  const callers = (L.callGraph ?? []).filter((c) => (c.target ?? c.to) === fid).map((c) => [c.line ?? c.pc, c.from, c.name ?? c.kind]);
+  const consts = (f.constants ?? (L.constants ?? []).filter((c) => c.function === fid)).map((c) => [c.raw ?? c.value, c.line ?? c.offset, c.kind ?? c.type]);
   const globals = [...new Set((L.xrefs ?? []).filter((x) => x.function === fid && x.kind === "global").map((x) => x.name))];
   const transforms = (L.transformations ?? []).filter((t) => (t.line ?? 0) >= (f.line ?? 0) && (t.line ?? 0) <= (f.endLine ?? 0));
   return {
-    id: fid, name: f.name, kind: f.kind, parent: f.parent, params: f.parameters ?? [], vararg: !!f.vararg,
+    id: fid, name: f.name, kind: f.kind, parent: f.parent, params: f.parameters ?? [], vararg: !!(f.vararg ?? f.variadic),
     lines: f.line ? `L${f.line}-L${f.endLine}` : null, upvalues: (f.upvalues ?? []).map((u) => u.name ?? u),
     cfg: { nodes: f.cfg?.nodes?.length ?? 0, edges: f.cfg?.edges?.length ?? 0,
       unreachable: (f.cfg?.nodes ?? []).filter((n) => n.reachable === false).length },
     calls, callers, consts, globals, transforms: transforms.map((t) => [t.line, t.kind ?? t.rule ?? null, t.justification ?? null]),
     source: span, bytecode: Array.isArray(f.instructions) ? f.instructions.length : null,
     limitations: L.info?.limitations ?? [],
+    effectSummary: f.effects ? { classification:f.effects.classification,kinds:f.effects.kinds } : null,
+    hasRelations: !!L.relations,
+    recovery: f.reconstruction ? { status: f.reconstruction.status, reason: f.reconstruction.reason, model: f.reconstruction.model,
+      preview: f.reconstruction.lines?.slice(0,4).map(l => l.text.split("\n",1)[0].slice(0,128)) } : null,
     pseudo: (f.pseudocode?.lines ?? []).map((l) => [l.pc ?? l.line ?? null, l.text]),
   };
 }
@@ -354,10 +358,13 @@ function renderLua(ctx, core, share, legend) {
   };
   if (core.bytecode !== null) {
     out.bytecode = core.bytecode;
+    if (core.effectSummary) out.effects = {...core.effectSummary, ref:"luaeffect:"+core.id};
+    if (core.recovery) out.reconstruction = { ...core.recovery, ref: "luasource:" + core.id };
     out.pseudo = bounded(core.pseudo, scale(lv.src), "luaop:" + core.id);
   }
   if (core.source.length) out.source = bounded(core.source, scale(lv.src), "src:" + core.lines.replace("-", "-"));
   out.more = ["luacfg:" + core.id, "luaconst:" + core.id];
+  if (core.hasRelations) out.more.push("luarel:" + core.id);
   out.d = digestOf(out);
   return out;
 }
@@ -506,7 +513,7 @@ function analyze(ctx, a) {
       // The report is parsed only when a function's analysis is not cached.
       if (dir.kind === "lua") {
         const fid = resolveFromDirectory(ctx, a.project, dir, t);
-        const core = ctx.cache("lua-fn", a.project, { fid }, () => luaCore(ctx.report(a.project), fid));
+        const core = ctx.cache("lua-fn-eclipse1", a.project, { fid }, () => luaCore(ctx.report(a.project), fid));
         items.push(renderLua(ctx, core, share, legend));
       } else {
         const address = resolveFromDirectory(ctx, a.project, dir, t);
@@ -523,7 +530,7 @@ function analyze(ctx, a) {
   if (!items.length && errors.length) throw Error(errors.map((e) => e.join(": ")).join("; "));
   const build = (functions) => ({ format: "ghost-compact/1", tool: "analyze", rev: ctx.rev(a.project), functions,
     ...(errors.length ? { errors } : {}),
-    keys: dir.kind === "lua" ? { calls: "[line,name,target,confidence]", consts: "[raw,line,kind]", source: "[line,text]" }
+    keys: dir.kind === "lua" ? { calls: "[source line or bytecode pc,name or call kind,target,confidence]", consts: "[value,source line or file offset,kind]", source: "[line,text]" }
       : { calls: "[site,target,name]", callers: "[site,caller,name]", consts: "[value,firstSite]", unsup: "[legendCode,count,sites]",
         asm: "[address,instruction]", pseudo: "[address,text]" },
     categories: "engine=direct engine observation; heur=heuristic; notes=user annotations; ev=shared evidence (unverified analyst notes); unsup=unsupported/inconclusive; no formal proofs are run here",
@@ -640,14 +647,14 @@ function trace(ctx, a) {
         const cur = queue.shift();
         if (seen.get(cur) >= depth) continue;
         const next = a.direction === "forward"
-          ? (L.callGraph ?? []).filter((c) => c.from === cur).map((c) => [c.target, c])
-          : (L.callGraph ?? []).filter((c) => c.target === cur).map((c) => [c.from, c]);
+          ? (L.callGraph ?? []).filter((c) => c.from === cur).map((c) => [c.target ?? c.to, c])
+          : (L.callGraph ?? []).filter((c) => (c.target ?? c.to) === cur).map((c) => [c.from, c]);
         for (const [n, c] of next) {
-          edges.push([c.from, c.target ?? c.name, c.line, c.confidence]);
+          edges.push([c.from, c.target ?? c.to ?? c.name ?? null, c.line ?? c.pc, c.confidence]);
           if (n && !seen.has(n)) { seen.set(n, seen.get(cur) + 1); queue.push(n); }
         }
       }
-      return seal(ctx, { ...base, root: "lua:" + fid, edges: bounded(edges, maxNodes), key: "[from,to,line,confidence]",
+      return seal(ctx, { ...base, root: "lua:" + fid, edges: bounded(edges, maxNodes), key: "[from,to,source line or bytecode pc,confidence]",
         truncated: queue.length > 0, limits: ["Dynamic calls, metatables and runtime-loaded code are not traced."] }, a.known);
     }
     if (a.scope === "variable") {
@@ -848,7 +855,7 @@ async function evidence(ctx, a) {
     try {
       if (["fn", "ins", "bytes", "ir", "expr", "alias", "mem", "layout", "types", "signature", "ssa", "cfg", "blk", "pseudo", "diag", "xref", "proof"].includes(r.kind) && report.lua)
         throw Error("Native reference on a Lua project");
-      if (["lua", "luacfg", "luaconst", "luaop", "src"].includes(r.kind) && !report.lua)
+      if (["lua", "luacfg", "luaconst", "luaop", "luasource", "luarel", "luaeffect", "src"].includes(r.kind) && !report.lua)
         throw Error("Lua reference on a native project");
       switch (r.kind) {
         case "fn": {
@@ -994,7 +1001,7 @@ async function evidence(ctx, a) {
           break;
         }
         case "lua": {
-          const core = ctx.cache("lua-fn", a.project, { fid: r.a }, () => luaCore(report, r.a));
+          const core = ctx.cache("lua-fn-eclipse1", a.project, { fid: r.a }, () => luaCore(report, r.a));
           out.push({ ref: text, kind: "lua-function", ...core, source: page(core.source).rows });
           break;
         }
@@ -1011,6 +1018,29 @@ async function evidence(ctx, a) {
           const rows = (f.constants ?? luaOf(report).constants?.filter((c) => c.function === r.a) ?? [])
             .map((c) => [c.id ?? null, c.kind, c.raw ?? c.value ?? null, c.line ?? null]);
           out.push({ ref: text, kind: "lua-constants", key: "[id,kind,raw,line]", ...page(rows) });
+          break;
+        }
+        case "luaeffect": {
+          const f = luaOf(report).functions.find(f=>f.id===r.a);
+          if (!f) throw Error("Unknown Lua function");
+          out.push({ref:text,kind:"lua-effects",classification:f.effects?.classification ?? "unavailable",
+            totalSites:f.effects?.totalEvents, ...page(f.effects?.events ?? [])});
+          break;
+        }
+        case "luarel": {
+          const lua = luaOf(report);
+          if (!lua.functions.some(f => f.id === r.a)) throw Error("Unknown Lua function");
+          const rows = Object.entries(lua.relations ?? {}).flatMap(([kind, list]) =>
+            list.filter(row => row.function === r.a).map(row => ({kind,...row})));
+          out.push({ref:text,kind:"lua-relationships",...page(rows)});
+          break;
+        }
+        case "luasource": {
+          const f = luaOf(report).functions.find((x) => x.id === r.a);
+          if (!f) throw Error("Unknown Lua function");
+          const source = f.reconstruction;
+          out.push({ ref: text, kind: "reconstructed-lua", status: source?.status ?? "unavailable",
+            reason: source?.reason, model: source?.model, names: source?.names, ...page(source?.lines ?? []) });
           break;
         }
         case "luaop": {
@@ -1211,7 +1241,7 @@ export function registerCompoundTools(tool, { z, project, db, load, operations, 
     compare: ["Compare two functions (address + otherAddress, same or other project) or two approved binaries (other only). Formal Z3 proof only when formal=true.",
       { project, other: project.optional(), address: target.optional(), otherAddress: target.optional(),
         formal: z.boolean().default(false), detail, known }, compare],
-    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, expr:, alias:, mem:, layout:, signature:, types:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, src:L, ev:, inv:, proof:). Paged.",
+    evidence: ["Retrieve exact evidence for references from earlier results (fn:, ins:, bytes:, ir:, expr:, alias:, mem:, layout:, signature:, types:, ssa:, cfg:, blk:, pseudo:, diag:, xref:, lua:, luacfg:, luaconst:, luaop:, luasource:, src:L, ev:, inv:, proof:). Paged.",
       { project, refs: z.array(z.string().regex(refPattern)).min(1).max(16), rev: z.string().max(120).optional(),
         other: project.optional(), offset: z.int().min(0).max(100000).optional(), limit: z.int().min(1).max(256).optional(), detail, known }, evidence],
     resume: ["Restore a shared investigation: objective, findings, open questions, evidence references, assumptions, revision and remaining work. Pass since (stateDigest) or checkpoint to get only changes.",

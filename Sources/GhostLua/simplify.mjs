@@ -170,8 +170,35 @@ function redundantLocal(node, rows, bindingTypes) {
   );
 }
 
+// Restrict propagation to adjacent local declarations. Between the binding and
+// its use no Lua call, branch, metamethod or mutable table access can intervene.
+function adjacentStrings(items, rows) {
+  const substitutions = new Map();
+  for (const {node} of items) {
+    if (!Array.isArray(node.body)) continue;
+    for (let i=1; i<node.body.length; i++) {
+      const [a,b] = [node.body[i-1],node.body[i]];
+      if (a.type !== "LocalStatement" || b.type !== "LocalStatement" ||
+          a.init.length !== 1 || b.init.length !== 1 || a.variables.length !== 1 ||
+          a.init[0].type !== "StringLiteral") continue;
+      const expr = b.init[0], value = valueOf(a.init[0]);
+      if (typeof value !== "string" || expr.type !== "BinaryExpression" || expr.operator !== "..") continue;
+      const binding = rows.get(a.variables[0]).binding;
+      const text = operand => operand.type === "Identifier" && rows.get(operand).binding === binding
+        ? value : operand.type === "StringLiteral" ? valueOf(operand) : undefined;
+      const left = text(expr.left), right = text(expr.right);
+      if (typeof left === "string" && typeof right === "string" && left.length+right.length <= maxString &&
+          [expr.left,expr.right].some(o=>o.type==="Identifier")) {
+        substitutions.set(expr,{value:left+right,binding,definition:rows.get(a.init[0]).id});
+      }
+    }
+  }
+  return substitutions;
+}
+
 export function simplify(source, ast, rows, bindings, hasGoto) {
   const changes = [];
+  const propagated = !hasGoto ? adjacentStrings(ast,rows) : new Map();
   // Earlier offsets sort first, and parent edits take priority over child edits.
   const ordered = ast
     .slice()
@@ -186,7 +213,10 @@ export function simplify(source, ast, rows, bindings, hasGoto) {
   for (const { node, row } of ordered) {
     if (row.start < cursor) continue;
     let replacement, rationale;
-    if (
+    if (propagated.has(node)) {
+      replacement = luaLiteral(propagated.get(node).value);
+      rationale = ["propagate-local-string", "The adjacent local initializer supplies exact bytes to primitive concatenation."];
+    } else if (
       !hasGoto &&
       ((node.type === "WhileStatement" &&
         branchTruth(node.condition) === false) ||
@@ -233,6 +263,7 @@ export function simplify(source, ast, rows, bindings, hasGoto) {
       line: row.line,
       column: row.column,
       node: row.id,
+      ...(propagated.has(node) ? {binding:propagated.get(node).binding,definition:propagated.get(node).definition} : {}),
       replacement,
       originalPreview: Buffer.from(before.slice(0, 256), "latin1").toString(
         "utf8",

@@ -1,3 +1,4 @@
+import { sourceRelations } from "./source-relations.mjs";
 import { createHash } from "node:crypto";
 import lua from "luaparse";
 import { children, inspectScopes, location } from "./source-scope.mjs";
@@ -301,7 +302,7 @@ function mayPoolNegativeZero(tree) {
   return risk;
 }
 
-export function analyzeSource(bytes, { version = "auto" } = {}) {
+export function analyzeSource(bytes, { version = "auto", syntaxOnly = false } = {}) {
   if (!Buffer.isBuffer(bytes)) throw Error("Expected Lua source bytes");
   if (bytes.length > maxBytes)
     throw Error("Lua source budget exceeded (512 KiB)");
@@ -358,7 +359,7 @@ export function analyzeSource(bytes, { version = "auto" } = {}) {
             "Local attributes are recorded. To-be-closed cleanup paths and const-assignment errors are not modeled.",
         });
       }
-      let edited = ambiguousEscapes
+      let edited = ambiguousEscapes || syntaxOnly
         ? { source, transformations: [] }
         : simplify(source, items, rows, semantic.bindings, hasGoto);
       if (edited.transformations.length > 0) {
@@ -397,6 +398,7 @@ export function analyzeSource(bytes, { version = "auto" } = {}) {
         tokens,
         ast: items.map(({ row }) => row),
         ...semantic,
+        relations: sourceRelations(items, rows, semantic),
         diagnostics,
         originalSource: display(source),
         simplifiedSource: display(edited.source),

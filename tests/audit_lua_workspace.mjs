@@ -21,7 +21,9 @@ export async function checkLuaWorkspace(app) {
   await select(/radio button Description: Bytecode,/);
   await select(/row \((selected|selectable)\) prototype f2$/);
   await observe(["LOADK", "file +184"]);
-  await select(/radio button Description: Decompiled,/);
+  await select(/radio button Description: Reconstructed,/);
+  await observe(["function(arg1, arg2)", "return v0, arg1(arg2)"]);
+  await select(/radio button Description: Register IR,/);
   await observe(["L0  R2 = K0", "L4  return R2, R3..top(L3)"]);
   await select(/radio button Description: Control Flow,/);
   await observe(["button b0", "button b5", "unreachable"]);

@@ -32,6 +32,15 @@ fi
 node tests/lua_source.mjs ${lua_args[@]+"${lua_args[@]}"}
 node tests/lua-bytecode.mjs
 node tests/lua-lexical-mcp.mjs
+node tests/eclipse-mcp.mjs
+if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then
+  node tests/eclipse-regression.mjs
+  node tests/eclipse-source.mjs
+  node tests/eclipse-lab.mjs
+  if [ -d "$GHOST_LUA_COMPILERS/json.lua/.git" ]; then
+    node tests/eclipse-world.mjs
+  fi
+fi
 node tests/lua-reconstruction.mjs
 node tests/lua_correlate.mjs
 node tests/scalar-exec.mjs

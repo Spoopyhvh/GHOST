@@ -208,7 +208,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
     parser = job
     let token = UUID()
     let languageExtensions = [
-      "lua": "lua", "luac": "lua", "ljbc": "lua", "js": "javascript",
+      "lua": "lua", "luau": "luau", "luac": "lua", "ljbc": "lua", "js": "javascript",
       "mjs": "javascript", "cjs": "javascript", "wasm": "wasm", "pyc": "python", "class": "jvm",
     ]
     let mode =

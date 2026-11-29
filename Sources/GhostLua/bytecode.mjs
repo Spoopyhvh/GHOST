@@ -1,3 +1,5 @@
+import { summarizeEffects } from "./effects.mjs";
+import { reconstruct } from "./reconstruct.mjs";
 import { Reader, maxChunkSize, readStock } from "./chunk-reader.mjs";
 import { readJit } from "./jit-reader.mjs";
 import { luaOpcodes, jitOpcodes } from "./opcodes.mjs";
@@ -465,12 +467,14 @@ function decodeStock(fn, functions, version) {
 
 function decodeJit(fn, formatVersion, flags) {
   const table = jitOpcodes[formatVersion];
+  const extensions = table.findIndex(([name]) => name === "BNOT");
+  const opcodeName = op => table[formatVersion === 2 && !(flags & 16) && op >= extensions ? op+7 : op]?.[0];
   return fn.words.map(({ word, pc, offset }) => {
     const op = word & 255;
     const mappedOp =
       formatVersion === 2 &&
       !(flags & 16) &&
-      op >= table.findIndex((v) => v[0] === "BNOT")
+      op >= extensions
         ? op + 7
         : op;
     const [m, ma, mb, mc] = table[mappedOp] ?? ["UNKNOWN", "___", "___", "___"];
@@ -479,6 +483,8 @@ function decodeJit(fn, formatVersion, flags) {
       c = (word >>> 16) & 255,
       d = word >>> 16;
     function operand(mode, value) {
+      // BC_JMP encodes the active frame boundary in A. The VM reads no value there.
+      if (m === "JMP" && mode === "rbase") return { kind:"frame-boundary", index:value };
       if (["var", "dst", "base", "rbase"].includes(mode)) return reg(value);
       if (mode === "uv") return uv(value);
       if (mode === "num") return constant(value, "numeric");
@@ -528,6 +534,10 @@ function decodeJit(fn, formatVersion, flags) {
       i.ir = { operation, inputs, outputs: [reg(a)] };
       i.semantics = "modeled";
     };
+    if ((m === "IST" || m === "ISF") && pc + 1 < fn.words.length && opcodeName(fn.words[pc+1].word & 255) === "JMP") {
+      i.ir = {operation:"test-and-skip",accept:m === "IST",inputs:[reg(d)],outputs:[]};
+      i.semantics = "modeled";
+    }
     if (m === "MOV") assignment("copy", [reg(d)]);
     if (m === "UCLO") {
       i.ir = { operation: "close-upvalues", fromRegister: a, inputs: [], outputs: [] };
@@ -541,8 +551,14 @@ function decodeJit(fn, formatVersion, flags) {
     if (m === "KSTR" || m === "KNUM") assignment("constant", [operands.at(-1)]);
     if (m === "KPRI" && d <= 2)
       assignment(d === 0 ? "nil" : "boolean", d === 0 ? [] : [imm(d === 2)]);
+    if (m === "GGET") assignment("index", [{kind:"environment"},operands[1]]);
+    if (m === "GSET") {
+      i.ir = {operation:"set-index",inputs:[{kind:"environment"},operands[1],reg(a)],outputs:[]};
+      i.semantics = "modeled";
+    }
     if (m === "TNEW") assignment("new-table", []);
-    if (m === "TSETV") {
+    if (["TGETV", "TGETB", "TGETS"].includes(m)) assignment("index", operands.slice(1));
+    if (["TSETV", "TSETB", "TSETS"].includes(m)) {
       i.ir = { operation: "set-index", inputs: [operands[1], operands[2], operands[0]], outputs: [] };
       i.semantics = "modeled";
     }
@@ -1120,6 +1136,7 @@ export function analyzeBytecode(bytes) {
   const diagnostics = [];
   const xrefs = [];
   const callGraph = [];
+  const sourceBudget = { remaining: 512 * 1024 };
   const captureBudget = { remaining: 16384 };
   for (const fn of result.functions) {
     const diagnostic = (i, message) => {
@@ -1186,6 +1203,10 @@ export function analyzeBytecode(bytes) {
             i.ir = null;
             i.semantics = "unresolved";
           }
+        } else if (operand.kind === "frame-boundary" && operand.index > fn.maxStack) {
+          diagnostic(i,"jump frame boundary exceeds function frame");
+          i.ir = null;
+          i.semantics = "unresolved";
         } else if (operand.kind === "prototype" && operand.id === null) {
           diagnostic(i, "closure references an absent child prototype");
         } else if (
@@ -1215,6 +1236,7 @@ export function analyzeBytecode(bytes) {
           (i.ir?.operation === "return" || i.ir?.operation === "tail-call") &&
           (version !== "5.4" || i.fields.k)) i.ir.closeFromRegister = 0;
     }
+    fn.effects = summarizeEffects(fn);
     fn.pseudocode = listing(fn.instructions);
     const known = new Map();
     let activeBlock = null;
@@ -1267,6 +1289,11 @@ export function analyzeBytecode(bytes) {
     }
     delete fn.words;
     delete fn.lines;
+  }
+  for (const fn of result.functions) {
+    // Stock lua_load supplies the environment as the root closure's first upvalue.
+    const entryEnvironment = fn.id === result.root && ["5.2","5.3","5.4"].includes(version) && fn.upvalues.length;
+    fn.reconstruction = reconstruct(fn, version, sourceBudget, functions, entryEnvironment ? ["_ENV"] : []);
   }
   return {
     info: {

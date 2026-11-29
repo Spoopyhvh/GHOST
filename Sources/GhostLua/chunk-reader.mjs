@@ -250,7 +250,10 @@ export function readStock(reader, version) {
     const endLine = int();
     const nups = version === "5.1" ? reader.byte() : null;
     fn.parameters = reader.byte();
-    fn.variadic = reader.byte() !== 0;
+    const varargFlags = reader.byte();
+    reader.check(version === "5.1" ? (varargFlags & ~7) === 0 : varargFlags <= 1,
+      "invalid variadic frame flags");
+    fn.variadic = varargFlags !== 0;
     fn.maxStack = reader.byte();
     reader.check(fn.maxStack >= fn.parameters, "invalid prototype frame size");
     fn.words = reader.array(int(), (pc) => ({
@@ -302,7 +305,14 @@ export function readStock(reader, version) {
       ? reader.array(lineCount, () => reader.take(1).readInt8())
       : reader.array(lineCount, int);
     if (modern) {
-      const absoluteLines = new Map(reader.array(int(), () => [int(), int()]));
+      let previousPc = -1;
+      const absoluteLines = new Map(reader.array(int(), () => {
+        const pc = int(), line = int();
+        reader.check(pc > previousPc && pc < lines.length && lines[pc] === -128,
+          "invalid absolute line record");
+        previousPc = pc;
+        return [pc,line];
+      }));
       let line = startLine;
       for (let i = 0; i < lines.length; i++) {
         if (lines[i] === -128) {
