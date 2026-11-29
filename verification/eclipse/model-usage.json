@@ -1,0 +1,36 @@
+{
+  "before": {
+    "profile": "compact",
+    "effort": "low",
+    "exit": 0,
+    "wallSeconds": 13.52,
+    "turns": 1,
+    "usage": {
+      "input_tokens": 70703,
+      "cached_input_tokens": 61952,
+      "output_tokens": 165,
+      "reasoning_output_tokens": 0
+    },
+    "calls": [
+      "ghost_analyze"
+    ],
+    "visibleOutputBytes": 2292
+  },
+  "final": {
+    "profile": "compact",
+    "effort": "low",
+    "exit": 0,
+    "wallSeconds": 14.96,
+    "turns": 1,
+    "usage": {
+      "input_tokens": 69894,
+      "cached_input_tokens": 61312,
+      "output_tokens": 182,
+      "reasoning_output_tokens": 0
+    },
+    "calls": [
+      "ghost_analyze"
+    ],
+    "visibleOutputBytes": 2733
+  }
+}

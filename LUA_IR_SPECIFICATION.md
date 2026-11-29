@@ -1,0 +1,11 @@
+# GhostLua IR • Eclipse revision 1
+
+The schema-2 Lua envelope carries engine revision `eclipse.1`. Chunk reports identify a dialect and root prototype. A prototype owns its frame, immutable constant pool, upvalue descriptors, child IDs and decoded words. Program counters and register indices are zero-based and scoped to that prototype. File offsets address the original chunk. Debug lines are optional. Use prototype ID plus PC to resolve evidence, including in stripped chunks.
+
+An instruction can have decoded fields without an IR operation. For modeled words, ordered inputs and outputs distinguish registers, bounded ranges, constants, immediates, upvalues and the environment. Open ranges identify their producer. Conditional instructions carry a predicate and successors. Auxiliary data and fallback words remain addressable. An ordinary Lua expression can dispatch a metamethod, mutate state or raise an error. The effect inspector records possible dispatch separately from a known call site and retains unresolved operations.
+
+Source emission tracks the current definition of each register. Instructions read the old definitions before parallel assignments introduce new synthetic names. A supported conditional or numeric loop explicitly carries values across its join. Missing definitions, uncertain cell lifetime and unsupported continuations decline emission. This is region-local definition tracking. The engine does not construct general interprocedural SSA.
+
+Emitted lines carry text and, where backed by instructions, a PC, original byte offset, contributing PCs and reaching definitions. Closure lines link to a child prototype with its own map. Wrapper syntax such as the function signature is synthetic. Declines carry the reason and available site. The register listing, instruction stream and CFG remain inspectable for these prototypes. The source renderer limits frame size, instructions, nesting and output text.
+
+Source AST relationships identify the source node, enclosing function and byte range. Initializer types describe an observation at that site. Return lists distinguish fixed arity from a final expression that may expand. Table fields and literal loader arguments are evidence of possible relationships. Runtime identity, loader resolution and purity may remain unknown.

@@ -1,0 +1,11 @@
+     AXRadioButton | Reconstructed
+     AXRadioButton | Register IR
+      AXStaticText | nested prototype f6: unresolved SETLIST
+  AXStaticText | lua-5.4.8-open-tuples.luac · 7 Lua prototypes · analyzed
+     AXRadioButton | Reconstructed
+     AXRadioButton | Register IR
+  AXStaticText | lua-5.4.8-open-tuples.luac · 7 Lua prototypes · analyzed
+  AXUnknown | Ghost, GUTS appearance
+        AXStaticText | prototype f2
+     AXRadioButton | Effects
+      AXButton | Inspect register IR

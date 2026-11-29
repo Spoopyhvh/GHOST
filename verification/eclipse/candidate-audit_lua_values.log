@@ -1,0 +1,2836 @@
+{
+  "originalHash": "5949dc50c396a76122c6af5e2142d4249cf2a16fd3559b1db3d707c06847f88f",
+  "referenceRuntimes": 6,
+  "valueExecutions": 18,
+  "valueObservations": 108,
+  "automaticTransformations": 11,
+  "valueFailures": 0,
+  "signedReferenceExecutions": 48,
+  "signedReconstructionExecutions": 96,
+  "signedSemanticFailures": 0,
+  "unguardedRewrites": 0,
+  "results": [
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.1.5",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.2.4",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.3.6",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "integer",
+        "float",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "lua-5.4.8",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "original",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "automatic",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "metamethod",
+      "actual": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ],
+      "expected": [
+        "11",
+        "17",
+        "joined",
+        "5",
+        "iact"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "dynamic",
+      "actual": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ],
+      "expected": [
+        "number",
+        "6",
+        "true",
+        "false"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "zero",
+      "actual": [
+        "true",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "true",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "numbers",
+      "actual": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ],
+      "expected": [
+        "number",
+        "number",
+        "true",
+        "true"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "logical",
+      "actual": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ],
+      "expected": [
+        "false",
+        "true",
+        "0",
+        "true",
+        "true",
+        "CD"
+      ]
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "mode": "explicit",
+      "category": "tuple",
+      "actual": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ],
+      "expected": [
+        "7",
+        "true",
+        "true",
+        "3",
+        "1",
+        "1",
+        "1",
+        "5"
+      ]
+    }
+  ],
+  "signedResults": [
+    {
+      "tree": "lua-5.1.5",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "removed-zero",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "removed-negative-zero",
+      "mode": "5.1",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "skipped-operand",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "introduced-constant",
+      "mode": "5.1",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "table-field",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-underflow",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-divisor",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.1.5",
+      "id": "negative-factor",
+      "mode": "5.1",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "removed-zero",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "removed-negative-zero",
+      "mode": "5.2",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "skipped-operand",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "introduced-constant",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "table-field",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-underflow",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-divisor",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.2.4",
+      "id": "negative-factor",
+      "mode": "5.2",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "removed-zero",
+      "mode": "5.3",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "removed-negative-zero",
+      "mode": "5.3",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "skipped-operand",
+      "mode": "5.3",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "introduced-constant",
+      "mode": "5.3",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "table-field",
+      "mode": "5.3",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-underflow",
+      "mode": "5.3",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-divisor",
+      "mode": "5.3",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.3.6",
+      "id": "negative-factor",
+      "mode": "5.3",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "removed-zero",
+      "mode": "5.4",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "removed-negative-zero",
+      "mode": "5.4",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "skipped-operand",
+      "mode": "5.4",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "introduced-constant",
+      "mode": "5.4",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "table-field",
+      "mode": "5.4",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-underflow",
+      "mode": "5.4",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-divisor",
+      "mode": "5.4",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "lua-5.4.8",
+      "id": "negative-factor",
+      "mode": "5.4",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "removed-zero",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "removed-negative-zero",
+      "mode": "LuaJIT",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "skipped-operand",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "introduced-constant",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "table-field",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-underflow",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-divisor",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.0",
+      "id": "negative-factor",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "removed-zero",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "removed-zero",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "removed-negative-zero",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "removed-negative-zero",
+      "mode": "LuaJIT",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "skipped-operand",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "skipped-operand",
+      "mode": "LuaJIT",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "introduced-constant",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "introduced-constant",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "table-field",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "table-field",
+      "mode": "LuaJIT",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-underflow",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-underflow",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-divisor",
+      "mode": "lua",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-divisor",
+      "mode": "LuaJIT",
+      "reference": "false",
+      "actual": "false",
+      "sourcePreserved": false
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-factor",
+      "mode": "lua",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": true
+    },
+    {
+      "tree": "LuaJIT-2.1",
+      "id": "negative-factor",
+      "mode": "LuaJIT",
+      "reference": "true",
+      "actual": "true",
+      "sourcePreserved": false
+    }
+  ]
+}

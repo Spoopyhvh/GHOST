@@ -1,0 +1,364 @@
+{
+  "matchedCompilerListings": 12,
+  "referenceObservations": 108,
+  "irObservations": 108,
+  "dynamicCleanupGuard": 1,
+  "sourceHashes": [
+    "0c8cb7303e7feb24ea7e9d0c55dd71986c05192f4c78e19bfdf22ac5dafc7de4",
+    "8f9daa9e431306f632c571d3d0cf29df8e06e9751a0b68c7cc64e631965e75e3"
+  ],
+  "measurements": [
+    {
+      "compiler": "lua-5.1.5",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "2cb5b3c28c8b64d7db13b3d1c3c821f55676176dbcbc3b703a5646a59907fd61",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 71,
+        "modeledWords": 63,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 6,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 14,
+          "RETURN": 24,
+          "CAPTURE": 6,
+          "CLOSE": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.1.5",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "5fa107ec13a97e8612a96f5bb3a2a04fb9633b16c9274ec161e69dd4e1780965",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 71,
+        "modeledWords": 63,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 6,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 14,
+          "RETURN": 24,
+          "CAPTURE": 6,
+          "CLOSE": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.2.4",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "0b3e840dde86a3b7bc4e4a00d93a808a8cfc334a9affb23f637306082a84ec1d",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 68,
+        "modeledWords": 66,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 24,
+          "LOADNIL": 1,
+          "JMP": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.2.4",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "b56ca4fbfd18b9141f885b5cfd1cf7134e5d91e25bc91aa2b168fd0f9d1703d7",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 68,
+        "modeledWords": 66,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 24,
+          "LOADNIL": 1,
+          "JMP": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.3.6",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "04bfe241d29514d169ad0384acc07a9ac5cd2d8aa7004ee7f2e0eaab61de7021",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 68,
+        "modeledWords": 66,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 24,
+          "LOADNIL": 1,
+          "JMP": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.3.6",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "74c87b4d13aab68738123b80bf53764511fe6a2e0a9de59893e3338dfd9def46",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 68,
+        "modeledWords": 66,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 24,
+          "LOADNIL": 1,
+          "JMP": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "NEWTABLE": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.4.8",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "cd31ba33e92aea4db21ddbed7cea52269f4f400f308e4c9f0b8977d3592ddb0a",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 73,
+        "modeledWords": 70,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 1,
+        "opcodeCounts": {
+          "VARARGPREP": 4,
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 12,
+          "LOADNIL": 1,
+          "CLOSE": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "RETURN1": 6,
+          "RETURN0": 6,
+          "NEWTABLE": 1,
+          "EXTRAARG": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "lua-5.4.8",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "e14be6a0905a031be172f1f707509dcab46f9f9912960d7cb6c361098200b0d7",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 73,
+        "modeledWords": 70,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 1,
+        "opcodeCounts": {
+          "VARARGPREP": 4,
+          "CLOSURE": 11,
+          "MOVE": 16,
+          "RETURN": 12,
+          "LOADNIL": 1,
+          "CLOSE": 3,
+          "VARARG": 3,
+          "SETUPVAL": 1,
+          "GETUPVAL": 5,
+          "RETURN1": 6,
+          "RETURN0": 6,
+          "NEWTABLE": 1,
+          "EXTRAARG": 1,
+          "FORPREP": 1,
+          "SETTABLE": 1,
+          "FORLOOP": 1
+        }
+      }
+    },
+    {
+      "compiler": "LuaJIT-2.0",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "d4e40ae875b616dcd56d6ed27894eac7e1fcf11751dea961aa194731461aa486",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 60,
+        "modeledWords": 58,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "FNEW": 11,
+          "MOV": 14,
+          "UCLO": 9,
+          "RET": 3,
+          "VARG": 3,
+          "RET1": 8,
+          "UGET": 5,
+          "RETM": 1,
+          "TNEW": 1,
+          "FORI": 1,
+          "TSETV": 1,
+          "FORL": 1,
+          "KNIL": 1,
+          "USETV": 1
+        }
+      }
+    },
+    {
+      "compiler": "LuaJIT-2.0",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "1c939da3df1aa734a6e99b8004633f0ffba41161f1ee4c140e8682b13360b7a1",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 60,
+        "modeledWords": 58,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "FNEW": 11,
+          "MOV": 14,
+          "UCLO": 9,
+          "RET": 3,
+          "VARG": 3,
+          "RET1": 8,
+          "UGET": 5,
+          "RETM": 1,
+          "TNEW": 1,
+          "FORI": 1,
+          "TSETV": 1,
+          "FORL": 1,
+          "KNIL": 1,
+          "USETV": 1
+        }
+      }
+    },
+    {
+      "compiler": "LuaJIT-2.1",
+      "stripped": false,
+      "verifiedObservations": 9,
+      "sha256": "edf8705b4bb18ef42446dea5a31ef777e7d6de7ae8c0bb0d7e2c99f4dba79fc5",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 60,
+        "modeledWords": 58,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "FNEW": 11,
+          "MOV": 14,
+          "UCLO": 9,
+          "RET": 3,
+          "VARG": 3,
+          "RET1": 8,
+          "UGET": 5,
+          "RETM": 1,
+          "TNEW": 1,
+          "FORI": 1,
+          "TSETV": 1,
+          "FORL": 1,
+          "KNIL": 1,
+          "USETV": 1
+        }
+      }
+    },
+    {
+      "compiler": "LuaJIT-2.1",
+      "stripped": true,
+      "verifiedObservations": 9,
+      "sha256": "7fdd4c5e37c2ba881b6b0dc60e70df203ec50b1e3bcf7afa8a7e6d0828d4990c",
+      "candidate": {
+        "modeled": 11,
+        "partial": 1,
+        "decodedWords": 60,
+        "modeledWords": 58,
+        "unresolvedWords": 2,
+        "auxiliaryWords": 0,
+        "opcodeCounts": {
+          "FNEW": 11,
+          "MOV": 14,
+          "UCLO": 9,
+          "RET": 3,
+          "VARG": 3,
+          "RET1": 8,
+          "UGET": 5,
+          "RETM": 1,
+          "TNEW": 1,
+          "FORI": 1,
+          "TSETV": 1,
+          "FORL": 1,
+          "KNIL": 1,
+          "USETV": 1
+        }
+      }
+    }
+  ]
+}

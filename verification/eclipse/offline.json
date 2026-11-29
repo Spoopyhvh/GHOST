@@ -1,0 +1,25 @@
+{
+  "deniedSocketErrno": 1,
+  "packagedProcesses": [
+    {
+      "fixture": "branches-arm64",
+      "format": "Mach-O 64",
+      "sha256": "9fcf902bfd8968e2352b27eb23fa775cd197b25fb0a1cdd48c8cf2a296ef09e3"
+    },
+    {
+      "fixture": "lua-source.lua",
+      "format": "Lua source",
+      "sha256": "05363366a8c199c24c007f8c4fc35d533f2a93c154b6240d070e73bbddf1f9b8"
+    },
+    {
+      "fixture": "jvm/scope17.class",
+      "format": "JVM class",
+      "sha256": "fff9b48c58e1d9f45d29a716112257aa8869627f78ec22211998a059646ecde1"
+    },
+    {
+      "fixture": "python/scope311.pyc",
+      "format": "CPython bytecode",
+      "sha256": "cc1a6049e69c99ffc408af96c9cf5cfb0a1b44a43db2f2eab67ce6f5cd68c00a"
+    }
+  ]
+}

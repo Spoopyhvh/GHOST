@@ -1,0 +1,1153 @@
+{
+  "holdout": [
+    {
+      "dialect": "lua-5.1.5",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.1.5",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.0",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.0",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.1",
+      "strip": false,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.1",
+      "strip": true,
+      "prototypes": 12,
+      "supported": 7,
+      "subset": 7,
+      "rootChecked": true,
+      "checked": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    }
+  ],
+  "realWorld": [
+    {
+      "dialect": "lua-5.1.5",
+      "files": [
+        {
+          "file": "bisect.lua",
+          "bytes": 1742,
+          "ms": 2.025,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "cf.lua",
+          "bytes": 1051,
+          "ms": 0.676,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "echo.lua",
+          "bytes": 426,
+          "ms": 0.496,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "global name outside lexical rendering model": 1
+          }
+        },
+        {
+          "file": "env.lua",
+          "bytes": 525,
+          "ms": 0.516,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 2,
+          "reasons": {}
+        },
+        {
+          "file": "factorial.lua",
+          "bytes": 1475,
+          "ms": 1.849,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 3,
+          "reasons": {
+            "nested prototype f5: nested prototype f6: unresolved control-flow region": 1,
+            "unresolved upvalue": 2,
+            "nested prototype f6: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "fib.lua",
+          "bytes": 1550,
+          "ms": 1.613,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "fibfor.lua",
+          "bytes": 785,
+          "ms": 0.755,
+          "referencePrototypes": 3,
+          "prototypes": 3,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: nested prototype f2: unresolved control-flow region": 1,
+            "nested prototype f2: unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "globals.lua",
+          "bytes": 651,
+          "ms": 0.435,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "hello.lua",
+          "bytes": 280,
+          "ms": 0.335,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "life.lua",
+          "bytes": 5448,
+          "ms": 3.92,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f2: unresolved control-flow region": 1,
+            "unresolved control-flow region": 4,
+            "unresolved SELF": 1
+          }
+        },
+        {
+          "file": "luac.lua",
+          "bytes": 697,
+          "ms": 0.59,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "global name outside lexical rendering model": 1
+          }
+        },
+        {
+          "file": "printf.lua",
+          "bytes": 601,
+          "ms": 0.511,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 2,
+          "reasons": {}
+        },
+        {
+          "file": "readonly.lua",
+          "bytes": 768,
+          "ms": 0.821,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved CONCAT": 1,
+            "unresolved CONCAT": 1
+          }
+        },
+        {
+          "file": "sieve.lua",
+          "bytes": 1369,
+          "ms": 1.147,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f3: nested prototype f4: unresolved control-flow region": 1,
+            "unresolved upvalue": 2,
+            "nested prototype f4: unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "sort.lua",
+          "bytes": 2894,
+          "ms": 2.101,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 4,
+            "nonlinear control flow": 3
+          }
+        },
+        {
+          "file": "table.lua",
+          "bytes": 630,
+          "ms": 0.987,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "trace-calls.lua",
+          "bytes": 1603,
+          "ms": 1.295,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "trace-globals.lua",
+          "bytes": 1829,
+          "ms": 1.362,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "xd.lua",
+          "bytes": 1030,
+          "ms": 1.16,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        }
+      ]
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "files": [
+        {
+          "file": "bisect.lua",
+          "bytes": 2041,
+          "ms": 1.807,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "cf.lua",
+          "bytes": 1075,
+          "ms": 0.663,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "echo.lua",
+          "bytes": 450,
+          "ms": 0.402,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "env.lua",
+          "bytes": 648,
+          "ms": 0.532,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "factorial.lua",
+          "bytes": 2126,
+          "ms": 1.214,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f5: nested prototype f6: unresolved control-flow region": 1,
+            "unresolved upvalue": 3,
+            "nested prototype f6: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "fib.lua",
+          "bytes": 1904,
+          "ms": 1.216,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "fibfor.lua",
+          "bytes": 1007,
+          "ms": 0.73,
+          "referencePrototypes": 3,
+          "prototypes": 3,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: nested prototype f2: unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "globals.lua",
+          "bytes": 667,
+          "ms": 0.493,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "hello.lua",
+          "bytes": 304,
+          "ms": 0.267,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "life.lua",
+          "bytes": 6060,
+          "ms": 3.298,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f2: unresolved control-flow region": 1,
+            "unresolved control-flow region": 4,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "luac.lua",
+          "bytes": 721,
+          "ms": 0.476,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "printf.lua",
+          "bytes": 707,
+          "ms": 0.461,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "readonly.lua",
+          "bytes": 880,
+          "ms": 0.453,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved CONCAT": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "sieve.lua",
+          "bytes": 1771,
+          "ms": 0.98,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f3: nested prototype f4: unresolved control-flow region": 1,
+            "unresolved upvalue": 4
+          }
+        },
+        {
+          "file": "sort.lua",
+          "bytes": 3558,
+          "ms": 1.554,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 3,
+            "unresolved upvalue": 1,
+            "nonlinear control flow": 3
+          }
+        },
+        {
+          "file": "table.lua",
+          "bytes": 654,
+          "ms": 0.442,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "trace-calls.lua",
+          "bytes": 1728,
+          "ms": 1.441,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "trace-globals.lua",
+          "bytes": 2078,
+          "ms": 1.111,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "xd.lua",
+          "bytes": 1152,
+          "ms": 0.65,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        }
+      ]
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "files": [
+        {
+          "file": "bisect.lua",
+          "bytes": 1472,
+          "ms": 1.152,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "cf.lua",
+          "bytes": 899,
+          "ms": 0.728,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "echo.lua",
+          "bytes": 386,
+          "ms": 0.353,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "env.lua",
+          "bytes": 456,
+          "ms": 0.996,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "factorial.lua",
+          "bytes": 1260,
+          "ms": 1.05,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f5: nested prototype f6: unresolved control-flow region": 1,
+            "unresolved upvalue": 3,
+            "nested prototype f6: unresolved control-flow region": 1,
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "fib.lua",
+          "bytes": 1285,
+          "ms": 1.466,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "fibfor.lua",
+          "bytes": 697,
+          "ms": 0.599,
+          "referencePrototypes": 3,
+          "prototypes": 3,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: nested prototype f2: unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "globals.lua",
+          "bytes": 531,
+          "ms": 0.429,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "hello.lua",
+          "bytes": 264,
+          "ms": 0.244,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "life.lua",
+          "bytes": 4533,
+          "ms": 2.599,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f2: unresolved control-flow region": 1,
+            "unresolved control-flow region": 4,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "luac.lua",
+          "bytes": 617,
+          "ms": 1.182,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "printf.lua",
+          "bytes": 512,
+          "ms": 0.577,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "readonly.lua",
+          "bytes": 651,
+          "ms": 0.51,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved CONCAT": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "sieve.lua",
+          "bytes": 1163,
+          "ms": 0.735,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f3: nested prototype f4: unresolved control-flow region": 1,
+            "unresolved upvalue": 4
+          }
+        },
+        {
+          "file": "sort.lua",
+          "bytes": 2463,
+          "ms": 1.175,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 3,
+            "unresolved upvalue": 1,
+            "nonlinear control flow": 3
+          }
+        },
+        {
+          "file": "table.lua",
+          "bytes": 534,
+          "ms": 0.373,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "trace-calls.lua",
+          "bytes": 1361,
+          "ms": 0.81,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "trace-globals.lua",
+          "bytes": 1416,
+          "ms": 0.759,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "xd.lua",
+          "bytes": 892,
+          "ms": 0.839,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1,
+            "unresolved upvalue": 1
+          }
+        }
+      ]
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "files": [
+        {
+          "file": "bisect.lua",
+          "bytes": 1004,
+          "ms": 1.281,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved upvalue": 2,
+            "unresolved ADDI": 1
+          }
+        },
+        {
+          "file": "cf.lua",
+          "bytes": 634,
+          "ms": 0.742,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved control-flow region": 1
+          }
+        },
+        {
+          "file": "echo.lua",
+          "bytes": 281,
+          "ms": 0.402,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "env.lua",
+          "bytes": 339,
+          "ms": 0.656,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "factorial.lua",
+          "bytes": 747,
+          "ms": 1.805,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 2,
+          "reasons": {
+            "nested prototype f5: nested prototype f6: unresolved EQI": 1,
+            "unresolved upvalue": 3,
+            "nested prototype f6: unresolved EQI": 1,
+            "unresolved EQI": 1
+          }
+        },
+        {
+          "file": "fib.lua",
+          "bytes": 852,
+          "ms": 1.307,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f1: unresolved LTI": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "fibfor.lua",
+          "bytes": 488,
+          "ms": 0.694,
+          "referencePrototypes": 3,
+          "prototypes": 3,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: nested prototype f2: unresolved control-flow region": 1,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "globals.lua",
+          "bytes": 392,
+          "ms": 0.487,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved EQK": 1
+          }
+        },
+        {
+          "file": "hello.lua",
+          "bytes": 221,
+          "ms": 0.259,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 1,
+          "reasons": {}
+        },
+        {
+          "file": "life.lua",
+          "bytes": 2959,
+          "ms": 2.793,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 1,
+          "reasons": {
+            "nested prototype f2: unresolved control-flow region": 1,
+            "unresolved control-flow region": 2,
+            "unresolved ADDI": 2,
+            "unresolved upvalue": 2
+          }
+        },
+        {
+          "file": "luac.lua",
+          "bytes": 454,
+          "ms": 0.565,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved EQK": 1
+          }
+        },
+        {
+          "file": "printf.lua",
+          "bytes": 395,
+          "ms": 1.105,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 1,
+          "reasons": {
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "readonly.lua",
+          "bytes": 476,
+          "ms": 0.578,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved CONCAT": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "sieve.lua",
+          "bytes": 754,
+          "ms": 1.169,
+          "referencePrototypes": 5,
+          "prototypes": 5,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f3: nested prototype f4: unresolved EQK": 1,
+            "unresolved upvalue": 4
+          }
+        },
+        {
+          "file": "sort.lua",
+          "bytes": 1610,
+          "ms": 1.886,
+          "referencePrototypes": 8,
+          "prototypes": 8,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved control-flow region": 1,
+            "unresolved control-flow region": 3,
+            "unresolved upvalue": 1,
+            "nonlinear control flow": 3
+          }
+        },
+        {
+          "file": "table.lua",
+          "bytes": 383,
+          "ms": 0.566,
+          "referencePrototypes": 1,
+          "prototypes": 1,
+          "emitted": 0,
+          "reasons": {
+            "unresolved EQK": 1
+          }
+        },
+        {
+          "file": "trace-calls.lua",
+          "bytes": 929,
+          "ms": 0.938,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved EQK": 1,
+            "unresolved upvalue": 1
+          }
+        },
+        {
+          "file": "trace-globals.lua",
+          "bytes": 994,
+          "ms": 1.044,
+          "referencePrototypes": 4,
+          "prototypes": 4,
+          "emitted": 0,
+          "reasons": {
+            "nested prototype f1: unresolved EQK": 1,
+            "unresolved upvalue": 3
+          }
+        },
+        {
+          "file": "xd.lua",
+          "bytes": 642,
+          "ms": 0.668,
+          "referencePrototypes": 2,
+          "prototypes": 2,
+          "emitted": 0,
+          "reasons": {
+            "unresolved EQK": 1,
+            "unresolved upvalue": 1
+          }
+        }
+      ]
+    }
+  ],
+  "maxRssKiB": 87104
+}

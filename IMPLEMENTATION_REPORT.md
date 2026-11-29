@@ -104,3 +104,9 @@ A 7.0 registry migrated with its two original project IDs, one explicit approval
 Build with scripts/build.sh. Run the regression suite with scripts/test.sh and the defensive suite with scripts/guard.sh. Run the two optional Unicorn suites under normal local JIT permissions after scripts/install-emulation-lab.sh. The bundled executable path for Codex is GHOST.app/Contents/Resources/GhostMCP. The verification archive contains local and authenticated HTTP logs, migration, tool schema comparison, desktop checks, the paired held-out reports and security negative tests. The app includes the macOS binary and C++ CLI for Apple Silicon, official Node runtime, and headless launchers.
 
 [Roadmap](MASTER_ROADMAP.md) · [Limits](KNOWN_LIMITATIONS.md) · [Benchmarks](QUALITY_BENCHMARK.md) · [Threat model](THREAT_MODEL.md) · [Security verification](SECURITY_AUDIT.md) · [MCP setup](MCP_SETUP.md)
+
+## Operation Eclipse
+
+The Lua worker now derives executable same-dialect function expressions directly from decoded prototypes. Its evidence reaches the existing native workspace and Compact MCP tools. The workspace separates executable source from register listings, links source lines to instructions and exposes constants, cells, calls and effects. A source scratch edit saves a new file for analysis. Existing appearance preferences apply.
+
+Build using `scripts/build.sh`. Run `scripts/test.sh` with the six pinned interpreter trees supplied through GHOST_LUA_COMPILERS. On a clean checkpoint, `scripts/package-titan-preview.sh eclipse` builds the app archive, source archive, history bundle, SBOM and checksums under dist/eclipse-packages. The bundled CLI and MCP service use the local Lua worker. See [the coverage report](LUA_DECOMPILER_COVERAGE.md).

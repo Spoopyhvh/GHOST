@@ -1,0 +1,83 @@
+{
+ "profileEnforcement": {
+  "compactTools": 8,
+  "legacyCallRejected": true
+ },
+ "unapprovedProject": {
+  "probes": 11,
+  "rejected": true,
+  "searchHits": 0
+ },
+ "privateRecords": {
+  "hidden": true
+ },
+ "references": {
+  "malformedRejected": true,
+  "staleRejected": true,
+  "scoped": true,
+  "oversizedRejected": true,
+  "digestNotCredential": true
+ },
+ "batch": {
+  "unknownToolRejected": true,
+  "nestingRejected": true,
+  "maxOpsEnforced": true,
+  "unknownArgumentsRejected": true,
+  "duplicatesCollapsed": 15,
+  "formalCapped": true
+ },
+ "oversized": {
+  "longQueryRejected": true,
+  "oversizedRequestRejected": true,
+  "detailedBytes": 26877,
+  "briefBytes": 10165,
+  "briefTruncatedWithMarkers": true
+ },
+ "revocation": {
+  "cachedResultsDenied": true,
+  "concurrentInFlight": 48,
+  "deliveredBeforeRevocation": 45,
+  "deliveredAfter": 0,
+  "auditOkAfterRevocation": 0
+ },
+ "sharingWithdrawal": {
+  "hiddenImmediately": true
+ },
+ "modifiedReports": {
+  "cacheInvalidated": true,
+  "staleRevisionRejected": true,
+  "forgedProofStatus": "unsupported",
+  "batchForgedStatus": "unsupported",
+  "refForgedStatus": "unsupported"
+ },
+ "cacheCorruption": {
+  "corruptedRowsRecomputed": 2,
+  "damagedFileRecovered": true,
+  "killedDuringWrites": 3,
+  "integrity": "ok",
+  "digestMismatches": 0
+ },
+ "concurrentCache": {
+  "servers": 2,
+  "requestsEach": 24,
+  "mismatched": 0
+ },
+ "exhaustion": {
+  "flood": 160,
+  "ok": 68,
+  "queueFull": 92,
+  "otherErrors": 0,
+  "responsiveAfter": true
+ },
+ "disconnect": {
+  "disableDenied": true,
+  "reenableRestores": true,
+  "offlineDenied": true,
+  "offlineStartRefused": true
+ },
+ "integrity": {
+  "originalFilesUnchanged": true,
+  "storedSourcesVerified": 4
+ },
+ "callsChecked": 54
+}

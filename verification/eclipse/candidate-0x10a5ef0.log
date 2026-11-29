@@ -1,0 +1,19 @@
+{
+  "seed": "0x10a5ef0",
+  "programs": 150,
+  "runtimes": [
+    "lua-5.1.5",
+    "lua-5.2.4",
+    "lua-5.3.6",
+    "lua-5.4.8",
+    "LuaJIT-2.0",
+    "LuaJIT-2.1"
+  ],
+  "transformedPrograms": 638,
+  "transformations": 2178,
+  "comparisons": 919,
+  "withheld": 238,
+  "mismatchCount": 0,
+  "diagnosticTextOnly": 20
+}
+PASS 919 original/simplified executions agree across 6 runtimes

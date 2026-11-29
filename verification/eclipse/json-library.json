@@ -1,0 +1,95 @@
+{
+  "revision": "dbf4b2dd2eb7c23be2773c89eb059dadd6436f94",
+  "results": [
+    {
+      "dialect": "lua-5.1.5",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 13.93,
+      "bytes": 13806,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f2",
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "dialect": "lua-5.2.4",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 5.54,
+      "bytes": 15270,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f2",
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "dialect": "lua-5.3.6",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 6.67,
+      "bytes": 11178,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f2",
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "dialect": "lua-5.4.8",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 6.4,
+      "bytes": 7853,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f2",
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.0",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 9.31,
+      "bytes": 7049,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f1",
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "dialect": "LuaJIT-2.1",
+      "prototypes": 20,
+      "emitted": 1,
+      "ms": 5.54,
+      "bytes": 7049,
+      "diagnostics": 0,
+      "recovered": [
+        [
+          "f1",
+          54,
+          56
+        ]
+      ]
+    }
+  ]
+}

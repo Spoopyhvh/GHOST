@@ -1,0 +1,56 @@
+[
+  {
+    "dialect": "lua-5.1.5",
+    "programs": 36,
+    "matched": 36,
+    "declined": 0,
+    "observations": 144,
+    "reasons": {}
+  },
+  {
+    "dialect": "lua-5.2.4",
+    "programs": 36,
+    "matched": 36,
+    "declined": 0,
+    "observations": 144,
+    "reasons": {}
+  },
+  {
+    "dialect": "lua-5.3.6",
+    "programs": 36,
+    "matched": 36,
+    "declined": 0,
+    "observations": 144,
+    "reasons": {}
+  },
+  {
+    "dialect": "lua-5.4.8",
+    "programs": 36,
+    "matched": 36,
+    "declined": 0,
+    "observations": 144,
+    "reasons": {}
+  },
+  {
+    "dialect": "LuaJIT-2.0",
+    "programs": 36,
+    "matched": 26,
+    "declined": 10,
+    "observations": 104,
+    "reasons": {
+      "nested prototype f0: unresolved ISGE": 7,
+      "nested prototype f2: unresolved ISGE": 3
+    }
+  },
+  {
+    "dialect": "LuaJIT-2.1",
+    "programs": 36,
+    "matched": 26,
+    "declined": 10,
+    "observations": 104,
+    "reasons": {
+      "nested prototype f0: unresolved ISGE": 7,
+      "nested prototype f2: unresolved ISGE": 3
+    }
+  }
+]

@@ -104,3 +104,7 @@ python3 -I Sources/GhostTrace/fixture.py --launch-fixture
 ```
 
 The HTTP tests need an available loopback port. The live LLDB and optional Unicorn runs need ordinary system debugger/JIT permissions. The network-denial test creates a sandbox profile. Tests involving signed windows require a logged-in user. GHOST_LUA_COMPILERS can point to the matching reference compiler tree. Test counts distinguish missing optional oracles from real runtime comparisons. The full audit used them in separate recorded runs. For complete reproduction and reported exceptions consult [packaging](PACKAGING_VERIFICATION.md), [desktop](DESKTOP_AUDIT.md), [MCP](MCP_VERIFICATION_REPORT.md), [performance](PERFORMANCE_REPORT.md) and [security](SECURITY_AUDIT.md).
+
+## Operation Eclipse • Engineering Preview
+
+The supported owned subset met its preregistered target in debug and stripped builds on six compilers. Real-world coverage remains limited, particularly for mutable closures and branching. Distribution is a locally ad hoc signed Apple Silicon preview. See [the baseline](ECLIPSE_BASELINE.md), [real-world results](LUA_REAL_WORLD_BENCHMARKS.md), [MCP measurements](MCP_EFFICIENCY_REPORT.md) and [security evidence](LUA_SECURITY_VERIFICATION.md). The results support bounded reconstruction and inspection, with no general Lua equivalence or professional-grade coverage claim.
