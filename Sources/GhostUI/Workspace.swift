@@ -249,9 +249,11 @@ struct Workbench: View {
   @Environment(\.openWindow) private var openWindow
   @FieldState private var showDependencies = false
   @FieldState private var address = ""
-  @AppStorage("appearance") var appearance = "Graphite"
+  @AppStorage("appearance") var appearance = GutsTheme.name
+  private var isGuts: Bool { appearance == GutsTheme.name }
   var body: some View {
     VStack(spacing: 0) {
+      if isGuts { GutsMasthead() }
       if let language = studio.report?.language {
         LanguageWorkspace(studio: studio, snapshot: language).id(studio.documentName)
       } else if let lua = studio.report?.lua {
@@ -259,6 +261,8 @@ struct Workbench: View {
       } else if let r = studio.report {
         HSplitView {
           Navigator(studio: studio)
+            .scrollContentBackground(isGuts ? .hidden : .automatic)
+            .background(isGuts ? GutsTheme.plum : Color.clear)
           VStack(alignment: .leading, spacing: 0) {
             HStack {
               Image(systemName: "cpu")
@@ -396,10 +400,11 @@ struct Workbench: View {
             }
           }.frame(minWidth: 370, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           Inspector(studio: studio)
+            .background(isGuts ? GutsTheme.plum : Color.clear)
         }
       } else {
         VStack(spacing: 16) {
-          Image(systemName: "waveform.path.ecg.rectangle").font(.system(size: 54, weight: .thin))
+          Image(systemName: isGuts ? "star" : "waveform.path.ecg.rectangle").font(.system(size: 54, weight: .thin))
             .foregroundStyle(violet)
           Text("GHOST").font(.system(size: 32, weight: .semibold, design: .monospaced)).tracking(6)
           Text("Drop an executable to inspect its machine code.").foregroundStyle(.secondary)
@@ -495,7 +500,7 @@ struct Workbench: View {
         studio.open(url)
         return true
       }
-      .preferredColorScheme(appearance == "Graphite" ? .dark : nil).tint(violet)
+      .modifier(WorkspaceAppearance())
   }
 }
 

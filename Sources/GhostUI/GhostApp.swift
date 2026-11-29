@@ -3,7 +3,7 @@ import SwiftUI
 
 struct Preferences: View {
   @ObservedObject var studio: Studio
-  @AppStorage("appearance") var appearance = "Graphite"
+  @AppStorage("appearance") var appearance = GutsTheme.name
   @FieldState private var token = ""
   @FieldState private var writes = false
   @FieldState private var transport = "HTTP"
@@ -16,6 +16,7 @@ struct Preferences: View {
     Form {
       SwiftUI.Section("Workspace") {
         Picker("Appearance", selection: $appearance) {
+          Text(GutsTheme.name).tag(GutsTheme.name)
           Text("Graphite").tag("Graphite")
           Text("System").tag("System")
         }
@@ -143,10 +144,10 @@ struct Preferences: View {
       }
     }
     WindowGroup("Research Records", id: "research", for: ResearchWindowContext.self) { $context in
-      if let context { EvidenceWindow(context: context) }
+      if let context { EvidenceWindow(context: context).modifier(WorkspaceAppearance()) }
     }.defaultSize(width: 940, height: 620)
-    Window("Disagreement Inspector", id: "comparison-inspector") { ComparisonInspector() }
+    Window("Disagreement Inspector", id: "comparison-inspector") { ComparisonInspector().modifier(WorkspaceAppearance()) }
       .defaultSize(width: 930, height: 620)
-    Settings { Preferences(studio: studio) }
+    Settings { Preferences(studio: studio).modifier(WorkspaceAppearance()) }
   }
 }
