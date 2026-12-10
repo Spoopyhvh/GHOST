@@ -166,6 +166,24 @@ assert.equal(
   "unparsed",
 );
 assert.throws(() => analyzeSource(Buffer.alloc(512 * 1024 + 1)), /budget/);
+// Invalid characters are syntax diagnostics, not reader failures, and the
+// automatic profile still reaches the LuaJIT identifier grammar.
+for (const [text, line, column] of [
+  ["$", 1, 1],
+  ["local x = 1 @ 2", 1, 13],
+  ["--[==[ a\n]] ]==] -- x\r\n  $ = 1", 3, 3],
+]) {
+  const report = parse(text);
+  assert.equal(report.info.status, "unparsed");
+  assert.deepEqual(
+    report.diagnostics.map((d) => [d.dialect, d.line, d.column]),
+    ["5.4", "5.1", "LuaJIT"].map((dialect) => [dialect, line, column]),
+  );
+  assert.match(report.diagnostics[0].message, /unexpected symbol/);
+}
+const extended = parse("local caf\xe9 = 1\nreturn caf\xe9");
+assert.equal(extended.info.status, "parsed");
+assert.equal(extended.info.parserDialect, "LuaJIT");
 
 let rng = 0xb7fa1202;
 const rnd = (n) => {

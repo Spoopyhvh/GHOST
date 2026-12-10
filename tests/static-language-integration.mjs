@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -83,6 +83,17 @@ try {
   const jarFile = "fixtures/jvm/example.jar";
   const jar = JSON.parse(execFileSync(join(bin, "GhostCLI"), [jarFile], { env })).language;
   assert.equal(jar.info.decodedClasses, 2);
+  // Helpers read named inputs from stdin. A trailing '*' in a file name must
+  // not reach Node's read grant, where it would be a prefix wildcard.
+  const starred = join(root, "Reading*");
+  copyFileSync("fixtures/jvm/Reading.class", starred);
+  const viaStar = JSON.parse(execFileSync(join(bin, "GhostCLI"), [starred, "jvm"], { env, encoding: "utf8", timeout: 15000 }));
+  assert.equal(viaStar.language.info.kind, "jvm");
+  for (const helper of [[root, "jvm"], ["--lua", root]]) {
+    const refused = spawnSync(join(bin, "GhostCLI"), helper, { env, encoding: "utf8", timeout: 15000 });
+    assert.equal(refused.status, 1);
+    assert.match(JSON.parse(refused.stdout).error, /regular file/);
+  }
   const archive = admin("save", jarFile);
   await call("list_functions", { project: archive, query: "adjust" }, false);
   admin("grant", archive);

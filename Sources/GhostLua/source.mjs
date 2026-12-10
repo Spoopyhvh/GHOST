@@ -14,6 +14,33 @@ const tokenNames = new Map(
 );
 const display = (bytes) => Buffer.from(bytes, "latin1").toString("utf8");
 
+// luaparse 0.3.1 reports an invalid character through its parser lookahead.
+// Wait-mode lexing has no lookahead, so the report itself fails with a
+// TypeError. Rebuild the SyntaxError at the first character luaparse would
+// read after the previous token, its whitespace and its comments.
+function invalidSymbol(source, from) {
+  let index = from;
+  for (;;) {
+    while (index < source.length && /[\t\n\v\f\r ]/.test(source[index])) index++;
+    if (!source.startsWith("--", index)) break;
+    const long = /^--\[(=*)\[/.exec(source.slice(index, index + 140));
+    if (long) {
+      const close = source.indexOf("]" + long[1] + "]", index + long[0].length);
+      if (close < 0) break;
+      index = close + long[1].length + 2;
+    } else {
+      const end = source.slice(index).search(/[\r\n]/);
+      index = end < 0 ? source.length : index + end;
+    }
+  }
+  const before = source.slice(0, index);
+  const line = before.split(/\r\n|\n\r|\r|\n/).length;
+  const column = index - Math.max(before.lastIndexOf("\n"), before.lastIndexOf("\r"));
+  const symbol = display(source.slice(index, index + 1));
+  const error = new SyntaxError(`[${line}:${column}] unexpected symbol '${symbol}'`);
+  return Object.assign(error, { index, line, column });
+}
+
 function lexer(source, dialect, tokens) {
   const options = {
     wait: true,
@@ -27,7 +54,15 @@ function lexer(source, dialect, tokens) {
   const iterator = lua.parse(source, options);
   const lexemes = [];
   let delimiterDepth = 0;
-  for (let token; (token = iterator.lex()).type !== lua.tokenTypes.EOF; ) {
+  const next = () => {
+    try {
+      return iterator.lex();
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      throw invalidSymbol(source, lexemes.at(-1)?.range[1] ?? 0);
+    }
+  };
+  for (let token; (token = next()).type !== lua.tokenTypes.EOF; ) {
     if (tokens.length >= maxTokens) throw Error("Token budget exceeded");
     if (token.type === lua.tokenTypes.Punctuator) {
       if (
