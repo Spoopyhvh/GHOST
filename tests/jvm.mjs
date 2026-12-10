@@ -129,6 +129,25 @@ for (const version of ["8", "17"]) {
   }
 }
 
+const recordBytes = readFileSync(join(fixtures, "Reading.class"));
+const record = analyzeJVM(recordBytes);
+assert.equal(record.info.version, "21");
+assert.deepEqual(record.recordComponents.map(c => [c.name, c.type, c.descriptor, c.genericSignature]), [
+  ["sequence", "int", "I", undefined],
+  ["labels", "java.util.List", "Ljava/util/List;", "Ljava/util/List<Ljava/lang/String;>;"],
+  ["samples", "double[]", "[D", undefined],
+]);
+for (const component of record.recordComponents) {
+  const nameIndex = recordBytes.readUInt16BE(component.fileOffset);
+  assert.equal(record.constants.find(c => c.index === nameIndex).value, component.name);
+}
+for (const [major, minor] of [[51, 0], [66, 0], [65, 65535]]) {
+  const other = Buffer.from(recordBytes);
+  other.writeUInt16BE(minor, 4);
+  other.writeUInt16BE(major, 6);
+  assert.throws(() => analyzeJVM(other), /unsupported class-file version/);
+}
+
 if (process.env.GHOST_JDK17) {
   const dir = mkdtempSync(join(tmpdir(), "ghost-jvm-test-"));
   function tool(name, args) {
@@ -147,6 +166,19 @@ if (process.env.GHOST_JDK17) {
       "if (input > 0) v257++;",
       "return " + variables.join(" + ") + "; } }",
     ].join("\n"));
+    const compiler = /javac (\d+)/.exec(tool("javac", ["-version"]));
+    assert(compiler, "Expected a javac version number");
+    for (let release = 8; release <= Math.min(21, Number(compiler[1])); release++) {
+      if (release === 8 || release === 17) continue; // Covered below with the wide-local fixture.
+      const version = String(release);
+      tool("javac", ["-g", "--release", version, "-d", dir, join(fixtures, "Scope.java")]);
+      const file = join(dir, "Scope.class");
+      differential(readFileSync(file), tool("javap", ["-c", "-p", "-s", "-l", file]), version);
+    }
+    const verboseRecord = tool("javap", ["-v", "-p", join(fixtures, "Reading.class")]);
+    assert.match(verboseRecord, /Record:\s+int sequence;\s+descriptor: I/);
+    assert.match(verboseRecord, /java\.util\.List<java\.lang\.String> labels;/);
+    assert.match(verboseRecord, /double\[\] samples;\s+descriptor: \[D/);
     for (const version of ["8", "17"]) {
       tool("javac", ["-g", "--release", version, "-d", dir, join(fixtures, "Scope.java"), wide]);
       for (const name of ["Scope", "WideFixture"]) {
@@ -169,6 +201,5 @@ if (process.env.GHOST_JDK17) {
   }
 }
 assert.throws(() => analyzeJVM(Buffer.alloc(2 * 1024 * 1024 + 1)), /input budget/);
-assert.throws(() => analyzeJVM(Buffer.from("cafebabe0000003c", "hex")), /unsupported class-file version/);
 console.log("GhostJVM:", oracleCases, "javap class cases,", instructions, "instruction records,",
   rejectedPrefixes, "rejected prefixes,", mutations, "handled deterministic mutations");

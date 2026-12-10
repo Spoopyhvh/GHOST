@@ -78,6 +78,14 @@ try {
     await call("get_info", { project }, false);
     assert.deepEqual(readFileSync(fixture), original);
   }
+  const reading = admin("approve", "fixtures/jvm/Reading.class", "jvm");
+  assert.equal((await call("get_info", { project: reading })).info.version, "21");
+  const components = await call("get_records", { project: reading, view: "record-components", offset: 1, limit: 1 });
+  assert.equal(components.total, 3);
+  assert.equal(components.next, 2);
+  assert.equal(components.items[0].name, "labels");
+  assert.equal(components.items[0].genericSignature, "Ljava/util/List<Ljava/lang/String;>;");
+  admin("revoke", reading);
   const comparisons = admin("approve", "fixtures/python/comparisons311.pyc", "python");
   const compared = (await call("list_functions", { project: comparisons })).items.find(fn => fn.name === "at_least");
   assert(compared);

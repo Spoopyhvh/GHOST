@@ -1,6 +1,6 @@
 # GhostJVM
 
-GhostJVM reads individual Java class files as data. It supports class-file versions 52.0 (Java 8) and 61.0 (Java 17). It reads the constant pool, class and member descriptors, method bytecode, line mappings, local variable debug records, exception ranges, and instruction-level control flow. The entry point `analyzeJVM(Uint8Array)` returns JSON-compatible values. Instruction offsets and branch targets are method-relative, while `fileOffset` locates the original byte in the class file.
+GhostJVM reads individual Java class files as data. It supports non-preview class-file versions 52.0 through 65.0 (Java 8–21). It reads the constant pool, class and member descriptors, method bytecode, line mappings, local variable debug records, exception ranges, and instruction-level control flow. The entry point `analyzeJVM(Uint8Array)` returns JSON-compatible values. Instruction offsets and branch targets are method-relative, while `fileOffset` locates the original byte in the class file.
 
 When a field has a `ConstantValue` attribute, `constantValue` records its constant-pool index, kind, and literal. Longs use decimal strings, floats and doubles retain their hexadecimal bit patterns, and String literals use the constant pool's 256-code-unit preview limit. The attribute is initialization metadata for static fields and can also appear on instance fields. [JVM class-file specification §4.7.2](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html#jvms-4.7.2)
 
@@ -8,6 +8,8 @@ All parsing happens inside bounded byte readers. GhostJVM limits input to 2 MiB,
 
 GhostJVM performs structural inspection. An analyzed class can still fail the JVM verifier. Stack maps, bootstrap method interpretation, dynamic dispatch, bytecode lifting and reconstruction, JAR archives, class loading, and JVM execution are outside the subsystem's current coverage. Input class files pass only through the byte reader. The Node.js production module does not launch Java.
 
-Run `node tests/jvm.mjs` to compare the checked-in compiler fixtures against independent `javap` output. Set `GHOST_JDK17` to an installed JDK 17 directory containing `bin/javac` and `bin/javap` to compile the self-authored fixtures again for both class-file versions. The live cases include code with over 256 local slots to check wide instruction operands. The fixtures are never run.
+Run `node tests/jvm.mjs` to compare the checked-in compiler fixtures against independent `javap` output. Set `GHOST_JDK17` to an installed JDK 17 or 21 directory containing `bin/javac` and `bin/javap` to compile the fixtures from Java 8 up to the installed compiler’s release, through Java 21. The live cases include code with over 256 local slots to check wide instruction operands. The fixtures are never run.
 
 Format references are the Java Virtual Machine Specification [class-file format](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html) and [instruction set](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-6.html).
+
+The `Record` class attribute supplies component names, erased types, descriptors, and file offsets in declaration order. Each component includes its generic JVM signature when recorded. An empty record has an empty component list. The desktop shows these declarations under **Record components**. For example, run `dist/GhostCLI fixtures/jvm/Reading.class jvm` and inspect `language.recordComponents`. [JVM class-file format and Record attribute](https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-4.html#jvms-4.7.30)

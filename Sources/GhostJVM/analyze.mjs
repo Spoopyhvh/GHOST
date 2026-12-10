@@ -3,7 +3,6 @@ import { JVMClassError, Reader } from "./reader.mjs";
 
 export { JVMClassError };
 
-const versions = new Map([[52, "8"], [61, "17"]]);
 const tagNames = new Map([
   [1, "utf8"], [3, "integer"], [4, "float"], [5, "long"], [6, "double"], [7, "class"],
   [8, "string"], [9, "field"], [10, "method"], [11, "interface-method"],
@@ -44,7 +43,7 @@ function constantPool(reader, major) {
     const fileOffset = reader.position;
     const tag = reader.u8();
     const kind = tagNames.get(tag);
-    if (!kind || (major === 52 && [17, 19, 20].includes(tag)))
+    if (!kind || (tag === 17 && major < 55) || ((tag === 19 || tag === 20) && major < 53))
       reader.fail("has an unsupported constant-pool tag for its version");
     const record = { index, fileOffset, tag, kind };
     if (tag === 1) record.value = reader.modifiedUTF8();
@@ -143,6 +142,36 @@ function attributes(reader, pool, budget, handle) {
   return names;
 }
 
+const primitiveTypes = {
+  B: "byte", C: "char", D: "double", F: "float", I: "int", J: "long", S: "short", Z: "boolean",
+};
+
+function displayFieldType(raw) {
+  const base = raw.replace(/^\[+/, "");
+  const type = primitiveTypes[base] ?? base.slice(1, -1).replaceAll("/", ".");
+  return type + "[]".repeat(raw.length - base.length);
+}
+
+function readRecordComponents(body, pool, budget) {
+  return body.repeat(body.count(1024, "record component table"), () => {
+    const fileOffset = body.position;
+    const name = utf8(pool, body.u16(), body);
+    const raw = utf8(pool, body.u16(), body);
+    if (!name || /[.;\[/]/.test(name)) body.fail("contains an invalid record component name");
+    if (name.length > 1024 || raw.length > 1024) body.fail("exceeds the record component text budget");
+    descriptor(raw, false, body);
+    let genericSignature;
+    const names = attributes(body, pool, budget, (attribute, data) => {
+      if (attribute !== "Signature") return false;
+      if (genericSignature !== undefined) data.fail("contains duplicate component Signature attributes");
+      genericSignature = utf8(pool, data.u16(), data);
+      if (genericSignature.length > 4096) data.fail("exceeds the record component signature budget");
+      return true;
+    });
+    return { name, type: displayFieldType(raw), descriptor: raw, fileOffset, attributes: names, genericSignature };
+  });
+}
+
 function readCode(method, body, pool, budget) {
   const maxStack = body.u16(), maxLocals = body.u16(), codeSize = body.u32();
   if (!codeSize || codeSize > 65_535) body.fail("has an invalid bytecode length");
@@ -204,8 +233,10 @@ export function analyzeJVM(bytes) {
   if (bytes.byteLength > 2 * 1024 * 1024) throw new JVMClassError("exceeds the 2 MiB input budget", 0);
   const reader = new Reader(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   if (reader.u32() !== 0xcafebabe) reader.fail("has an invalid magic");
-  const minor = reader.u16(), major = reader.u16(), version = versions.get(major);
-  if (!version || minor !== 0) reader.fail("has an unsupported class-file version; supported versions are 52.0 and 61.0");
+  const minor = reader.u16(), major = reader.u16();
+  if (major < 52 || major > 65 || minor !== 0)
+    reader.fail("has an unsupported class-file version " + major + "." + minor + "; supported range is 52.0–65.0 (Java 8–21, non-preview)");
+  const version = String(major - 44);
   const pool = constantPool(reader, major);
   const budget = { instructions: 0, targets: 0, attributes: 0, edges: 0 };
   const accessFlags = reader.u16();
@@ -274,8 +305,13 @@ export function analyzeJVM(bytes) {
     return { ...method, ...(code ?? { instructions: [], cfg: { status: "unavailable", nodes: [], edges: [] } }),
       declaredExceptions: declaredExceptions ?? [], diagnostics };
   });
-  let sourceFile;
+  let sourceFile, recordComponents;
   const classAttributes = attributes(reader, pool, budget, (name, data) => {
+    if (name === "Record" && major >= 60) {
+      if (recordComponents !== undefined) data.fail("contains duplicate Record attributes");
+      recordComponents = readRecordComponents(data, pool, budget);
+      return true;
+    }
     if (name !== "SourceFile") return false;
     if (sourceFile !== undefined) data.fail("contains duplicate SourceFile attributes");
     sourceFile = preview(utf8(pool, data.u16(), data));
@@ -289,6 +325,7 @@ export function analyzeJVM(bytes) {
     info: { kind: "jvm", status: "partial", version, major, minor, name, classIndex, superClass, sourceFile: sourceFile ?? null,
       accessFlags, interfaces, size: reader.bytes.length, functionCount: functions.length,
       instructionCount: budget.instructions, provenance: "JVM class-file records and bytecode", confidence: "decoded" },
+    ...(recordComponents !== undefined && { recordComponents }),
     fields, functions, constants, attributes: classAttributes,
     diagnostics: unresolved.map((message) => ({ code: "unsupported-semantics", message })),
     limitations: [...unresolved],

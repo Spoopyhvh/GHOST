@@ -14,6 +14,7 @@ const groups = [
   "references",
   "constants",
   "fields",
+  "record-components",
   "transformations",
   "sections",
   "types",
@@ -82,7 +83,8 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
         if (!selected) throw Error("Choose a functionId in this project");
         records = view.rows(selected) ?? [];
       } else {
-        records = current[a.view];
+        records = a.view === "record-components" && current.info.kind === "jvm"
+          ? (current.recordComponents ?? []) : current[a.view];
         if (!Array.isArray(records))
           throw Error(
             "This evidence view is unavailable for the selected language",

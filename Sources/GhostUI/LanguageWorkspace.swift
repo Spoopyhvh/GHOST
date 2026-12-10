@@ -21,6 +21,12 @@ struct LanguageSnapshot: Decodable {
     let pseudocode: Pseudocode?
     let imported: Bool?
   }
+  struct RecordComponent: Decodable {
+    let name, type: String
+    let genericSignature: String?
+    let fileOffset: Int
+  }
+  let recordComponents: [RecordComponent]?
   struct Node: Decodable, Identifiable {
     let id, type: String
     let parent: String?
@@ -51,7 +57,7 @@ struct LanguageWorkspace: View {
   private var tabs: [String] {
     switch snapshot.info.kind {
     case "python": return ["Instructions", "Pseudocode"]
-    case "jvm": return ["Instructions"]
+    case "jvm": return snapshot.recordComponents == nil ? ["Instructions"] : ["Instructions", "Record components"]
     case "wasm": return ["Sections", "Instructions", "Pseudocode"]
     default: return ["Source", "AST", "Simplified", "Edits"]
     }
@@ -89,6 +95,19 @@ struct LanguageWorkspace: View {
                 let location = op.fileOffset.map { "file +\($0)" }
                   ?? (snapshot.info.kind == "wasm" ? "file +\(op.offset)" : "code +\(op.offset)")
                 Text("\(op.index)   \(location)   \(op.mnemonic)")
+              }
+            case "Record components":
+              if let components = snapshot.recordComponents, !components.isEmpty {
+                ForEach(components, id: \.fileOffset) { component in
+                  VStack(alignment: .leading) {
+                    Text(verbatim: "\(component.type) \(component.name)")
+                    if let signature = component.genericSignature {
+                      Text(verbatim: signature).foregroundStyle(.secondary)
+                    }
+                  }
+                }
+              } else {
+                Text("This record has no components.").foregroundStyle(.secondary)
               }
             case "Pseudocode":
               if let fn = selectedFunction {
