@@ -78,6 +78,30 @@ try {
     await call("get_info", { project }, false);
     assert.deepEqual(readFileSync(fixture), original);
   }
+  const jarFile = "fixtures/jvm/example.jar";
+  const jarInfo = JSON.parse(execFileSync(join(bin, "GhostCLI"), [jarFile], { env })).language.info;
+  assert.equal(jarInfo.decodedClasses, 2);
+  const archive = admin("save", jarFile);
+  await call("list_functions", { project: archive, query: "adjust" }, false);
+  admin("grant", archive);
+  const methods = await call("list_functions", { project: archive, query: "adjust" });
+  assert.equal(methods.total, 2);
+  const qualified = await call("list_functions", { project: archive, query: "EXAMPLE.JAREXAMPLE.ADJUST" });
+  assert.equal(qualified.total, 1);
+  const target = qualified.items[0];
+  const args = { project: archive, functionId: target.id, view: "instructions" };
+  const bytecode = await call("get_records", args);
+  assert.equal(bytecode.memberPath, "example/JarExample.class");
+  assert.deepEqual(bytecode.items.map(op => op.mnemonic), ["iload_0", "iconst_1", "iadd", "ireturn"]);
+  const entries = await call("get_records", { project: archive, view: "classes", limit: 1 });
+  assert.equal(entries.total, 2);
+  assert.equal(entries.next, 1);
+  const pool = await call("get_records", { project: archive, view: "constants", classId: target.classId });
+  assert(pool.items.length && pool.items.every(c => c.classId === target.classId));
+  const other = methods.items.find(fn => fn.classId !== target.classId);
+  await call("get_records", { ...args, classId: other.classId }, false);
+  admin("revoke", archive);
+  await call("get_records", args, false);
   const reading = admin("approve", "fixtures/jvm/Reading.class", "jvm");
   assert.equal((await call("get_info", { project: reading })).info.version, "21");
   const components = await call("get_records", { project: reading, view: "record-components", offset: 1, limit: 1 });
@@ -92,7 +116,7 @@ try {
   const lifted = await call("get_records", { project: comparisons, functionId: compared.id, view: "pseudocode" });
   assert(lifted.items.some(row => row.operation === "COMPARE_OP" && row.text.includes('">="')));
   admin("revoke", comparisons);
-  console.log("GhostPython and GhostJVM CLI, MCP paging, project approval and live revocation passed");
+  console.log("GhostPython, GhostJVM and JAR CLI, MCP paging, project approval and live revocation passed");
 } finally {
   await client.close();
   rmSync(root, { recursive: true, force: true });

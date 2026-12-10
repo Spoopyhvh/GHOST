@@ -84,6 +84,7 @@ export function approve(
   share = true,
   budget = "32768",
 ) {
+  if (mode === "auto" && path.toLowerCase().endsWith(".jar")) mode = "jar";
   const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   let bytes;
   try {

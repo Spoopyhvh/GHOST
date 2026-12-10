@@ -18,7 +18,7 @@ struct Preferences: View {
           ForEach(
             [
               "auto", "arm64", "x86_64", "x86", "arm", "thumb", "riscv32", "riscv64", "lua", "luau",
-              "javascript", "wasm", "python", "jvm",
+              "javascript", "wasm", "python", "jvm", "jar",
             ], id: \.self
           ) { Text($0) }
         }

@@ -70,7 +70,7 @@ This release reads existing saved snapshots directly. To compute SSA for an earl
 
 ## Bytecode, mapped images, and proof inspection
 
-Open a supported .pyc or .class file to inspect methods and instructions at captured file offsets. Use **Memory Proof** to run the bundled finite-array proof or open a local specification. The inspector distinguishes solver conclusions, explicit assumptions and replayed counterexamples.
+Open a supported .pyc or .class file to inspect methods and instructions at captured file offsets. Open a .jar to search class members and methods, including overloads. Try the two `adjust` methods in `fixtures/jvm/example.jar`. Use **Memory Proof** to run the bundled finite-array proof or open a local specification. The inspector distinguishes solver conclusions, explicit assumptions and replayed counterexamples.
 
 ~~~sh
 dist/GhostCLI fixtures/python/scope311.pyc python

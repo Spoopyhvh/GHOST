@@ -2,6 +2,7 @@ import { openSync, fstatSync, readSync, closeSync, constants } from "node:fs";
 import { analyzeJavaScript } from "../GhostJavaScript/analyze.mjs";
 
 async function analyze(bytes, kind) {
+  if (kind === "jar") return (await import("../GhostJVM/jar.mjs")).analyzeJar(bytes);
   if (kind === "javascript") return analyzeJavaScript(bytes);
   if (kind === "python")
     return (await import("../GhostPython/analyze.mjs")).analyzePython(bytes);
@@ -13,14 +14,14 @@ async function analyze(bytes, kind) {
 
 try {
   const [kind, path] = process.argv.slice(2);
-  if (!["javascript", "wasm", "python", "jvm"].includes(kind) || !path)
+  if (!["javascript", "wasm", "python", "jvm", "jar"].includes(kind) || !path)
     throw Error("Expected language and input file");
   const fd =
     path === "-"
       ? 0
       : openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   const storage = Buffer.alloc(
-    (kind === "javascript" ? 256 * 1024 : 4 * 1024 * 1024) + 1,
+    (kind === "jar" ? 32 * 1024 * 1024 : kind === "javascript" ? 256 * 1024 : 4 * 1024 * 1024) + 1,
   );
   let length = 0;
   try {
@@ -47,6 +48,7 @@ try {
     wasm: ["WebAssembly", "WASM", "GhostWASM"],
     javascript: ["JavaScript source", "ECMAScript", "GhostJavaScript"],
     python: ["CPython bytecode", "CPython", "GhostPython"],
+    jar: ["Java archive", "JVM", "GhostJAR"],
     jvm: ["JVM class", "JVM", "GhostJVM"],
   }[kind];
   const info = {

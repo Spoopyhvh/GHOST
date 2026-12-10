@@ -245,7 +245,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
     let token = UUID()
     let languageExtensions = [
       "lua": "lua", "luau": "luau", "luac": "lua", "ljbc": "lua", "js": "javascript",
-      "mjs": "javascript", "cjs": "javascript", "wasm": "wasm", "pyc": "python", "class": "jvm",
+      "mjs": "javascript", "cjs": "javascript", "wasm": "wasm", "pyc": "python", "class": "jvm", "jar": "jar",
     ]
     let mode =
       rawMode == "auto" ? languageExtensions[url.pathExtension.lowercased()] ?? "auto" : rawMode

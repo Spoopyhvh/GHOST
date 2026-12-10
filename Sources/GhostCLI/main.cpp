@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <iostream>
 #include <mach-o/dyld.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -23,6 +24,7 @@ static int languageCLI(const char *input, const char *mode) {
     return 1;
   const char *helper = (strcmp(mode, "javascript") == 0) ? "GhostJavaScript"
                        : (strcmp(mode, "wasm") == 0)     ? "GhostWASM"
+                       : (strcmp(mode, "jar") == 0)      ? "GhostJAR"
                        : (strcmp(mode, "jvm") == 0)      ? "GhostJVM"
                        : (strcmp(mode, "python") == 0)   ? "GhostPython"
                                                          : "GhostLua";
@@ -37,7 +39,7 @@ int main(int argc, char **argv) {
   if (argc < 2 || argc > 5) {
     std::cerr << "usage: GhostCLI FILE|- "
                  "[auto|arm64|x86_64|x86|arm|thumb|riscv32|riscv64|lua|luau|"
-                 "javascript|wasm|python|jvm] "
+                 "javascript|wasm|python|jvm|jar] "
                  "[slice-index] "
                  "[instruction-budget]\n";
     return 2;
@@ -58,10 +60,13 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
+  if ((argc == 2 || strcmp(argv[2], "auto") == 0) &&
+      strcasecmp(std::filesystem::path(argv[1]).extension().c_str(), ".jar") == 0)
+    return languageCLI(argv[1], "jar");
   if (argc >= 3 &&
       (strcmp(argv[2], "lua") == 0 || strcmp(argv[2], "luau") == 0 ||
        strcmp(argv[2], "javascript") == 0 || strcmp(argv[2], "wasm") == 0 ||
-       strcmp(argv[2], "python") == 0 || strcmp(argv[2], "jvm") == 0))
+       strcmp(argv[2], "python") == 0 || strcmp(argv[2], "jvm") == 0 || strcmp(argv[2], "jar") == 0))
     return languageCLI(argv[1], argv[2]);
   const bool namedFile = strcmp(argv[1], "-") != 0;
   int fd = STDIN_FILENO;

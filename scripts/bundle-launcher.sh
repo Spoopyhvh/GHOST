@@ -23,6 +23,7 @@ case "$kind" in
   GhostJavaScript) kind=javascript ;;
   GhostWASM) kind=wasm ;;
   GhostPython) kind=python ;;
+  GhostJAR) kind=jar ;;
   GhostJVM) kind=jvm ;;
   *) echo "Unknown GHOST launcher: $kind" >&2; exit 2 ;;
 esac

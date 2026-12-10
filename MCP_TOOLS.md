@@ -58,8 +58,8 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_knowledge_query` | project, kind?, address?, prefix?, offset?, limit? | Page observed nodes in an approved native project knowledge index |
 | `ghost_knowledge_trace_dependencies` | project, node, relation?, direction?, depth?, maxNodes?, offset?, limit? | Traverse bounded observed relationships within one approved snapshot |
 | `ghost_language_get_info` | project, offset?, limit? | Inspect JavaScript, Python, JVM or WebAssembly reader metadata and diagnostics |
-| `ghost_language_get_records` | project, offset?, limit?, view, functionId? | Page supported static language evidence with source or module offsets |
-| `ghost_language_list_functions` | project, offset?, limit? | Page static language functions and code object declarations |
+| `ghost_language_get_records` | project, offset?, limit?, view, functionId?, classId? | Page supported static language evidence with source or module offsets |
+| `ghost_language_list_functions` | project, offset?, limit?, query? | Page static language functions and code object declarations |
 | `ghost_list_architectures` | project, offset?, limit? | List architectures in the selected snapshot |
 | `ghost_list_evidence` | project, offset?, limit?, query? | Page shared evidence and search its current annotations by literal substring. |
 | `ghost_list_exports` | project, offset?, limit? | List export symbols |

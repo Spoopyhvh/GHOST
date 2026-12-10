@@ -26,7 +26,7 @@ cp -R Sources/GhostLua Sources/GhostExec Sources/GhostProof Sources/GhostIntelli
 for name in GhostMCP ghost-project GhostProof GhostEMU GhostSYM GhostVM; do
   install -m 755 scripts/bundle-launcher.sh "$app/Resources/$name"
 done
-for name in GhostLua GhostJavaScript GhostWASM GhostPython GhostJVM; do
+for name in GhostLua GhostJavaScript GhostWASM GhostPython GhostJVM GhostJAR; do
   install -m 755 scripts/bundle-launcher.sh "$app/Resources/$name"
   install -m 755 scripts/bundle-launcher.sh "$app/Resources/dist/$name"
 done

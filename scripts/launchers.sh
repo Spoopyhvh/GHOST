@@ -35,10 +35,11 @@ cat > dist/GhostEMULab <<SCRIPT
 exec "$root/.deps/bin/python" -I "$root/Sources/GhostEMU/lab.py" "\$@"
 SCRIPT
 chmod +x dist/GhostProof dist/GhostEMULab
-for name in GhostJavaScript GhostWASM GhostPython GhostJVM; do
+for name in GhostJavaScript GhostWASM GhostPython GhostJVM GhostJAR; do
   kind=javascript
   if [ "$name" = GhostWASM ]; then kind=wasm; fi
   if [ "$name" = GhostPython ]; then kind=python; fi
+  if [ "$name" = GhostJAR ]; then kind=jar; fi
   if [ "$name" = GhostJVM ]; then kind=jvm; fi
   cat > "dist/$name" <<SCRIPT
 #!/bin/sh

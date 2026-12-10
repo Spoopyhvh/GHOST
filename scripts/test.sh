@@ -76,6 +76,7 @@ node tests/vm-image.mjs
 node tests/memory-proof.mjs
 node tests/python.mjs
 node tests/jvm.mjs
+node tests/jar.mjs
 node tests/knowledge.mjs
 node tests/program.mjs
 node tests/program-cli.mjs
