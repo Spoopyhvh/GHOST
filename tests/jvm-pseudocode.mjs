@@ -24,8 +24,29 @@ for (const [name, expected] of Object.entries(goldens)) {
   const method = methods.get(name);
   assert.equal(method.pseudocode.status, "straight-line", name);
   assert.deepEqual(method.pseudocode.lines.map(line => line.text), expected, name);
+}
+
+const predicates = ["eq", "ne", "lt", "ge", "gt", "le"];
+const predicateNames = ["zero", "pair"].flatMap(prefix =>
+  predicates.map(op => prefix + op[0].toUpperCase() + op.slice(1)));
+const structured = ["branch", "returns", "merge", "override", ...predicateNames];
+const predicateOps = new Set();
+for (const name of structured) {
+  const method = methods.get(name);
+  assert.equal(method.pseudocode.status, "structured", name);
+  const conditional = method.instructions.find(row => row.mnemonic.startsWith("if"));
+  assert.ok(method.pseudocode.lines.some(line =>
+    line.offset === conditional.offset && /\bif\s*\(/.test(line.text)), name);
+  if (predicateNames.includes(name)) predicateOps.add(conditional.mnemonic);
+}
+assert.deepEqual(predicateOps, new Set(predicates.flatMap(op => ["if" + op, "if_icmp" + op])));
+
+const recoveredNames = [...Object.keys(goldens), ...structured];
+for (const name of recoveredNames) {
+  const method = methods.get(name);
   for (const line of method.pseudocode.lines) {
     const row = method.instructions.find(row => row.offset === line.offset);
+    assert.ok(row, name + " offset " + line.offset);
     assert.equal(line.operation, row.mnemonic);
     assert.equal(line.address, row.address);
     assert.equal(line.fileOffset, method.codeFileOffset + row.offset);
@@ -34,11 +55,24 @@ for (const [name, expected] of Object.entries(goldens)) {
 }
 assert.deepEqual(methods.get("addOne").pseudocode.lines.map(line => [line.offset, line.operation]),
   [[2, "iadd"], [3, "ireturn"]]);
-for (const [name, reason] of [["branch", /ifge/], ["handler", /handler/i], ["<init>", /constructor/i]]) {
+for (const [name, reason] of [["loop", /loop|forward branch target|backward/i], ["handler", /handler/i], ["<init>", /constructor/i]]) {
   const pseudo = methods.get(name).pseudocode;
   assert.equal(pseudo.status, "unavailable", name);
   assert.match(pseudo.reason, reason);
   assert.deepEqual(pseudo.lines, []);
+}
+
+// Both predecessors must agree on stack height and initialize every local read at the join.
+for (const [name, offset, replacement, reason] of [
+  ["branch", 9, 0x00, /stack heights/],        // nop omits the value from one arm
+  ["merge", 15, 0x57, /initialized integer local/], // pop discards the value for slot 2
+]) {
+  const changed = Buffer.from(bytes);
+  changed[methods.get(name).codeFileOffset + offset] = replacement;
+  const result = analyzeJVM(changed).functions.find(fn => fn.name === name).pseudocode;
+  assert.equal(result.status, "unavailable");
+  assert.match(result.reason, reason);
+  assert.deepEqual(result.lines, []);
 }
 
 // Replacing the unused local store with pop preserves the original observable exceptions.
@@ -54,7 +88,7 @@ if (jdk) {
   try {
     writeFileSync(join(dir, "IntegerMath.class"), bytes);
     const types = { I: "int", J: "long", D: "double", V: "void" };
-    const source = Object.keys(goldens).map(name => {
+    const source = recoveredNames.map(name => {
       const method = methods.get(name);
       const params = method.signature.parameters.map((type, i) => types[type] + " arg" + i);
       const body = method.pseudocode.lines.map(line => "    " + line.text).join("\n");
@@ -91,9 +125,8 @@ public class Compare {
     }
 }`);
     execFileSync(join(jdk, "bin/javac"), ["--release", "17", "-classpath", dir, "Compare.java", "Recovered.java"], { cwd: dir });
-    const names = Object.keys(goldens);
-    const count = execFileSync(join(jdk, "bin/java"), ["-cp", dir, "Compare", ...names], { encoding: "utf8" }).trim();
-    const expected = names.reduce((sum, name) => sum + (methods.get(name).signature.parameters.length === 2 ? 144 : 12), 0);
+    const count = execFileSync(join(jdk, "bin/java"), ["-cp", dir, "Compare", ...recoveredNames], { encoding: "utf8" }).trim();
+    const expected = recoveredNames.reduce((sum, name) => sum + (methods.get(name).signature.parameters.length === 2 ? 144 : 12), 0);
     assert.equal(Number(count), expected);
     console.log("JVM pseudocode differential comparisons:", count);
   } finally {

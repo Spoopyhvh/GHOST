@@ -17,7 +17,7 @@ const fieldConstantTags = new Map([
 const preview = (value) => value.slice(0, 256);
 const address = (n) => "0x" + n.toString(16);
 const unresolved = [
-  "JVM verifier, stack maps, class initialization, bootstrap methods and dynamic dispatch are unresolved. Pseudocode covers straight-line integer bytecode.",
+  "JVM verifier, stack maps, class initialization, bootstrap methods and dynamic dispatch are unresolved. Pseudocode covers straight-line integer bytecode and supported forward integer comparisons.",
   "Handler edges are conservative possibilities; static analysis does not determine the exceptions thrown or handler precedence.",
   "JAR containers, module resolution, and class loading are outside this class-file reader.",
 ];

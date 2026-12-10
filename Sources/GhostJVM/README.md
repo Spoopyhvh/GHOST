@@ -8,7 +8,7 @@ All parsing happens inside bounded byte readers. GhostJVM limits input to 2 MiB,
 
 GhostJVM performs structural inspection. An analyzed class can still fail the JVM verifier. Stack maps, bootstrap method interpretation, dynamic dispatch, class loading, and JVM execution are outside the subsystem's current coverage. Input class files pass only through the byte reader. The Node.js production module does not launch Java.
 
-Run `node tests/jvm.mjs` to compare the checked-in compiler fixtures against independent `javap` output. Set `GHOST_JDK17` to an installed JDK 17 or 21 directory containing `bin/javac` and `bin/javap` to compile the fixtures from Java 8 up to the installed compiler’s release, through Java 21. The live cases include code with over 256 local slots to check wide instruction operands. The fixtures are never run.
+Run `node tests/jvm.mjs` to compare the checked-in compiler fixtures against independent `javap` output. Set `GHOST_JDK17` to an installed JDK 17 or 21 directory containing `bin/javac` and `bin/javap` to compile the fixtures from Java 8 up to the installed compiler’s release, through Java 21. The live cases include code with over 256 local slots to check wide instruction operands. The reader tests inspect those fixtures with `javap`.
 
 Format references are the Java Virtual Machine Specification [class-file format](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-4.html) and [instruction set](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-6.html).
 
@@ -18,7 +18,11 @@ The `Record` class attribute supplies component names, erased types, descriptors
 
 Select **Pseudocode** on a class or JAR method, or read `language.functions[].pseudocode` in CLI output. For example, the two `adjust(int)` methods in `fixtures/jvm/example.jar` show `arg0 + 1` and `arg0 * 2`. Parameter names follow declaration order starting at `arg0`, including in methods compiled without debug information.
 
-The reader translates straight-line methods returning `int` or `void` that use integer constants, integer locals, increments, arithmetic, bitwise operations, shifts, and byte, char or short casts. Each emitted statement has its bytecode offset and its file offset within the class. Temporary variables preserve JVM evaluation order, including division before a later reassignment or discarded result. Methods with branches, exception handlers or other unsupported operations report a reason and an empty statement list.
+The reader translates methods returning `int` or `void` that use integer constants, integer locals, increments, arithmetic, bitwise operations, shifts, and byte, char or short casts. Each emitted statement has its bytecode offset and its file offset within the class. Temporary variables preserve JVM evaluation order, including division before a later reassignment or discarded result.
+
+A method with one forward integer comparison can produce `if`/`else` pseudocode. The comparison can use zero or a second integer. The two paths can return independently, or they can rejoin with a value for the next statement. For an example, open `divideOrDefault` in the sample JAR. It returns `-1` when the denominator is zero and divides on the other path. CLI and MCP report `structured` for these methods. Loops, exception handlers, and unsupported branch layouts report a reason and an empty statement list.
+
+Run `node tests/jvm-pseudocode.mjs` for the integer pseudocode tests. With `GHOST_JDK17` set, the test also compiles the recovered Java bodies and compares their return values and exceptions with the original test methods.
 
 ## JAR inspection
 

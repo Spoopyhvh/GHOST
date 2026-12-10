@@ -65,6 +65,8 @@ try {
       assert.equal(last.next, null);
     }
     if (name === "jvm") {
+      const table = cli.language.functions.flatMap(fn => fn.instructions).find(op => op.mnemonic === "tableswitch");
+      assert.equal(table.operandText, table.targets.map(t => (t.match ?? "default") + " → " + t.target).join(", "));
       const fields = await call("get_records", { project, view: "fields", limit: 1 });
       assert.deepEqual(fields.items, cli.language.fields.slice(0, 1));
       assert.equal(fields.total, cli.language.fields.length);
@@ -79,8 +81,8 @@ try {
     assert.deepEqual(readFileSync(fixture), original);
   }
   const jarFile = "fixtures/jvm/example.jar";
-  const jarInfo = JSON.parse(execFileSync(join(bin, "GhostCLI"), [jarFile], { env })).language.info;
-  assert.equal(jarInfo.decodedClasses, 2);
+  const jar = JSON.parse(execFileSync(join(bin, "GhostCLI"), [jarFile], { env })).language;
+  assert.equal(jar.info.decodedClasses, 2);
   const archive = admin("save", jarFile);
   await call("list_functions", { project: archive, query: "adjust" }, false);
   admin("grant", archive);
@@ -110,6 +112,14 @@ try {
     assert.equal(last.items[0].text, "return v0;");
     assert.equal(last.next, null);
   }
+  const divided = jar.functions.find(fn => fn.name === "divideOrDefault");
+  assert.equal(divided.pseudocode.status, "structured");
+  assert(divided.pseudocode.lines.some(line => line.operation === "ifne" && /\bif\s*\(/.test(line.text)));
+  assert(divided.pseudocode.lines.some(line => line.operation === "idiv" && line.text.includes("/")));
+  const branchPage = await call("get_records", { project: archive, view: "pseudocode", functionId: divided.id });
+  assert.equal(branchPage.status, "structured");
+  assert.equal(branchPage.memberPath, divided.memberPath);
+  assert.deepEqual(branchPage.items, divided.pseudocode.lines);
   await call("get_records", { ...args, view: "pseudocode", classId: other.classId }, false);
   await call("get_records", { ...args, classId: other.classId }, false);
   admin("revoke", archive);

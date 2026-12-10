@@ -168,7 +168,9 @@ struct LanguageWorkspace: View {
               }
               ForEach(selectedFunction?.instructions ?? []) { op in
                 let prefix = snapshot.info.kind == "jar" ? "class +" : "file +"
-                let location = op.fileOffset.map { prefix + String($0) }
+                let isJava = snapshot.info.kind == "jvm" || snapshot.info.kind == "jar"
+                let methodOffset = isJava ? "code +\(op.offset)   " : ""
+                let location = op.fileOffset.map { methodOffset + prefix + String($0) }
                   ?? (snapshot.info.kind == "wasm" ? "file +\(op.offset)" : "code +\(op.offset)")
                 Text(verbatim: "\(op.index)   \(location)   \(op.mnemonic)" + (op.operandText.map { " " + $0 } ?? ""))
               }

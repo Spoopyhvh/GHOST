@@ -37,14 +37,6 @@ export async function analyzeJar(bytes) {
         const data = await buffer(await zip.openReadStreamPromise(entry));
         if (crc32(data) !== entry.crc32) throw Error("Class CRC-32 mismatch");
         const cls = analyzeJVM(data);
-        for (const fn of cls.functions) {
-          for (const op of fn.instructions) {
-            if (op.targets) {
-              op.operandText = op.targets.map(t => op.targets.length === 1 ? String(t.target)
-                : (t.match ?? "default") + " → " + t.target).join(", ");
-            } else if (op.operands.length) op.operandText = op.operands.join(", ");
-          }
-        }
         const methods = cls.functions.map((fn, i) => ({
           ...fn, id: "f" + (functions.length + i), classId: member.id,
           owner: cls.info.name, memberPath: member.path,

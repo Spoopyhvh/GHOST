@@ -122,6 +122,13 @@ function readOne(reader, pool, localCount, budget, rows) {
   }
   if (["jsr", "jsr_w", "ret", "ret_w"].includes(row.mnemonic))
     reader.fail("contains obsolete subroutine instructions outside the supported versions");
+  if (row.targets) {
+    const isSwitch = mnemonic === "lookupswitch" || mnemonic === "tableswitch";
+    row.operandText = row.targets.map(({ match, target }) =>
+      isSwitch ? (match ?? "default") + " → " + target : String(target)).join(", ");
+  } else if (row.operands.length) {
+    row.operandText = row.operands.join(", ");
+  }
   row.size = reader.offset - offset;
   return row;
 }

@@ -15,7 +15,7 @@ for (const fn of methods) {
   const direct = analyzeJVM(member);
   assert.equal(fn.owner, direct.info.name);
   const original = direct.functions.find(method => method.name === "adjust");
-  assert.deepEqual(fn.instructions.map(({ operandText, ...op }) => op), original.instructions);
+  assert.deepEqual(fn.instructions, original.instructions);
   assert.deepEqual(fn.pseudocode, original.pseudocode);
   assert.equal(fn.pseudocode.status, "straight-line");
   assert.equal(member[fn.instructions[2].fileOffset], fn.instructions[2].opcode);
