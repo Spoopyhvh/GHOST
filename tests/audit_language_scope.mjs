@@ -124,6 +124,32 @@ try {
     const guard = text("guarded");
     assert.match(guard, /return v\d+[\s\S]*i32\.div_s[\s\S]*return v\d+/);
   });
+  check("GhostCLI reconstructs every arm of an optimized C switch", () => {
+    const source = join(directory, "dispatch.c");
+    const object = join(directory, "dispatch.o");
+    writeFileSync(source, [
+      '__attribute__((export_name("choose"))) unsigned choose(unsigned k, unsigned n) {',
+      '  switch (k) {',
+      '    case 0: return n * 3;',
+      '    case 1: return n >> 3;',
+      '    case 2: return n ^ 17;',
+      '    case 3: return n - 9;',
+      '    case 4: return n / 7;',
+      '    case 5: return n & 15;',
+      '    default: return n + 11;',
+      '  }',
+      '}',
+    ].join("\n"));
+    execFileSync("/usr/bin/clang", ["--target=wasm32", "-O2", "-c", source, "-o", object]);
+    const fn = report(object, "wasm").functions.find(row => row.name === "choose");
+    const dispatch = fn.instructions.find(row => row.mnemonic === "br_table");
+    assert(dispatch, "expected clang to emit a branch table");
+    assert.equal(fn.pseudocode.status, "structured");
+    const selection = fn.pseudocode.lines.filter(row => row.offset === dispatch.offset);
+    const cases = selection.flatMap(row => [...row.text.matchAll(/\bcase (\d+):/g)].map(match => Number(match[1])));
+    assert.deepEqual(cases.sort((a, b) => a - b), [0, 1, 2, 3, 4, 5]);
+    assert(selection.some(row => row.text.trim() === "default:"));
+  });
   // Authored, import-free Wasm bytecode for a function returning i32.
   const build = terminal => Buffer.from([
     0,97,115,109,1,0,0,0, 1,5,1,0x60,0,1,0x7f, 3,2,1,0,

@@ -27,6 +27,26 @@ export function liftFunction(fn) {
     const values = stack.slice(start).map(slot => slot.name);
     return values.length ? "return " + values.join(", ") : "return";
   }
+  function targetTypes(target) {
+    if (!target) return signature.results;
+    return target.kind !== "loop" && target.result ? [target.result.type] : [];
+  }
+  function renderTransfer(target, line, depth) {
+    if (!target) {
+      line(returnText(), depth);
+      return;
+    }
+    if (!target.label) {
+      target.label = "L" + target.header.offset;
+      target.header.text = target.header.text.replace(/^( *)/, "$1" + target.label + ": ");
+    }
+    if (target.kind === "loop") {
+      line("continue " + target.label, depth);
+    } else {
+      if (target.result) line(target.result.name + " = " + stack.at(-1).name, depth);
+      line("break " + target.label, depth);
+    }
+  }
   for (const instruction of fn.instructions) {
     const { address, offset, mnemonic, operands } = instruction;
     const reachable = fn.cfg.nodes[instruction.index].reachable;
@@ -90,32 +110,49 @@ export function liftFunction(fn) {
       const conditional = mnemonic === "br_if";
       if (conditional && !validInputs(["i32"])) return empty;
       const condition = conditional ? stack.pop() : null;
-      const depth = frames.length + (conditional ? 1 : 0);
-      if (conditional) line("if (" + condition.name + " != 0) {");
       // The decoder checks label depths. Depth equal to the number of open
       // frames names the function itself, whose label accepts its return tuple.
       const target = mnemonic === "return" ? null : frames.at(-1 - operands[0]);
-      if (!target) {
-        if (!validInputs(signature.results)) return empty;
-        line(returnText(), depth);
-      } else {
-        if (!target.label) {
-          target.label = "L" + target.header.offset;
-          target.header.text = target.header.text.replace(/^( *)/, "$1" + target.label + ": ");
-        }
-        const isLoop = target.kind === "loop";
-        if (!isLoop && target.result) {
-          if (!validInputs([target.result.type])) return empty;
-          line(target.result.name + " = " + stack.at(-1).name, depth);
-        }
-        line((isLoop ? "continue " : "break ") + target.label, depth);
-      }
+      if (!validInputs(targetTypes(target))) return empty;
+      if (conditional) line("if (" + condition.name + " != 0) {");
+      renderTransfer(target, line, frames.length + (conditional ? 1 : 0));
       if (conditional) line("}");
       else {
         terminated = true;
         stack = [];
       }
       if (mnemonic !== "return") structured = true;
+    } else if (mnemonic === "br_table") {
+      if (!validInputs(["i32"])) return empty;
+      const selector = stack.pop().name;
+      const [depths, defaultDepth] = operands;
+      const groups = new Map();
+      depths.forEach((depth, arm) => {
+        if (!groups.has(depth)) groups.set(depth, []);
+        groups.get(depth).push(arm);
+      });
+      const defaultArms = groups.get(defaultDepth) ?? [];
+      groups.delete(defaultDepth);
+      groups.set(defaultDepth, defaultArms);
+
+      const types = targetTypes(frames.at(-1 - defaultDepth));
+      if (!validInputs(types)) return empty;
+      for (const depth of groups.keys()) {
+        const armTypes = targetTypes(frames.at(-1 - depth));
+        if (armTypes.length !== types.length || armTypes.some((type, i) => type !== types[i]))
+          return empty;
+      }
+
+      line("switch (" + selector + " >>> 0) {");
+      for (const [depth, arms] of groups) {
+        for (const arm of arms) line("case " + arm + ":", frames.length + 1);
+        if (depth === defaultDepth) line("default:", frames.length + 1);
+        renderTransfer(frames.at(-1 - depth), line, frames.length + 2);
+      }
+      line("}");
+      terminated = true;
+      stack = [];
+      structured = true;
     } else if (mnemonic === "nop") continue;
     else if (mnemonic === "local.get")
       push(locals[operands[0]], "local[" + operands[0] + "]");

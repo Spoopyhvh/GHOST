@@ -123,10 +123,10 @@ const choiceModule = (ops) => module(
   section(10, [1, ...body([...ops, 0x0b])]),
 );
 const getArg = [0x20, 0], small = (n) => [0x41, n];
-function verifyChoice(ops, expected, status) {
+function verifyChoice(ops, expected, status, inputs = [0, 1, -1]) {
   const bytes = choiceModule(ops);
   const { f } = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
-  assert.deepEqual([0, 1, -1].map(x => f(x)), expected);
+  assert.deepEqual(inputs.map(x => f(x)), expected);
   const fn = analyzeWasm(bytes).functions[0];
   assert.equal(fn.pseudocode.status, status);
   for (const line of fn.pseudocode.lines) {
@@ -145,7 +145,7 @@ function verifyChoice(ops, expected, status) {
     const: x => x | 0, add: (a, b) => (a + b) | 0, sub: (a, b) => (a - b) | 0,
     eq: (a, b) => Number(a === b), and: (a, b) => a & b,
   };
-  for (const x of [0, 1, -1])
+  for (const x of inputs)
     assert.equal(run.runInNewContext({ local: [x], i32 }, { timeout: 250 }), f(x));
   return lines;
 }
@@ -212,6 +212,47 @@ const nestedExit = [...getArg, 0x04, 0x7f, 0x02, 0x40, ...small(4), 0x0c, 1,
   0x0b, 0x00, 0x05, ...small(2), 0x0b];
 verifyChoice(nestedExit, [2, 4, 4], "structured");
 
+// Cases 0 and 2 leave the inner block, case 1 leaves the outer block, and
+// case 3 and default return directly. Each target receives the same i32.
+const tableValue = [
+  0x02, 0x7f, 0x02, 0x7f, ...small(10), ...getArg, 0x0e, 4, 0, 1, 0, 2, 2,
+  0x0b, ...small(1), 0x6a, 0x0b, ...small(2), 0x6a,
+];
+const tableText = verifyChoice(tableValue, [13, 12, 13, 10, 10, 10], "structured",
+  [0, 1, 2, 3, 4, -1]).join("\n");
+assert.match(tableText, /switch \(v\d+ >>> 0\) \{/);
+assert.match(tableText, /case 0:\n\s*case 2:/);
+assert.match(tableText, /case 3:\n\s*default:/);
+
+const tableFn = analyzeWasm(choiceModule(tableValue)).functions[0];
+const tableInstruction = tableFn.instructions.find(row => row.mnemonic === "br_table");
+const tableEdges = tableFn.cfg.edges.filter(row => row.from === tableInstruction.address);
+assert.deepEqual(tableEdges.map(row => [row.kind, row.arm]), [
+  ["branch-table", 0], ["branch-table", 1], ["branch-table", 2],
+  ["branch-table", 3], ["branch-table", "default"],
+]);
+assert.equal(tableEdges[0].to, tableEdges[2].to);
+assert.notEqual(tableEdges[0].to, tableEdges[1].to);
+assert.equal(tableEdges[3].to, "exit");
+assert.equal(tableEdges[4].to, "exit");
+for (const row of tableFn.pseudocode.lines.filter(row => /^\s*(switch|case|default)\b/.test(row.text)))
+  assert.equal(row.offset, tableInstruction.offset);
+
+const emptyTable = [...small(7), ...getArg, 0x0e, 0, 0];
+const emptyTableLines = verifyChoice(emptyTable, [7, 7, 7], "structured");
+assert(emptyTableLines.some(line => line.trim() === "default:"));
+assert(emptyTableLines.every(line => !line.trim().startsWith("case ")));
+
+// Decrement a positive local until case 0 exits. The default keeps looping.
+const tableLoop = [
+  ...getArg, ...small(3), 0x71, ...small(1), 0x6a, 0x21, 0,
+  0x02, 0x40, 0x03, 0x40, ...getArg, ...small(1), 0x6b, 0x22, 0,
+  0x0e, 1, 1, 0, 0x0b, 0x0b, ...getArg,
+];
+const tableLoopLines = verifyChoice(tableLoop, [0, 0, 0], "structured");
+assert(tableLoopLines.some(line => /continue L\d+/.test(line)));
+assert(tableLoopLines.some(line => /break L\d+/.test(line)));
+
 const trappingGuard = choiceModule([...getArg, 0x04, 0x40, 0x00, 0x0b, ...small(4)]);
 const trapExport = new WebAssembly.Instance(new WebAssembly.Module(trappingGuard)).exports.f;
 assert.equal(trapExport(0), 4);
@@ -235,6 +276,11 @@ for (const ops of [
   [...small(6), ...getArg, 0x04, 0x40, 0x1a, ...small(6), 0x0b], // Pops below arm base.
   [...small(6), ...small(7), 0x42, 1, 0x1b], // Non-i32 condition.
   [...small(6), ...small(7), ...getArg, 0x1c, 1, 0x7e], // Wrong select annotation.
+  [0x0e, 0, 0], // Missing table selector.
+  [...small(7), 0x42, 1, 0x0e, 0, 0], // Non-i32 table selector.
+  [...getArg, 0x0e, 0, 0], // Missing branch-table result value.
+  [0x02, 0x40, ...small(7), ...getArg, 0x0e, 1, 0, 1, 0x0b, ...small(9)], // Targets disagree on arity.
+  [0x02, 0x7e, 0x42, 7, ...getArg, 0x0e, 1, 0, 1, 0x0b, 0xa7], // Targets disagree on result type.
 ]) {
   const bytes = choiceModule(ops);
   assert.equal(WebAssembly.validate(bytes), false);
@@ -395,5 +441,5 @@ try {
   rmSync(directory, { recursive: true, force: true });
 }
 console.log(
-  `Passed Wasm metadata, structured CFG, branch and loop pseudocode/runtime comparisons, typed stack effects, exact i64, bounded partial decoding, ${fixture.length + 1} truncations, ${settled} mutations and two LLVM disassembly comparisons`,
+  `Passed Wasm metadata, structured CFG, branch, switch and loop pseudocode/runtime comparisons, typed stack effects, exact i64, bounded partial decoding, ${fixture.length + 1} truncations, ${settled} mutations and two LLVM disassembly comparisons`,
 );
