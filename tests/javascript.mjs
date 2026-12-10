@@ -36,7 +36,7 @@ const dynamic = analyzeJavaScript(Buffer.from("let a=1; eval('a'); a;"));
 assert.equal(dynamic.info.status, "partial");
 assert(dynamic.references.every((row) => row.binding === null));
 assert.throws(() => analyzeJavaScript(Buffer.from("const =")));
-assert.throws(() => analyzeJavaScript(Buffer.from([255, 254])));
+assert.throws(() => analyzeJavaScript(Buffer.from([255, 254])), /not valid UTF-8/);
 assert.throws(() => analyzeJavaScript(Buffer.alloc(262145, 32)));
 for (let i = 0; i < 96; i++) {
   const changed = Buffer.from(text);
@@ -45,7 +45,7 @@ for (let i = 0; i < 96; i++) {
     const result = analyzeJavaScript(changed);
     assert(result.ast.length <= 8192);
   } catch (error) {
-    assert(error instanceof SyntaxError || error instanceof TypeError, error);
+    assert(error instanceof SyntaxError || /not valid UTF-8/.test(error.message), error);
   }
 }
 console.log(

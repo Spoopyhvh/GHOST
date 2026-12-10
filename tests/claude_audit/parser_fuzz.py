@@ -6,8 +6,9 @@ wall-clock duration using a seeded RNG. A finding is any sanitizer report,
 signal, unexpected exit code, or a run exceeding the per-input deadline.
 Minimized reproducers are written to --findings.
 
-Usage: parser_fuzz.py --cli build/claude-asan/GhostCLI --seconds 600 \
-         --findings fixtures/claude_audit/fuzz [--seed N] [--jobs 8]
+Usage: parser_fuzz.py --cli build/sanitized/GhostCLI --seconds 600 \
+         --findings build/native-fuzz-findings [--seed N] [--jobs 8] [--languages]
+Build the sanitized GhostCLI with scripts/sanitize.sh.
 """
 import argparse
 import glob
@@ -28,12 +29,16 @@ INTERESTING32 = [0, 1, 0x7f, 0x80, 0xff, 0x100, 0x7fff, 0x8000, 0xffff, 0x10000,
                  0x7fffffff, 0x80000000, 0xfffffffe, 0xffffffff]
 
 
-def seeds():
+def seeds(languages=False):
     out = []
-    for pattern, mode in [("fixtures/branches-arm64", None), ("fixtures/branches-x64", None),
-                          ("fixtures/branches-fat", None), ("fixtures/joins-*.o", None),
-                          ("fixtures/lua-bytecode/*.luac", "lua"), ("fixtures/jvm/*.class", "jvm"),
-                          ("fixtures/python/*.pyc", "python"), ("fixtures/*.wasm", "wasm")]:
+    patterns = [("fixtures/branches-arm64", None), ("fixtures/branches-x64", None),
+                ("fixtures/branches-fat", None), ("fixtures/joins-*.o", None)]
+    # The language readers are JavaScript. tests/fuzz_readers.mjs fuzzes them in
+    # process, where an internal fault is distinguishable from a rejection.
+    if languages:
+        patterns += [("fixtures/lua-bytecode/*.luac", "lua"), ("fixtures/jvm/*.class", "jvm"),
+                     ("fixtures/python/*.pyc", "python"), ("fixtures/wasm/*.wasm", "wasm")]
+    for pattern, mode in patterns:
         for path in sorted(glob.glob(str(ROOT / pattern))):
             out.append((Path(path).name, Path(path).read_bytes(), mode))
     # Generated ELF and PE seeds from the existing fixture writers, if present.
@@ -123,7 +128,9 @@ def minimize(cli, data, mode, kind, timeout):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cli", default=str(ROOT / "build/claude-asan/GhostCLI"))
+    ap.add_argument("--cli", default=str(ROOT / "build/sanitized/GhostCLI"))
+    ap.add_argument("--languages", action="store_true",
+                    help="also mutate language seeds through --lang-cli (process-level outcomes only)")
     ap.add_argument("--lang-cli", default=str(ROOT / "dist/GhostCLI"),
                     help="GhostCLI with sibling language launchers (JS parsers are not sanitized)")
     ap.add_argument("--seconds", type=int, default=300)
@@ -133,7 +140,7 @@ def main():
     ap.add_argument("--findings", default=str(ROOT / "fixtures/claude_audit/fuzz"))
     ap.add_argument("--out")
     a = ap.parse_args()
-    corpus = seeds()
+    corpus = seeds(a.languages)
     rng = random.Random(a.seed)
     stats = {"seed": hex(a.seed), "cli": a.cli, "seeds": [n for n, _, _ in corpus], "executions": 0,
              "outcomes": {}, "perSeed": {}, "findings": [], "slowest": 0.0}

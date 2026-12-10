@@ -100,7 +100,12 @@ function propertyName(node, parent, role) {
 export function analyzeJavaScript(bytes) {
   if (!bytes.length || bytes.length > fileLimit)
     throw Error("Expected up to 256 KiB of JavaScript");
-  const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  let source;
+  try {
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw Error("JavaScript source is not valid UTF-8");
+  }
   const { tree, sourceType } = parse(source);
   const functions = [],
     scopes = [],

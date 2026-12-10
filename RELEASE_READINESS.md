@@ -40,9 +40,12 @@ The audit found one critical defect (CA-01, a false equivalence certificate) and
 
 ```sh
 scripts/build.sh
+scripts/sanitize.sh   # ASan+UBSan GhostCLI; the gate skips native fuzzing if it is stale
 GHOST_LUA_COMPILERS=/path/to/lua-trees GHOST_TEST_EMULATION_LAB=1 \
   GHOST_BASELINE_ROOT=/path/to/built-8.1 GHOST_AUDIT_FUZZ_SECONDS=120 scripts/test.sh
 ```
+
+The gate always runs `tests/fuzz_readers.mjs`, which mutates every language reader in process and replays `fixtures/fuzz/`, and runs native fuzzing under sanitizers for `GHOST_AUDIT_FUZZ_SECONDS` (default 60). Raise `GHOST_FUZZ_ITERATIONS` (default 20000) for a deeper language pass. Add each fixed finding's reproducer to `fixtures/fuzz/<reader>/`.
 
 # Operation Ascension release gate
 

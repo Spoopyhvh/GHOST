@@ -78,6 +78,9 @@ node tests/python.mjs
 node tests/jvm.mjs
 node tests/jvm-pseudocode.mjs
 node tests/jar.mjs
+# Seeded in-process mutation of every language reader, including the
+# fixtures/fuzz regression inputs. Raise GHOST_FUZZ_ITERATIONS for depth.
+node tests/fuzz_readers.mjs
 node tests/knowledge.mjs
 node tests/program.mjs
 node tests/program-cli.mjs
@@ -141,9 +144,14 @@ fi
 if [ -n "${GHOST_BASELINE_ROOT:-}" ]; then
   node tests/claude_audit/legacy_store_migration.mjs
 fi
-if [ -n "${GHOST_AUDIT_FUZZ_SECONDS:-}" ]; then
-  python3 tests/claude_audit/parser_fuzz.py --seconds "$GHOST_AUDIT_FUZZ_SECONDS" \
-    --cli build/claude-asan/GhostCLI --findings build/claude-fuzz-findings
+# Native readers under ASan and UBSan. A sanitized build older than the native
+# sources would fuzz code that no longer ships, so it is skipped, not trusted.
+sanitized=build/sanitized/GhostCLI
+if [ -x "$sanitized" ] && [ -z "$(find Sources/GhostCore Sources/GhostCLI CMakeLists.txt -newer "$sanitized" -print -quit)" ]; then
+  python3 tests/claude_audit/parser_fuzz.py --seconds "${GHOST_AUDIT_FUZZ_SECONDS:-60}" \
+    --cli "$sanitized" --findings build/native-fuzz-findings
+else
+  echo "Skipped native ASan fuzzing: $sanitized is missing or older than the native sources (run scripts/sanitize.sh)"
 fi
 # GHOST 9.2 Operation Efficiency (tests/efficiency): compound tools, profiles,
 # cache, references and batching. Results land in dist/v92.

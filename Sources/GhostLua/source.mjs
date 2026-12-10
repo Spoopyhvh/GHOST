@@ -14,10 +14,12 @@ const tokenNames = new Map(
 );
 const display = (bytes) => Buffer.from(bytes, "latin1").toString("utf8");
 
-// luaparse 0.3.1 reports an invalid character through its parser lookahead.
-// Wait-mode lexing has no lookahead, so the report itself fails with a
-// TypeError. Rebuild the SyntaxError at the first character luaparse would
-// read after the previous token, its whitespace and its comments.
+// luaparse 0.3.1 reports an invalid character through its parser lookahead,
+// which is module state. Wait-mode lexing has no lookahead of its own: on a
+// fresh module the report fails with a TypeError, and after any earlier parse
+// it names a stale token from that parse. Rebuild the SyntaxError at the first
+// character luaparse would read after the previous token, its whitespace and
+// its comments, so the diagnostic depends only on this source.
 function invalidSymbol(source, from) {
   let index = from;
   for (;;) {
@@ -58,7 +60,9 @@ function lexer(source, dialect, tokens) {
     try {
       return iterator.lex();
     } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
+      const invalid = error instanceof TypeError ||
+        (error instanceof SyntaxError && /^\[\d+:\d+\] unexpected symbol '[\s\S]' near /.test(error.message));
+      if (!invalid) throw error;
       throw invalidSymbol(source, lexemes.at(-1)?.range[1] ?? 0);
     }
   };

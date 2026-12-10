@@ -181,6 +181,11 @@ for (const [text, line, column] of [
   );
   assert.match(report.diagnostics[0].message, /unexpected symbol/);
 }
+// luaparse keeps its lookahead between parses. A diagnostic must not name a
+// token from an earlier, unrelated source.
+const invalidReport = JSON.stringify(parse("x = 1 @"));
+parse("local unrelated_name = 42");
+assert.equal(JSON.stringify(parse("x = 1 @")), invalidReport);
 const extended = parse("local caf\xe9 = 1\nreturn caf\xe9");
 assert.equal(extended.info.status, "parsed");
 assert.equal(extended.info.parserDialect, "LuaJIT");
