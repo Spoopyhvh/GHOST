@@ -97,6 +97,33 @@ try {
     assert.match(choice.text, / = \(v\d+ != 0\) \? v\d+ : v\d+$/);
     assert.equal(fn.pseudocode.lines.at(-1).text, "return " + choice.text.split(" ")[0]);
   });
+  check("GhostCLI recovers optimized C guard returns and loop backedges", () => {
+    const source = join(directory, "digits.c");
+    const object = join(directory, "digits.o");
+    writeFileSync(source, [
+      '__attribute__((export_name("digits"))) unsigned digits(unsigned n) {',
+      '  unsigned sum = 0;',
+      '  while (n) { sum += n % 10; n /= 10; }',
+      '  return sum;',
+      '}',
+      '__attribute__((export_name("guarded"))) int guarded(int n, int d) {',
+      '  if (!d) return 42;',
+      '  return n / d;',
+      '}',
+    ].join("\n"));
+    execFileSync("/usr/bin/clang", ["--target=wasm32", "-O2", "-c", source, "-o", object]);
+    const functions = report(object, "wasm").functions;
+    const text = name => {
+      const fn = functions.find(row => row.name === name);
+      assert.equal(fn.pseudocode.status, "structured");
+      return fn.pseudocode.lines.map(line => line.text).join("\n");
+    };
+    const loop = text("digits");
+    assert.match(loop, /(L\d+): while \(true\) \{[\s\S]*continue \1\b/);
+    assert.match(loop, /i32\.div_u/);
+    const guard = text("guarded");
+    assert.match(guard, /return v\d+[\s\S]*i32\.div_s[\s\S]*return v\d+/);
+  });
   // Authored, import-free Wasm bytecode for a function returning i32.
   const build = terminal => Buffer.from([
     0,97,115,109,1,0,0,0, 1,5,1,0x60,0,1,0x7f, 3,2,1,0,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { Script } from "node:vm";
 import { join } from "node:path";
 import { analyzeWasm, isWasm } from "../Sources/GhostWASM/analyze.mjs";
 
@@ -133,7 +134,20 @@ function verifyChoice(ops, expected, status) {
     assert.equal(line.operation, instruction.mnemonic);
     assert.equal(line.address, instruction.address);
   }
-  return fn.pseudocode.lines.map(row => row.text);
+  const lines = fn.pseudocode.lines.map(row => row.text);
+  // Execute only the scalar pseudocode for the fixed, authored fixtures passed
+  // to this helper. Independent i32 operators plus a timeout catch wrong
+  // branch destinations, reversed conditions and nonterminating output.
+  const source = lines.join("\n");
+  const locals = [...new Set(source.match(/\bv\d+\b/g))].join(", ");
+  const run = new Script('(function () { "use strict"; let ' + locals + ";\n" + source + "\n})()");
+  const i32 = {
+    const: x => x | 0, add: (a, b) => (a + b) | 0, sub: (a, b) => (a - b) | 0,
+    eq: (a, b) => Number(a === b), and: (a, b) => a & b,
+  };
+  for (const x of [0, 1, -1])
+    assert.equal(run.runInNewContext({ local: [x], i32 }, { timeout: 250 }), f(x));
+  return lines;
 }
 
 // Keep 2 on the outer stack while an if expression produces a second addend.
@@ -159,7 +173,63 @@ for (const select of [[0x1b], [0x1c, 1, 0x7f]]) {
   const ops = [...small(7), ...small(3), ...getArg, ...select];
   assert(verifyChoice(ops, [3, 7, 7], "straight-line").includes("v3 = (v2 != 0) ? v0 : v1"));
 }
+// The returning arm must never assign to the result used by the surviving arm.
+const early = [...getArg, 0x04, 0x7f, ...small(9), 0x0f, 0x05, ...small(3), 0x0b, ...small(1), 0x6a];
+assert.deepEqual(verifyChoice(early, [4, 9, 9], "structured"), [
+  "v0 = local[0]", "if (v0 != 0) {", "  v2 = i32.const(9)", "  return v2",
+  "} else {", "  v3 = i32.const(3)", "  v1 = v3", "}", "v4 = i32.const(1)",
+  "v5 = i32.add(v1, v4)", "return v5",
+]);
+const bothReturn = [...getArg, 0x04, 0x7f, ...small(9), 0x0f, 0x05, ...small(3), 0x0f, 0x0b];
+assert.deepEqual(verifyChoice(bothReturn, [3, 9, 9], "structured").slice(-3),
+  ["  v3 = i32.const(3)", "  return v3", "}"]);
+
+// A taken br_if transports 6 to the block exit. Fall-through retains it for addition.
+const blockValue = [0x02, 0x7f, ...small(6), ...getArg, 0x0d, 0, ...small(1), 0x6a, 0x0b];
+const blockLines = verifyChoice(blockValue, [7, 6, 6], "structured");
+assert.match(blockLines.join("\n"), /if \(v2 != 0\) \{\n    v0 = v1\n    break (L\d+)/);
+assert.equal(blockLines.at(-1), "return v0");
+
+// Branching to the outermost (function) label returns its signature tuple.
+const functionExit = [...small(5), ...getArg, 0x0d, 0, ...small(1), 0x6a];
+assert(verifyChoice(functionExit, [6, 5, 5], "structured").includes("  return v0"));
+// Count down from the low two bits. Zero exits the outer block, and the
+// unconditional loop branch must re-read the updated local on the next pass.
+const countdown = [
+  ...getArg, ...small(3), 0x71, 0x21, 0, 0x02, 0x40, 0x03, 0x40,
+  ...getArg, ...small(0), 0x46, 0x0d, 1, ...getArg, ...small(1), 0x6b, 0x21, 0,
+  0x0c, 0, 0x0b, 0x0b, ...getArg,
+];
+const loopLines = verifyChoice(countdown, [0, 0, 0], "structured");
+assert(loopLines.some(line => /continue L\d+/.test(line)));
+assert(loopLines.some(line => /break L\d+/.test(line)));
+
+// A normal loop end exits, and its value flows into the surrounding expression.
+const onePass = [0x03, 0x7f, ...getArg, 0x0b, ...small(1), 0x6a];
+verifyChoice(onePass, [1, 2, 0], "structured");
+// Jump out of an if from inside a nested block, carrying its result.
+const nestedExit = [...getArg, 0x04, 0x7f, 0x02, 0x40, ...small(4), 0x0c, 1,
+  0x0b, 0x00, 0x05, ...small(2), 0x0b];
+verifyChoice(nestedExit, [2, 4, 4], "structured");
+
+const trappingGuard = choiceModule([...getArg, 0x04, 0x40, 0x00, 0x0b, ...small(4)]);
+const trapExport = new WebAssembly.Instance(new WebAssembly.Module(trappingGuard)).exports.f;
+assert.equal(trapExport(0), 4);
+assert.throws(() => trapExport(1), WebAssembly.RuntimeError);
+assert.deepEqual(analyzeWasm(trappingGuard).functions[0].pseudocode.lines.map(row => row.text), [
+  "v0 = local[0]", "if (v0 != 0) {", "  trap()", "}", "v1 = i32.const(4)", "return v1",
+]);
+
+// A function-label branch carries *all* results, in declaration order.
+const pair = module(section(1, [1, 0x60, 0, 2, 0x7f, 0x7e]), section(3, [1, 0]),
+  section(7, [1, ...str("f"), 0, 0]),
+  section(10, [1, ...body([...small(7), 0x42, 3, 0x0c, 0, 0x0b])]));
+assert.deepEqual(new WebAssembly.Instance(new WebAssembly.Module(pair)).exports.f(), [7, 3n]);
+assert.equal(analyzeWasm(pair).functions[0].pseudocode.lines.at(-1).text, "return v0, v1");
 for (const ops of [
+  [...getArg, 0x04, 0x40, 0x0f, 0x0b, ...small(1)], // Return has no i32 in the arm.
+  [...getArg, 0x04, 0x40, ...small(1), 0x0f, 0x05, ...small(2), 0x0f, 0x0b], // Root lacks its declared result.
+  [0x02, 0x7f, 0x42, 1, 0x0c, 0, 0x0b], // Wrong branch value type.
   [...getArg, 0x04, 0x7f, ...small(1), 0x0b], // Missing result on the false path.
   [...getArg, 0x04, 0x7f, ...small(1), 0x05, 0x42, 1, 0x0b], // Wrong arm type.
   [...small(6), ...getArg, 0x04, 0x40, 0x1a, ...small(6), 0x0b], // Pops below arm base.
@@ -325,5 +395,5 @@ try {
   rmSync(directory, { recursive: true, force: true });
 }
 console.log(
-  `Passed Wasm section/import/export metadata, structured CFG, stack effects, exact i64, bounded partial decoding, ${fixture.length + 1} truncations, ${settled} mutations and two LLVM disassembly comparisons`,
+  `Passed Wasm metadata, structured CFG, branch and loop pseudocode/runtime comparisons, typed stack effects, exact i64, bounded partial decoding, ${fixture.length + 1} truncations, ${settled} mutations and two LLVM disassembly comparisons`,
 );
