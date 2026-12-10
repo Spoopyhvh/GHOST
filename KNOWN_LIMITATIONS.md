@@ -1,3 +1,20 @@
+# 9.2 additions (Operation Efficiency)
+
+- **Engineering Preview.** Ad hoc signed, not notarized, no Developer ID. Gatekeeper rejects the bundle on other Macs unless the user overrides it.
+- **Compact profile is opt-in per client.** Servers started without `--profile` use the stored default, initially `full`, for compatibility with existing clients. The bundled Codex example and the skill use `compact`.
+- **Profile changes apply to new servers only.** A running server keeps the catalog its client discovered.
+- **Model token usage is not visible to GHOST.** The Efficiency workspace shows measured bytes and estimated tokens (bytes ÷ 4). Real model tokens were measured only through `codex exec --json` in the benchmark harness. Subscription usage is not measured.
+- **Codex discovers tools by listing them.** In the installed Codex (code mode), the model listed the catalog in every session even with the skill available, and the skill was listed but never opened in the short benchmark tasks. Compact reduces the listing (8,463 vs 41,631 bytes in context). It does not remove it.
+- **Brief budget versus many targets.** `ghost_analyze` with 8 functions at `brief` keeps every function's essential fields and can exceed 4,000 bytes; the result says `truncated` and carries omission references. Budgets are engineering targets, not caps on essential findings.
+- **Search scope.** `ghost_search` without a project searches the first 32 approved projects (sorted by ID) and says so. Constant search covers decoded immediates, excluding memory displacements.
+- **Heuristic data trace.** For partial functions (no SSA model), `ghost_trace scope:"data"` follows decoded register reads and writes in linear address order. It ignores control flow, memory and calls and is labeled heuristic.
+- **Investigation state is read-only over MCP.** `ghost_resume` restores shared investigations and reports changes. Agents cannot create hypotheses or checkpoints over MCP. That remains a local GHOST.app action.
+- **Lua reference runtimes.** The six-runtime Lua differential was not rerun for 9.2. Downloading and building the reference interpreters was not permitted in this session. GhostLua is unchanged from 9.1, and its in-repository Lua tests ran.
+- **Desktop verification.** The Efficiency workspace was captured from the running app (`dist/v92/desktop/efficiency-workspace.png`), and every control's command was verified by `tests/efficiency/settings.mjs`. Clicking the controls was not automated (no Accessibility permission).
+- **Proof throughput.** Compound formal comparisons do more work per request than the legacy tool (function analysis, diff, re-lift and solve) and ran at about 100/s versus about 250/s for the legacy proof tool on synthetic leaves.
+- **ChatGPT.** Unchanged from 9.1: no live authorized ChatGPT call. See RELEASE_READINESS.md.
+- **Correction to the 9.1 text below.** Proof workers retire after **1,024** solver requests (`server/workers.mjs`, `solverRequestsPerWorker`), not 32. The value was raised in 9.1's final CA-08 fix; the limitation text was not updated then.
+
 # 9.1 additions (independent audit)
 
 - **Native decompiler scope.** Unless an instruction needs 64 bits, native pseudocode describes the low 32 bits of each integer value and return (`valueBits: 32`). A function returning a 64-bit value can therefore be shown with a `uint32_t` result. This is labeled in each function's `scope` field and is correct for that projection, but it is a partial reconstruction of a 64-bit function. The 9.1 differential counts it as correct within the stated projection.

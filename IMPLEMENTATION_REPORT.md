@@ -1,3 +1,48 @@
+# GHOST 9.2 Operation Efficiency
+
+Developed from the audited 9.1 commit `cc8bb25` (`ghost-9.1-operation-integrity-ii`), checkpoint tag `ghost-9.2-development-base`. The native engine, GhostLua, GhostProof and the evidence model are unchanged. 9.2 adds an orchestration and delivery layer on top of them. Engine and proof revisions stay at 9.1.0, so saved 9.1 projects remain proof-ready. Release strings are 9.2.0.
+
+## Architecture
+```
+MCP client ──► GhostMCP primary thread ── profile registry (compact|standard|full)
+                 │  accessRevision → admit → execute(worker) → revalidateAccess(__access)
+                 │  → revalidateEvidence/Knowledge → approved-project check → recordRequest
+                 │  (linearized) → compact text | legacy structured+text → recordEfficiency
+                 ▼
+          worker pool (4) ── bounded queue (64) · solver cap (2) · cancel · per-tool timeouts
+                 │
+          compound.mjs ── Context: project rows, lazy report load (LRU 3 / 48 MiB),
+                 │        per-report indexes, request memo, content-addressed cache
+                 ├─ GhostCore report · GhostIntelligence behavior/flow · GhostLua report
+                 ├─ evidence.mjs (shared records and investigations only)
+                 └─ proof_compare_functions (captureVerifier re-lift → Z3, never cached)
+```
+
+## Files
+| file | role |
+|---|---|
+| `server/efficiency/compound.mjs` | the eight compound tools, response sealing, budgets, legends, references, unchanged markers |
+| `server/efficiency/cache.mjs` | persistent content-addressed cache with integrity checks, LRU bounds and statistics |
+| `server/efficiency/common.mjs` | canonical digests, token estimate, detail budgets, reference grammar, per-report indexes, immediates |
+| `server/efficiency/profiles.mjs` | profile definitions and resolution |
+| `server/efficiency/access.mjs` | delivery-time authorization of everything a compound result touched |
+| `server/efficiency/stats.mjs` | efficiency and session tables, settings, report |
+| `server/ghost.mjs` | profile enforcement, compound envelope, statistics, worker pre-spawn |
+| `server/workers.mjs` | queue, solver cap, cancellation, metadata side channel, pre-spawn |
+| `server/store.mjs` | `storeDir`, efficiency install, bounded parsed-report LRU |
+| `server/admin.mjs` | `efficiency-stats`, `efficiency-set`, `efficiency-reset`, `cache-stats`, `cache-clear` |
+| `Sources/GhostUI/EfficiencyView.swift`, `Workspace.swift` | Efficiency workspace and toolbar entry |
+| `skills/codex/ghost-analysis/`, `skills/claude-code/ghost-analysis/`, `scripts/install-skill.sh` | client skills and installer |
+| `tests/efficiency/*` | fixtures, A/B protocol and model benchmarks, cache benchmark, security suite, proof gate, memory profiles, settings test |
+| `scripts/package-efficiency.sh` | release packaging |
+
+## Compatibility
+- Full profile = the exact 9.1 read catalog (88 tools, schemas unchanged) + 8 compound tools. Writes are unchanged and opt-in. Tests that pinned 88/89/93 tools now assert the exact name sets (`tests/efficiency/tool-catalog.json`).
+- Legacy tool responses are unchanged (`structuredContent` + identical text).
+- Store: new tables `mcp_efficiency` and `mcp_sessions`, new settings keys, and a separate `analysis-cache.sqlite3`. Existing tables are untouched. 9.1 and 8.1 stores open unchanged (`legacy_store_migration.mjs`, `upgrade_store.mjs`).
+
+Defects found and fixed during development: [OPERATION_EFFICIENCY_TRACKER.md](OPERATION_EFFICIENCY_TRACKER.md).
+
 # GHOST 9.0 Operation Ascension
 
 The engineering preview continues the 8.1 history. The development tag and original signed archives remain recoverable. Source migrations use copies in tests. Saved project IDs continue to identify original bytes and analysis settings. The local review preserves affirmative historical records and pauses their effective sharing until reviewed.
