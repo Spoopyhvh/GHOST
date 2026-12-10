@@ -1,17 +1,26 @@
+const bytecodeKinds = ["wasm", "python", "jvm"];
+const functionViews = {
+  instructions: { kinds: bytecodeKinds, rows: fn => fn.instructions },
+  "control-flow": { kinds: bytecodeKinds, rows: fn => fn.cfg?.edges },
+  pseudocode: { kinds: ["wasm", "python"], rows: fn => fn.pseudocode?.lines },
+  "exception-handlers": { kinds: ["jvm", "python"], rows: fn => fn.exceptions },
+  "local-variables": { kinds: ["jvm"], rows: fn => fn.locals },
+  "source-lines": { kinds: ["jvm"], rows: fn => fn.sourceLines },
+};
+
 const groups = [
   "ast",
   "bindings",
   "references",
   "constants",
+  "fields",
   "transformations",
   "sections",
   "types",
   "imports",
   "exports",
   "diagnostics",
-  "instructions",
-  "control-flow",
-  "pseudocode",
+  ...Object.keys(functionViews),
 ];
 
 export function registerLanguageTools(tool, { project, page, z, windowOf }) {
@@ -65,23 +74,13 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
     (a, r) => {
       const current = language(r);
       let records;
-      if (["instructions", "control-flow", "pseudocode"].includes(a.view)) {
-        if (!["wasm", "python", "jvm"].includes(current.info.kind))
-          throw Error(
-            "Instruction, pseudocode and control-flow rows require a Wasm, JVM or CPython snapshot",
-          );
-        const selected = current.functions.find(
-          (row) => row.id === a.functionId,
-        );
+      const view = functionViews[a.view];
+      if (view) {
+        if (!view.kinds.includes(current.info.kind))
+          throw Error(current.info.kind + " does not support the " + a.view + " evidence view");
+        const selected = current.functions.find(row => row.id === a.functionId);
         if (!selected) throw Error("Choose a functionId in this project");
-        if (a.view === "pseudocode" && current.info.kind === "jvm")
-          throw Error("JVM pseudocode is unavailable");
-        records =
-          a.view === "instructions"
-            ? selected.instructions
-            : a.view === "pseudocode"
-              ? (selected.pseudocode?.lines ?? [])
-              : (selected.cfg?.edges ?? []);
+        records = view.rows(selected) ?? [];
       } else {
         records = current[a.view];
         if (!Array.isArray(records))

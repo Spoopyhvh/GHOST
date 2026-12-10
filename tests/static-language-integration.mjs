@@ -45,10 +45,45 @@ try {
     const control = await call("get_records", { project, view: "control-flow", functionId: selected.id, limit: 1 });
     assert.equal(control.items.length, 1);
     assert.equal(control.next, 1);
+    const methodWithHandlers = cli.language.functions.find(
+      fn => fn.name === (name === "python" ? "resilient" : "guarded"),
+    );
+    const views = [["exception-handlers", methodWithHandlers.exceptions]];
+    if (name === "jvm") views.push(
+      ["local-variables", methodWithHandlers.locals],
+      ["source-lines", methodWithHandlers.sourceLines],
+    );
+    for (const [view, expected] of views) {
+      assert(expected.length > 1, name + " fixture requires at least two rows for " + view);
+      const args = { project, view, functionId: methodWithHandlers.id, limit: 1 };
+      const first = await call("get_records", args);
+      assert.deepEqual(first.items, expected.slice(0, 1));
+      assert.equal(first.total, expected.length);
+      assert.equal(first.next, 1);
+      const last = await call("get_records", { ...args, offset: expected.length - 1 });
+      assert.deepEqual(last.items, expected.slice(-1));
+      assert.equal(last.next, null);
+    }
+    if (name === "jvm") {
+      const fields = await call("get_records", { project, view: "fields", limit: 1 });
+      assert.deepEqual(fields.items, cli.language.fields.slice(0, 1));
+      assert.equal(fields.total, cli.language.fields.length);
+      assert.equal(fields.items[0].name, "TAG");
+      assert.equal(fields.items[0].constantValue.value, "283686952306183");
+    }
+    await call("get_records", { project, view: "exception-handlers" }, false);
+    if (name === "python")
+      await call("get_records", { project, view: "local-variables", functionId: selected.id }, false);
     admin("revoke", project);
     await call("get_info", { project }, false);
     assert.deepEqual(readFileSync(fixture), original);
   }
+  const comparisons = admin("approve", "fixtures/python/comparisons311.pyc", "python");
+  const compared = (await call("list_functions", { project: comparisons })).items.find(fn => fn.name === "at_least");
+  assert(compared);
+  const lifted = await call("get_records", { project: comparisons, functionId: compared.id, view: "pseudocode" });
+  assert(lifted.items.some(row => row.operation === "COMPARE_OP" && row.text.includes('">="')));
+  admin("revoke", comparisons);
   console.log("GhostPython and GhostJVM CLI, MCP paging, project approval and live revocation passed");
 } finally {
   await client.close();

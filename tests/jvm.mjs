@@ -71,6 +71,21 @@ function differential(bytes, text, version) {
   return result;
 }
 
+function verifyScopeConstants(result) {
+  // Corresponding payloads in `javap -v -p Scope` for both class-file versions.
+  const expected = [
+    { name: "TAG", kind: "long", value: "283686952306183" },
+    { name: "FACTOR", kind: "double", bits: "3ffc000000000000" },
+    { name: "LABEL", kind: "string", value: "Ghost\0👻" },
+  ];
+  assert.deepEqual(result.fields.map(({ name, constantValue }) => {
+    const { index, ...literal } = constantValue ?? {};
+    const constant = result.constants.find((item) => item.index === index);
+    assert.equal(constant?.kind, literal.kind);
+    return { name, ...literal };
+  }), expected);
+}
+
 let random = 0x14c5f7ac;
 function next() {
   random = (Math.imul(random, 1_664_525) + 1_013_904_223) >>> 0;
@@ -80,6 +95,7 @@ function next() {
 for (const version of ["8", "17"]) {
   const bytes = readFileSync(join(fixtures, "scope" + version + ".class"));
   const result = differential(bytes, readFileSync(join(fixtures, "scope" + version + ".javap.txt"), "utf8"), version);
+  verifyScopeConstants(result);
   assert(result.constants.some((entry) => entry.value === "Ghost\0👻"));
   assert(result.constants.some((entry) => entry.kind === "double" && entry.bits === "3ffc000000000000"));
   assert(result.constants.some((entry) => entry.kind === "long" && entry.value === "283686952306183"));
@@ -91,6 +107,12 @@ for (const version of ["8", "17"]) {
   const badBranch = Buffer.from(bytes);
   badBranch.writeInt32BE(1, switchRow.fileOffset + 3);
   assert.throws(() => analyzeJVM(badBranch), /branch outside instruction boundaries/);
+  const [tag, factor] = result.fields;
+  assert.deepEqual(tag.attributes, ["ConstantValue"]);
+  const badConstant = Buffer.from(bytes);
+  // field_info header (8 bytes), then attribute_info header (6 bytes).
+  badConstant.writeUInt16BE(factor.constantValue.index, tag.fileOffset + 14);
+  assert.throws(() => analyzeJVM(badConstant), /invalid constant-pool reference/);
   for (let n = 0; n < bytes.length; n++) {
     assert.throws(() => analyzeJVM(bytes.subarray(0, n)), JVMClassError);
     rejectedPrefixes++;
@@ -130,7 +152,13 @@ if (process.env.GHOST_JDK17) {
       for (const name of ["Scope", "WideFixture"]) {
         const classFile = join(dir, name + ".class");
         const result = differential(readFileSync(classFile), tool("javap", ["-c", "-p", "-s", "-l", classFile]), version);
-        if (name === "WideFixture") {
+        if (name === "Scope") {
+          verifyScopeConstants(result);
+          const verbose = tool("javap", ["-v", "-p", classFile]);
+          assert.match(verbose, /\blong TAG;\n[^\n]*\n[^\n]*\n\s+ConstantValue: long 283686952306183l\b/);
+          assert.match(verbose, /\bdouble FACTOR;\n[^\n]*\n[^\n]*\n\s+ConstantValue: double 1\.75d\b/);
+          assert.match(verbose, /\bString LABEL;\n[^\n]*\n[^\n]*\n\s+ConstantValue: String Ghost\\u0000👻/);
+        } else {
           const method = result.functions.find((fn) => fn.name === "sum");
           assert(method.instructions.some((row) => row.mnemonic === "iinc_w" && row.operands[0] === 258));
         }

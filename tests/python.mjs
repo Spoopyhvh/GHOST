@@ -73,6 +73,58 @@ function compile(executable, source, mode, opt = 0) {
   return { bytes: readFileSync(path), oracle: JSON.parse(result.stdout) };
 }
 
+function verifyComparisons(bytes, report) {
+  const cases = [
+    ["at_least", "COMPARE_OP", ">="],
+    ["same_object", "IS_OP", "is"],
+    ["different_object", "IS_OP", "is not"],
+    ["includes", "CONTAINS_OP", "in"],
+    ["excludes", "CONTAINS_OP", "not in"],
+  ];
+  for (const [name, mnemonic, operator] of cases) {
+    const fn = report.functions.find((fn) => fn.name === name);
+    const row = fn.instructions.find((row) => row.mnemonic === mnemonic);
+    const text = "t2 = " + mnemonic + "(" + JSON.stringify(operator) + ", t0, t1)";
+    assert.equal(fn.pseudocode.status, "straight-line", name);
+    assert.deepEqual(fn.pseudocode.lines.map((line) => line.text), [
+      't0 = read_local("' + fn.variables.locals[0] + '")',
+      't1 = read_local("' + fn.variables.locals[1] + '")',
+      text,
+      "return t2",
+    ]);
+    assert.deepEqual(fn.pseudocode.lines[2], {
+      address: row.address,
+      offset: row.offset,
+      fileOffset: row.fileOffset,
+      operation: row.mnemonic,
+      text,
+    });
+
+    const malformed = Buffer.from(bytes);
+    if (mnemonic === "COMPARE_OP") {
+      const reserved = Buffer.from(bytes);
+      reserved[row.fileOffset + 1] = 6; // Rich comparison indices range from 0 to 5.
+      assert.throws(() => analyzePython(reserved), {
+        name: "PythonBytecodeError",
+        offset: row.fileOffset,
+        message: /has an out-of-range operand index/,
+      });
+      const firstRead = fn.instructions.find((row) => row.mnemonic === "LOAD_FAST");
+      malformed[firstRead.fileOffset] = 9; // NOP instead of the left operand.
+    } else {
+      malformed[row.fileOffset + 1] = 2; // Only flags 0 and 1 name Python operators.
+    }
+    const invalid = analyzePython(malformed).functions.find(
+      (fn) => fn.name === name,
+    );
+    assert.deepEqual(invalid.pseudocode, {
+      status: "unavailable",
+      reason: "Stack reconstruction cannot model " + mnemonic,
+      lines: [],
+    });
+  }
+}
+
 function seedReportStress(bytes) {
   for (let truncated = 0; truncated < bytes.length; truncated++) {
     assert.throws(
@@ -170,6 +222,9 @@ try {
       () => analyzePython(Buffer.concat([bytes, Buffer.of(0)])),
       /trailing payload/,
     );
+
+    const comparisons = readFixture("comparisons" + version + ".pyc");
+    verifyComparisons(comparisons, analyzePython(comparisons));
   }
 
   const host = process.env.GHOST_PYTHON39 ?? "python3";
@@ -208,6 +263,12 @@ try {
         (row) => row.mnemonic === "EXTENDED_ARG",
       ),
     );
+    const comparisons = compile(
+      executable,
+      "fixtures/python/comparisons.py",
+      "checked-hash",
+    );
+    verifyComparisons(comparisons.bytes, compare(comparisons.bytes, comparisons.oracle));
   }
 
   console.log(

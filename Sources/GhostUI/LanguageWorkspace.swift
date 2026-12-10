@@ -8,9 +8,18 @@ struct LanguageSnapshot: Decodable {
     let mnemonic: String
     var id: Int { index }
   }
+  struct Pseudocode: Decodable {
+    struct Line: Decodable {
+      let text: String
+    }
+    let lines: [Line]
+    let reason: String?
+  }
   struct Function: Decodable, Identifiable {
     let id, name: String
     let instructions: [Instruction]?
+    let pseudocode: Pseudocode?
+    let imported: Bool?
   }
   struct Node: Decodable, Identifiable {
     let id, type: String
@@ -40,10 +49,12 @@ struct LanguageWorkspace: View {
   @FieldState private var selected: String?
   @FieldState private var tab = ""
   private var tabs: [String] {
-    ["python", "jvm"].contains(snapshot.info.kind)
-      ? ["Instructions"]
-      : snapshot.info.kind == "wasm"
-        ? ["Sections", "Instructions"] : ["Source", "AST", "Simplified", "Edits"]
+    switch snapshot.info.kind {
+    case "python": return ["Instructions", "Pseudocode"]
+    case "jvm": return ["Instructions"]
+    case "wasm": return ["Sections", "Instructions", "Pseudocode"]
+    default: return ["Source", "AST", "Simplified", "Edits"]
+    }
   }
   private var activeTab: String { tabs.contains(tab) ? tab : tabs[0] }
   private var selectedFunction: LanguageSnapshot.Function? {
@@ -78,6 +89,18 @@ struct LanguageWorkspace: View {
                 let location = op.fileOffset.map { "file +\($0)" }
                   ?? (snapshot.info.kind == "wasm" ? "file +\(op.offset)" : "code +\(op.offset)")
                 Text("\(op.index)   \(location)   \(op.mnemonic)")
+              }
+            case "Pseudocode":
+              if let fn = selectedFunction {
+                if let code = fn.pseudocode, !code.lines.isEmpty {
+                  Text(verbatim: code.lines.map(\.text).joined(separator: "\n"))
+                } else {
+                  Text(fn.pseudocode?.reason ?? (fn.imported == true
+                    ? "This function is imported." : "Pseudocode is unavailable for this function."))
+                    .foregroundStyle(.secondary)
+                }
+              } else {
+                Text("No function selected.").foregroundStyle(.secondary)
               }
             case "AST":
               ForEach(snapshot.ast ?? []) { node in

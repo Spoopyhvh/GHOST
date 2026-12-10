@@ -1,5 +1,9 @@
 const safeBinary =
   /^(?:BINARY_(?:ADD|SUBTRACT|MULTIPLY|TRUE_DIVIDE|FLOOR_DIVIDE|MODULO|POWER|MATRIX_MULTIPLY|LSHIFT|RSHIFT|AND|OR|XOR|OP)|INPLACE_(?:ADD|SUBTRACT|MULTIPLY))$/;
+const comparisonFlags = new Map([
+  ["IS_OP", ["is", "is not"]],
+  ["CONTAINS_OP", ["in", "not in"]],
+]);
 const noOperations = new Set(["EXTENDED_ARG", "CACHE", "RESUME", "NOP"]);
 
 export function liftStraightLine(code, instructions, cfg) {
@@ -33,6 +37,7 @@ export function liftStraightLine(code, instructions, cfg) {
   for (const row of instructions) {
     const name = row.mnemonic;
     if (noOperations.has(name)) continue;
+    const flaggedComparison = comparisonFlags.get(name)?.[row.argument];
     if (name === "LOAD_FAST")
       value(row, "read_local(" + JSON.stringify(row.operand) + ")");
     else if (
@@ -40,11 +45,20 @@ export function liftStraightLine(code, instructions, cfg) {
       code.constants[row.constantIndex].kind !== "code"
     )
       value(row, "read_constant(" + row.constantIndex + ")");
-    else if (safeBinary.test(name) && stack.length >= 2) {
+    else if (
+      stack.length >= 2 &&
+      (safeBinary.test(name) ||
+        name === "COMPARE_OP" ||
+        flaggedComparison !== undefined)
+    ) {
       const right = stack.pop(),
         left = stack.pop();
+      const operator =
+        name === "BINARY_OP" || name === "COMPARE_OP"
+          ? row.operand
+          : flaggedComparison;
       const operation =
-        name === "BINARY_OP" ? JSON.stringify(row.operand) + ", " : "";
+        operator === undefined ? "" : JSON.stringify(operator) + ", ";
       value(row, name + "(" + operation + left + ", " + right + ")");
     } else if (name === "STORE_FAST" && stack.length >= 1)
       statement(

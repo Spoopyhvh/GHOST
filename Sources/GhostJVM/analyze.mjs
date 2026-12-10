@@ -10,6 +10,10 @@ const tagNames = new Map([
   [12, "name-and-type"], [15, "method-handle"], [16, "method-type"], [17, "dynamic"],
   [18, "invoke-dynamic"], [19, "module"], [20, "package"],
 ]);
+const fieldConstantTags = new Map([
+  ["B", 3], ["C", 3], ["I", 3], ["S", 3], ["Z", 3],
+  ["F", 4], ["J", 5], ["D", 6], ["Ljava/lang/String;", 8],
+]);
 const preview = (value) => value.slice(0, 256);
 const address = (n) => "0x" + n.toString(16);
 const unresolved = [
@@ -226,7 +230,21 @@ export function analyzeJVM(bytes) {
   }
   const fields = reader.repeat(reader.count(1024, "field table"), () => {
     const field = member(false);
-    field.attributes = attributes(reader, pool, budget, () => false);
+    field.attributes = attributes(reader, pool, budget, (name, body) => {
+      if (name !== "ConstantValue") return false;
+      if (field.constantValue) body.fail("contains duplicate ConstantValue attributes");
+      const tag = fieldConstantTags.get(field.signature);
+      if (!tag) body.fail("contains a ConstantValue attribute for an incompatible field descriptor");
+      const { index, kind, value, bits, references } = entry(pool, body.u16(), [tag], body);
+      if (tag === 8) {
+        const text = utf8(pool, references[0], body);
+        field.constantValue = { index, kind, value: preview(text),
+          ...(text.length > 256 ? { truncated: true } : {}) };
+      } else {
+        field.constantValue = { index, kind, ...(bits === undefined ? { value } : { bits }) };
+      }
+      return true;
+    });
     return field;
   });
   let methodIndex = 0;
