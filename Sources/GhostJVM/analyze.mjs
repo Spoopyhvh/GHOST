@@ -205,7 +205,9 @@ export function analyzeJVM(bytes) {
   const pool = constantPool(reader, major);
   const budget = { instructions: 0, targets: 0, attributes: 0, edges: 0 };
   const accessFlags = reader.u16();
-  const name = preview(className(pool, reader.u16(), reader));
+  const classIndex = reader.u16();
+  const name = preview(className(pool, classIndex, reader));
+  const identityStrings = new Set([pool[classIndex].references[0]]);
   const superIndex = reader.u16();
   const superClass = superIndex ? preview(className(pool, superIndex, reader)) : null;
   if (!superIndex && name !== "java/lang/Object" && !(accessFlags & 0x8000))
@@ -214,11 +216,13 @@ export function analyzeJVM(bytes) {
     () => preview(className(pool, reader.u16(), reader)));
   function member(isMethod) {
     const fileOffset = reader.position, accessFlags = reader.u16();
-    const name = preview(utf8(pool, reader.u16(), reader));
-    const raw = utf8(pool, reader.u16(), reader);
+    const nameIndex = reader.u16(), descriptorIndex = reader.u16();
+    const name = preview(utf8(pool, nameIndex, reader));
+    const raw = utf8(pool, descriptorIndex, reader);
+    if (isMethod && (accessFlags & 0x0100)) { identityStrings.add(nameIndex); identityStrings.add(descriptorIndex); }
     if (raw.length > 1024) reader.fail("exceeds the member descriptor budget");
     const signature = descriptor(raw, isMethod, reader);
-    return { name, accessFlags, descriptor: preview(raw), signature, fileOffset };
+    return { name, nameIndex, descriptorIndex, accessFlags, descriptor: preview(raw), signature, fileOffset };
   }
   const fields = reader.repeat(reader.count(1024, "field table"), () => {
     const field = member(false);
@@ -261,10 +265,10 @@ export function analyzeJVM(bytes) {
   });
   reader.finish();
   const constants = pool.filter(Boolean).map((value) =>
-    Object.hasOwn(value, "value") && typeof value.value === "string"
+    !identityStrings.has(value.index) && Object.hasOwn(value, "value") && typeof value.value === "string"
       ? { ...value, value: preview(value.value), ...(value.value.length > 256 ? { truncated: true } : {}) } : value);
   return {
-    info: { kind: "jvm", status: "partial", version, major, minor, name, superClass, sourceFile: sourceFile ?? null,
+    info: { kind: "jvm", status: "partial", version, major, minor, name, classIndex, superClass, sourceFile: sourceFile ?? null,
       accessFlags, interfaces, size: reader.bytes.length, functionCount: functions.length,
       instructionCount: budget.instructions, provenance: "JVM class-file records and bytecode", confidence: "decoded" },
     fields, functions, constants, attributes: classAttributes,

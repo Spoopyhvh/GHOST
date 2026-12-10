@@ -119,7 +119,9 @@ export function approve(
   const cached = db
     .prepare(
       "SELECT approved FROM projects WHERE id=? AND source_hash=? AND source=?" +
-        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.engineRevision') END=?",
+        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.engineRevision') END=?" +
+        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.bufferFunctionRevision') END=9" +
+        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.triageRevision') END=2",
     )
     .get(id, sourceHash, bytes, revision);
   if (cached) {

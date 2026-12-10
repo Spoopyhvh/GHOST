@@ -37,7 +37,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_get_evidence_history` | project, evidenceId, offset?, limit? | Page the local revision history of a currently shared evidence record. |
 | `ghost_get_extension_info` | None | Describe the local declarative report extension API |
 | `ghost_get_function` | project, address | Inspect a function and its annotations |
-| `ghost_get_function_diff` | project, address, offset?, limit?, other, otherAddress, view? | Compare instruction bytes or pseudocode by ordinal within two explicitly selected functions. |
+| `ghost_get_function_diff` | project, address, offset?, limit?, other, otherAddress, view? | Compare instruction bytes or pseudocode by block and sequence alignment within two explicitly selected functions. |
 | `ghost_get_function_fingerprint` | project, address | Return the interval SHA-256 and any normalized scalar-CFG digest. |
 | `ghost_get_function_signature` | project, address, offset?, limit? | Return observed input carriers and return projection with any user declaration. |
 | `ghost_get_indirect_branches` | project, address, offset?, limit? | Page decoded calls and jumps with an unresolved register or memory target. |

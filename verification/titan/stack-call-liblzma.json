@@ -1,0 +1,56 @@
+{
+  "binary": "/opt/homebrew/Cellar/xz/5.8.4/lib/liblzma.5.dylib",
+  "sha256": "1b2e12cc1b920264f3dd15eeba22e85b8afd589595d8945d1d12a52afa694b09",
+  "baseline": {
+    "_lzma_version_number": {
+      "address": "0xdcc",
+      "instruction": "movk w0, #0x2fc, lsl #16",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for movk w0, #0x2fc, lsl #16."
+    },
+    "_lzma_check_size": {
+      "address": "0xd1d4",
+      "instruction": "adrp x8, #0x18000",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for adrp x8, #0x18000."
+    },
+    "_lzma_mf_is_supported": {
+      "address": "0xebdc",
+      "instruction": "lsl w8, w0, w8",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for lsl w8, w0, w8."
+    },
+    "_lzma_mode_is_supported": {
+      "address": "0x113ac",
+      "instruction": "cset w0, lo",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for cset w0, lo."
+    }
+  },
+  "candidate": {
+    "_lzma_version_number": {
+      "address": "0xdcc",
+      "instruction": "movk w0, #0x2fc, lsl #16",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for movk w0, #0x2fc, lsl #16."
+    },
+    "_lzma_check_size": {
+      "address": "0xd1d4",
+      "instruction": "adrp x8, #0x18000",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for adrp x8, #0x18000."
+    },
+    "_lzma_mf_is_supported": {
+      "address": "0xebdc",
+      "instruction": "lsl w8, w0, w8",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for lsl w8, w0, w8."
+    },
+    "_lzma_mode_is_supported": {
+      "address": "0x113ac",
+      "instruction": "cset w0, lo",
+      "kind": "instruction",
+      "reason": "The integer model has no translation for cset w0, lo."
+    }
+  }
+}

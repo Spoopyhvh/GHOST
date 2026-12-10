@@ -8,6 +8,16 @@ static Str cpu(U n) {
          : n == 7         ? "x86"
                           : "unknown";
 }
+// A zero starts-in-segment entry means dyld has no chained pointers to fix
+// anywhere in this segment. Unknown or truncated tables provide no evidence.
+static bool segmentWithoutChains(Reader payload, size_t segment, size_t count) {
+  if (payload.data.size() < 28 || payload.num(0, 4) != 0) return false;
+  U starts = payload.num(4, 4);
+  if (starts < 28 || starts > payload.data.size() ||
+      payload.data.size() - starts < 4 + 4 * count ||
+      payload.num(starts, 4) != count) return false;
+  return payload.num(starts + 4 + 4 * segment, 4) == 0;
+}
 static void macho(Image &m) {
   auto r = m.file;
   auto n = [&](U off) { return r.num(off, 4); };
@@ -18,6 +28,9 @@ static void macho(Image &m) {
   require(count <= 65536, "load command count limit");
   U off = 32, sym = 0, entryOff = 0, starts = 0;
   bool main = false;
+  bool linked = n(12) == MH_EXECUTE || n(12) == MH_DYLIB;
+  std::optional<Reader> chains;
+  Vec<std::pair<size_t, size_t>> constantSections;
   for (U i = 0; i < count; i++) {
     require(off + 8 <= 32 + length, "missing load command");
     U cmd = n(off), len = n(off + 4);
@@ -51,8 +64,20 @@ static void macho(Image &m) {
         bool zero = type == 1 || type == 12 || type == 18;
         m.section({c.name(p, 16), c.name(p + 16, 16), c.num(p + 32, 8), size,
                    offset, zero ? 0 : size, bool(flags & 0x80000400),
-                   unsigned(perms)});
+                   unsigned(perms), type == S_16BYTE_LITERALS});
+        const auto &section = m.sections.back();
+        if (linked && section.name == "__const" && section.segment == "__TEXT" &&
+            m.segments.back().name == "__TEXT" && (perms & 3) == 1 &&
+            type == S_REGULAR && !section.exec && !nr && section.va >= va &&
+            section.offset >= fo && section.va - va == section.offset - fo &&
+            section.offset - fo <= fs && size <= fs - (section.offset - fo))
+          constantSections.emplace_back(m.sections.size()-1, m.segments.size()-1);
       }
+    } else if (cmd == LC_DYLD_INFO || cmd == LC_DYLD_INFO_ONLY) {
+      // Rebase and bind opcode streams require a separate decoder.
+      if (c.num(12,4) || c.num(20,4) || c.num(28,4) || c.num(36,4)) linked = false;
+    } else if (cmd == LC_DYSYMTAB) {
+      if (c.num(68,4) || c.num(76,4)) linked = false;
     } else if (cmd == LC_UUID) {
       const char *digits = "0123456789abcdef";
       auto bytes = c.range(8, 16);
@@ -82,6 +107,10 @@ static void macho(Image &m) {
       } else {
         m.metadataCommandsTruncated = true;
       }
+      if (cmd == LC_DYLD_CHAINED_FIXUPS) {
+        if (chains) linked = false;
+        chains = Reader{r.range(payloadOffset, payloadSize), r.big};
+      }
       if (cmd == LC_FUNCTION_STARTS)
         starts = off;
     } else if (cmd == LC_LOAD_DYLIB || cmd == LC_LOAD_WEAK_DYLIB ||
@@ -93,6 +122,10 @@ static void macho(Image &m) {
     off += len;
   }
   require(off == 32 + length, "load command size mismatch");
+  if (linked)
+    for (auto [section, segment] : constantSections)
+      m.sections[section].linkedConstant = !chains ||
+          segmentWithoutChains(*chains, segment, m.segments.size());
   if (main)
     for (auto &s : m.sections)
       if (entryOff >= s.offset && entryOff - s.offset < s.fileSize) {

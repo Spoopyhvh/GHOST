@@ -83,14 +83,16 @@ void pe(Image &m) {
         break;
       require(m.symbols.size() < 100000, "PE import limit");
       Str sym;
+      std::optional<U> nameVA;
       if (val & (U(1) << (word * 8 - 1)))
         sym = "#" + std::to_string(val & 65535);
       else {
         auto d = region(val);
         d.range(0, 2);
         sym = d.name(2, d.data.size() - 2);
+        nameVA = m.base + val + 2;
       }
-      m.symbols.push_back({m.libraries.back() + "!" + sym, "import", 0});
+      m.symbols.push_back({m.libraries.back() + "!" + sym, "import", 0, Symbol::Code::excluded, nameVA});
     }
   }
   auto exports = directory(0);

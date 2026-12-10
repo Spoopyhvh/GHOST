@@ -188,6 +188,17 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
       }
     }
   }
+  if (arm) {
+    const auto &d = i.detail->arm64;
+    for (unsigned j=0; j<d.op_count; ++j)
+      if (d.operands[j].type==ARM64_OP_MEM && d.operands[j].mem.base)
+        row.memoryBase = cs_reg_name(h,d.operands[j].mem.base);
+  } else if (x86 && i.id!=X86_INS_LEA && i.id!=X86_INS_NOP) {
+    const auto &d = i.detail->x86;
+    for (unsigned j=0; j<d.op_count; ++j)
+      if (d.operands[j].type==X86_OP_MEM && d.operands[j].mem.base)
+        row.memoryBase = cs_reg_name(h,d.operands[j].mem.base);
+  }
   cs_regs read, write;
   uint8_t nr = 0, nw = 0;
   if (cs_regs_access(h, &i, read, &nr, write, &nw) == CS_ERR_OK) {
@@ -225,6 +236,36 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
           d.operands[j].mem.index == X86_REG_INVALID)
         row.dataRefs.push_back(i.address + i.size + d.operands[j].mem.disp);
   }
+  if (arm && (i.id == ARM64_INS_LDRB || i.id == ARM64_INS_STRB ||
+              i.id == ARM64_INS_LDURB || i.id == ARM64_INS_STURB)) {
+    const auto &d = i.detail->arm64;
+    const bool post = d.writeback && d.op_count == 3 && d.operands[2].type == ARM64_OP_IMM;
+    if ((post || (!d.writeback && d.op_count == 2)) &&
+        d.operands[0].type == ARM64_OP_REG && d.operands[1].type == ARM64_OP_MEM) {
+      const auto &op = d.operands[1];
+      const Str base = cs_reg_name(h, op.mem.base);
+      const Str value = cs_reg_name(h, d.operands[0].reg);
+      const Str index = op.mem.index ? cs_reg_name(h, op.mem.index) : "";
+      if (base.starts_with("x") && (index.empty() || index.starts_with("x")) &&
+          op.ext == ARM64_EXT_INVALID && !op.shift.value &&
+          (!post || (index.empty() && !op.mem.disp && base.substr(1) != value.substr(1))))
+        row.byteAccess = Ins::ByteAccess{value, base, index, op.mem.disp,
+          post ? d.operands[2].imm : 0, i.id == ARM64_INS_STRB || i.id == ARM64_INS_STURB};
+    }
+  }
+  if (image.arch == "x86_64" && (i.id == X86_INS_MOV || i.id == X86_INS_MOVZX)) {
+    const auto &d = i.detail->x86;
+    if (d.op_count == 2 && d.addr_size == 8) {
+      bool store = d.operands[0].type == X86_OP_MEM;
+      const auto &mem = d.operands[store ? 0 : 1];
+      const auto &val = d.operands[store ? 1 : 0];
+      if (mem.type == X86_OP_MEM && mem.size == 1 && val.type == X86_OP_REG &&
+          mem.mem.base && mem.mem.base != X86_REG_RIP && mem.mem.base != X86_REG_RSP &&
+          mem.mem.base != X86_REG_RBP && !mem.mem.segment && mem.mem.scale == 1)
+        row.byteAccess = Ins::ByteAccess{cs_reg_name(h, val.reg), cs_reg_name(h, mem.mem.base),
+          mem.mem.index ? cs_reg_name(h, mem.mem.index) : "", mem.mem.disp, 0, store};
+    }
+  }
   if (x86 && i.id == X86_INS_LEA) {
     auto &x = i.detail->x86;
     if (x.op_count == 2 && x.operands[0].type == X86_OP_REG &&
@@ -248,11 +289,11 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
         d.operands[1].type == ARM64_OP_MEM) {
       auto &mem = d.operands[1].mem;
       const char *reg = cs_reg_name(h, d.operands[0].reg);
-      if (reg && (reg[0] == 'w' || reg[0] == 'x') &&
+      if (reg && (reg[0] == 'w' || reg[0] == 'x' || Str(reg)=="lr") &&
           mem.base == ARM64_REG_SP && mem.index == ARM64_REG_INVALID)
         row.stack = Ins::StackAccess{
             reg, mem.disp, i.id == ARM64_INS_STR || i.id == ARM64_INS_STUR,
-            reg[0] == 'x' ? 8u : 4u};
+            reg[0] == 'w' ? 4u : 8u};
     }
   }
   // SysV AMD64 red-zone slots below a conventional saved frame pointer.
@@ -368,6 +409,26 @@ Analysis analyze(const Image &m, unsigned limit) {
     valid.insert(i.va);
     if (names.contains(i.va))
       starts.emplace(i.va, "code symbol");
+  }
+  // Stripped linked Mach-O images may lack LC_FUNCTION_STARTS. Recover a
+  // conventional frame only at a text boundary or after a return and padding.
+  if (m.format == "Mach-O 64" && m.hasEntry && m.starts.empty()) {
+    std::set<U> interiorTargets;
+    for (const auto &ins : a.ins)
+      if (ins.direct && ins.flow != "call") interiorTargets.insert(ins.target);
+    bool boundary = false;
+    for (size_t n = 0; n + 1 < a.ins.size(); ++n) {
+      const auto &first = a.ins[n], &next = a.ins[n+1];
+      if (regions.contains(first.va)) boundary = true;
+      bool frame = (m.arch == "x86_64" && first.mnemonic == "push" && first.operands == "rbp" &&
+                    next.operands == "rbp, rsp") ||
+                   (m.arch == "arm64" && first.mnemonic == "stp" &&
+                    first.operands == "x29, x30, [sp, #-0x10]!" && next.operands == "x29, sp");
+      if (boundary && frame && next.mnemonic == "mov" && next.va == first.va + first.size &&
+          !regions.contains(next.va) && !interiorTargets.contains(first.va))
+        starts.emplace(first.va, "frame prologue");
+      if (first.mnemonic != "nop") boundary = first.flow == "return";
+    }
   }
   for (auto &[va, source] : starts) {
     if (!valid.contains(va))

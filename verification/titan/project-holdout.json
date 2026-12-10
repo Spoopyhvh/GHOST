@@ -1,0 +1,982 @@
+{
+  "baseline": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "engine_sha256": "4250e4d00861cbebec8c18537854442ced02c8f2adef18546b001db846436c41",
+    "projects": {
+      "xxhash": "baee0c6afd4f03165de7a4e67988d16f0f2b257b51d0e3cb91909302a26a79c4",
+      "utf8proc": "18c1626e9fc5a2e192311e36b3010bfc698078f692888940f1fa150547abb0c1"
+    },
+    "rows": [
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      }
+    ],
+    "inventory": [
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "functions": 123,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "functions": 58,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "functions": 68,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "functions": 117,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "functions": 58,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "functions": 67,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "functions": 36,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "functions": 31,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "functions": 32,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "functions": 36,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "functions": 31,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "functions": 32,
+        "ceiling": false,
+        "panel": 4
+      }
+    ],
+    "counts": {
+      "validated": 6,
+      "partial": 48
+    }
+  },
+  "candidate": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "engine_sha256": "2ec67c6de9a76364b51784f26eada85f3b7d73d09214848c228810f41bebba99",
+    "projects": {
+      "xxhash": "baee0c6afd4f03165de7a4e67988d16f0f2b257b51d0e3cb91909302a26a79c4",
+      "utf8proc": "18c1626e9fc5a2e192311e36b3010bfc698078f692888940f1fa150547abb0c1"
+    },
+    "rows": [
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH_versionNumber",
+        "status": "validated"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH64",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32_hashFromCanonical",
+        "status": "partial"
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "XXH32_canonicalFromHash",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_codepoint_valid",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_tolower",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_charwidth",
+        "status": "partial"
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "name": "utf8proc_encode_char",
+        "status": "partial"
+      }
+    ],
+    "inventory": [
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O0",
+        "functions": 123,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-O2",
+        "functions": 58,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "arm64",
+        "opt": "-Os",
+        "functions": 68,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "functions": 117,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "functions": 58,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "xxhash",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "functions": 67,
+        "ceiling": false,
+        "panel": 5
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O0",
+        "functions": 36,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-O2",
+        "functions": 31,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "arm64",
+        "opt": "-Os",
+        "functions": 32,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O0",
+        "functions": 36,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-O2",
+        "functions": 31,
+        "ceiling": false,
+        "panel": 4
+      },
+      {
+        "project": "utf8proc",
+        "arch": "x86_64",
+        "opt": "-Os",
+        "functions": 32,
+        "ceiling": false,
+        "panel": 4
+      }
+    ],
+    "counts": {
+      "validated": 6,
+      "partial": 48
+    }
+  }
+}

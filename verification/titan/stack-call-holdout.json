@@ -1,0 +1,2659 @@
+{
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "engine_sha256": "f1f6281343aafac63084afb88e8292ca483548379e48770cba4abf4bf50cdaa4",
+  "projects": {
+    "xxhash": "baee0c6afd4f03165de7a4e67988d16f0f2b257b51d0e3cb91909302a26a79c4",
+    "utf8proc": "18c1626e9fc5a2e192311e36b3010bfc698078f692888940f1fa150547abb0c1"
+  },
+  "rows": [
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0xc",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0xac0",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0xa74",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x9dc",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000480",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000f34",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ee8",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e50",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000480",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000f34",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ee8",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e50",
+        "instruction": "stp x29, x30, [sp, #0x20]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x58",
+        "instruction": "ldp w16, w17, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x4a8",
+        "instruction": "ldp x16, x3, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x41c",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x410",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004cc",
+        "instruction": "ldp w16, w17, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000091c",
+        "instruction": "ldp x16, x3, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000890",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000884",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004cc",
+        "instruction": "ldp w16, w17, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000091c",
+        "instruction": "ldp x16, x3, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000890",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000884",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x4c",
+        "instruction": "ldp w15, w16, [x8]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x8."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x444",
+        "instruction": "ldp x15, x17, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x3d0",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x3c4",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004c0",
+        "instruction": "ldp w15, w16, [x8]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x8."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000008b8",
+        "instruction": "ldp x15, x17, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000844",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000838",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004c0",
+        "instruction": "ldp w15, w16, [x8]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x8."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000008b8",
+        "instruction": "ldp x15, x17, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldp through x1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000844",
+        "instruction": "ldr w8, [x0]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of ldr through x0."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000838",
+        "instruction": "rev w8, w1",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for rev w8, w1."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x14",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x8f4",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x8a4",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x824",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000494",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000d74",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000d24",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ca4",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000494",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000d74",
+        "instruction": "sub rsp, 0x20",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x20."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000d24",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ca4",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x50",
+        "instruction": "imul r10d, dword ptr [rdi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x6a4",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x694",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x684",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004d0",
+        "instruction": "imul r10d, dword ptr [rdi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b24",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b14",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b04",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004d0",
+        "instruction": "imul r10d, dword ptr [rdi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b24",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b14",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b04",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x45",
+        "instruction": "imul r10d, dword ptr [rsi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rsi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x3c4",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x39e",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x394",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004c4",
+        "instruction": "imul r10d, dword ptr [rsi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rsi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000843",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000081d",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000813",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH_versionNumber",
+      "status": "validated"
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000004c4",
+        "instruction": "imul r10d, dword ptr [rsi], 0x85ebca77",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of imul through rsi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH64",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000843",
+        "instruction": "push r15",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for push r15."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32_hashFromCanonical",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000081d",
+        "instruction": "mov eax, dword ptr [rdi]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rdi."
+      }
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "XXH32_canonicalFromHash",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000813",
+        "instruction": "bswap esi",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for bswap esi."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x470",
+        "instruction": "subs w8, w8, #0x110, lsl #12",
+        "kind": "instruction",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x9c4",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0xc1c",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x4c8",
+        "instruction": "strb w8, [x9]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000934",
+        "instruction": "subs w8, w8, #0x110, lsl #12",
+        "kind": "instruction",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e88",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000010e0",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000098c",
+        "instruction": "strb w8, [x9]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000934",
+        "instruction": "subs w8, w8, #0x110, lsl #12",
+        "kind": "instruction",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e88",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000010e0",
+        "instruction": "stp x29, x30, [sp, #0x10]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000098c",
+        "instruction": "strb w8, [x9]",
+        "kind": "memory",
+        "reason": "Stack promotion requires a closed leaf with known effects"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x198",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x6d8",
+        "instruction": "adrp x8, #0",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x918",
+        "instruction": "adrp x8, #0",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1b8",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006fc",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c3c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e7c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000071c",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006fc",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c3c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e7c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000071c",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x190",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x428",
+        "instruction": "adrp x8, #0",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x668",
+        "instruction": "adrp x8, #0",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1b0",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006f4",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000098c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000bcc",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000714",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006f4",
+        "instruction": "lsr w8, w0, #0xb",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lsr w8, w0, #0xb."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000098c",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000bcc",
+        "instruction": "adrp x8, #0x100004000",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for adrp x8, #0x100004000."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000714",
+        "instruction": "strb w0, [x1]",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of strb through x1."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x398",
+        "instruction": "mov byte ptr [rbp - 5], al",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rbp."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x7c4",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x984",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x3ea",
+        "instruction": "mov cl, al",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for mov cl, al."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000868",
+        "instruction": "mov byte ptr [rbp - 5], al",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rbp."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c94",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e54",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000008ba",
+        "instruction": "mov cl, al",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for mov cl, al."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000868",
+        "instruction": "mov byte ptr [rbp - 5], al",
+        "kind": "memory",
+        "reason": "The scalar model cannot reconstruct the memory operand of mov through rbp."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c94",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000e54",
+        "instruction": "sub rsp, 0x10",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for sub rsp, 0x10."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000008ba",
+        "instruction": "mov cl, al",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for mov cl, al."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1cc",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x77e",
+        "instruction": "lea rcx, [rip]",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x9ec",
+        "instruction": "lea rax, [rip]",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1d2",
+        "instruction": "js 0x28e",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x28e."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000069c",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c4e",
+        "instruction": "lea rcx, [rip + 0x3ffb]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rcx, [rip + 0x3ffb]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ebc",
+        "instruction": "lea rax, [rip + 0x3d8d]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rax, [rip + 0x3d8d]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006a2",
+        "instruction": "js 0x10000075e",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x10000075e."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000069c",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000c4e",
+        "instruction": "lea rcx, [rip + 0x3ffb]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rcx, [rip + 0x3ffb]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000ebc",
+        "instruction": "lea rax, [rip + 0x3d8d]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rax, [rip + 0x3d8d]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1000006a2",
+        "instruction": "js 0x10000075e",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x10000075e."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1a9",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x46d",
+        "instruction": "lea rcx, [rip]",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x6c5",
+        "instruction": "lea rax, [rip]",
+        "kind": "instruction",
+        "reason": "pending object-file relocation"
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x1af",
+        "instruction": "js 0x26b",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x26b."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000678",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000093c",
+        "instruction": "lea rcx, [rip + 0x3f6d]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rcx, [rip + 0x3f6d]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b94",
+        "instruction": "lea rax, [rip + 0x3d15]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rax, [rip + 0x3d15]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000067e",
+        "instruction": "js 0x10000073a",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x10000073a."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_codepoint_valid",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000678",
+        "instruction": "and al, cl",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for and al, cl."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_tolower",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000093c",
+        "instruction": "lea rcx, [rip + 0x3f6d]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rcx, [rip + 0x3f6d]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_charwidth",
+      "status": "partial",
+      "blocker": {
+        "address": "0x100000b94",
+        "instruction": "lea rax, [rip + 0x3d15]",
+        "kind": "instruction",
+        "reason": "The integer model has no translation for lea rax, [rip + 0x3d15]."
+      }
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "name": "utf8proc_encode_char",
+      "status": "partial",
+      "blocker": {
+        "address": "0x10000067e",
+        "instruction": "js 0x10000073a",
+        "kind": "control-flow",
+        "reason": "The integer model has no translation for js 0x10000073a."
+      }
+    }
+  ],
+  "inventory": [
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "functions": 123,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "functions": 131,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 124,
+      "matchedEntries": 124
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "functions": 131,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 124,
+      "matchedEntries": 124
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "functions": 58,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "functions": 64,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 59,
+      "matchedEntries": 59
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "functions": 64,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 59,
+      "matchedEntries": 59
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "functions": 68,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "functions": 74,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 69,
+      "matchedEntries": 69
+    },
+    {
+      "project": "xxhash",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "functions": 74,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 69,
+      "matchedEntries": 69
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "functions": 117,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "functions": 124,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 118,
+      "matchedEntries": 118
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "functions": 124,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 118,
+      "matchedEntries": 118
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "functions": 58,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "functions": 64,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 59,
+      "matchedEntries": 59
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "functions": 64,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 59,
+      "matchedEntries": 59
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "functions": 67,
+      "ceiling": false,
+      "panel": 5
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "functions": 73,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 68,
+      "matchedEntries": 68
+    },
+    {
+      "project": "xxhash",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "functions": 73,
+      "ceiling": false,
+      "panel": 5,
+      "symbolEntries": 68,
+      "matchedEntries": 68
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "object",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "named",
+      "functions": 40,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 37,
+      "matchedEntries": 37
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "functions": 40,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 37,
+      "matchedEntries": 37
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "object",
+      "functions": 31,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "named",
+      "functions": 35,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 32,
+      "matchedEntries": 32
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "functions": 35,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 32,
+      "matchedEntries": 32
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "object",
+      "functions": 32,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "named",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 33,
+      "matchedEntries": 33
+    },
+    {
+      "project": "utf8proc",
+      "arch": "arm64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 33,
+      "matchedEntries": 33
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "object",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "named",
+      "functions": 40,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 37,
+      "matchedEntries": 37
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O0",
+      "mode": "stripped",
+      "functions": 40,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 37,
+      "matchedEntries": 37
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "object",
+      "functions": 31,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "named",
+      "functions": 35,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 32,
+      "matchedEntries": 32
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-O2",
+      "mode": "stripped",
+      "functions": 35,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 32,
+      "matchedEntries": 32
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "object",
+      "functions": 32,
+      "ceiling": false,
+      "panel": 4
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "named",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 33,
+      "matchedEntries": 33
+    },
+    {
+      "project": "utf8proc",
+      "arch": "x86_64",
+      "opt": "-Os",
+      "mode": "stripped",
+      "functions": 36,
+      "ceiling": false,
+      "panel": 4,
+      "symbolEntries": 33,
+      "matchedEntries": 33
+    }
+  ],
+  "counts": {
+    "object": {
+      "validated": 6,
+      "partial": 48
+    },
+    "stripped": {
+      "validated": 6,
+      "partial": 48
+    },
+    "named": {
+      "validated": 6,
+      "partial": 48
+    }
+  },
+  "partialReasons": {
+    "named": {
+      "memory": 20,
+      "instruction": 26,
+      "control-flow": 2
+    },
+    "object": {
+      "memory": 20,
+      "instruction": 26,
+      "control-flow": 2
+    },
+    "stripped": {
+      "memory": 20,
+      "instruction": 26,
+      "control-flow": 2
+    }
+  },
+  "reasonFrequency": {
+    "named": {
+      "Stack promotion requires a closed leaf with known effects": 8,
+      "The integer model has no translation for sub rsp, 0x10.": 4,
+      "The integer model has no translation for adrp x8, #0x100004000.": 4,
+      "The scalar model cannot reconstruct the memory operand of ldp through x0.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldr through x0.": 2,
+      "The integer model has no translation for rev w8, w1.": 2,
+      "The integer model has no translation for sub rsp, 0x20.": 2,
+      "The integer model has no translation for push r15.": 2,
+      "The scalar model cannot reconstruct the memory operand of mov through rdi.": 2,
+      "The integer model has no translation for bswap esi.": 2,
+      "The integer model has no translation for lsr w8, w0, #0xb.": 2,
+      "The scalar model cannot reconstruct the memory operand of strb through x1.": 2,
+      "The integer model has no translation for and al, cl.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldp through x8.": 1,
+      "The scalar model cannot reconstruct the memory operand of ldp through x1.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rdi.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rsi.": 1,
+      "The scalar model cannot reconstruct the memory operand of mov through rbp.": 1,
+      "The integer model has no translation for mov cl, al.": 1,
+      "The integer model has no translation for lea rcx, [rip + 0x3ffb].": 1,
+      "The integer model has no translation for lea rax, [rip + 0x3d8d].": 1,
+      "The integer model has no translation for js 0x10000075e.": 1,
+      "The integer model has no translation for lea rcx, [rip + 0x3f6d].": 1,
+      "The integer model has no translation for lea rax, [rip + 0x3d15].": 1,
+      "The integer model has no translation for js 0x10000073a.": 1
+    },
+    "object": {
+      "Stack promotion requires a closed leaf with known effects": 8,
+      "pending object-file relocation": 8,
+      "The integer model has no translation for sub rsp, 0x10.": 4,
+      "The scalar model cannot reconstruct the memory operand of ldp through x0.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldr through x0.": 2,
+      "The integer model has no translation for rev w8, w1.": 2,
+      "The integer model has no translation for sub rsp, 0x20.": 2,
+      "The integer model has no translation for push r15.": 2,
+      "The scalar model cannot reconstruct the memory operand of mov through rdi.": 2,
+      "The integer model has no translation for bswap esi.": 2,
+      "The integer model has no translation for lsr w8, w0, #0xb.": 2,
+      "The scalar model cannot reconstruct the memory operand of strb through x1.": 2,
+      "The integer model has no translation for and al, cl.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldp through x8.": 1,
+      "The scalar model cannot reconstruct the memory operand of ldp through x1.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rdi.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rsi.": 1,
+      "The scalar model cannot reconstruct the memory operand of mov through rbp.": 1,
+      "The integer model has no translation for mov cl, al.": 1,
+      "The integer model has no translation for js 0x28e.": 1,
+      "The integer model has no translation for js 0x26b.": 1
+    },
+    "stripped": {
+      "Stack promotion requires a closed leaf with known effects": 8,
+      "The integer model has no translation for sub rsp, 0x10.": 4,
+      "The integer model has no translation for adrp x8, #0x100004000.": 4,
+      "The scalar model cannot reconstruct the memory operand of ldp through x0.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldr through x0.": 2,
+      "The integer model has no translation for rev w8, w1.": 2,
+      "The integer model has no translation for sub rsp, 0x20.": 2,
+      "The integer model has no translation for push r15.": 2,
+      "The scalar model cannot reconstruct the memory operand of mov through rdi.": 2,
+      "The integer model has no translation for bswap esi.": 2,
+      "The integer model has no translation for lsr w8, w0, #0xb.": 2,
+      "The scalar model cannot reconstruct the memory operand of strb through x1.": 2,
+      "The integer model has no translation for and al, cl.": 2,
+      "The scalar model cannot reconstruct the memory operand of ldp through x8.": 1,
+      "The scalar model cannot reconstruct the memory operand of ldp through x1.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rdi.": 1,
+      "The scalar model cannot reconstruct the memory operand of imul through rsi.": 1,
+      "The scalar model cannot reconstruct the memory operand of mov through rbp.": 1,
+      "The integer model has no translation for mov cl, al.": 1,
+      "The integer model has no translation for lea rcx, [rip + 0x3ffb].": 1,
+      "The integer model has no translation for lea rax, [rip + 0x3d8d].": 1,
+      "The integer model has no translation for js 0x10000075e.": 1,
+      "The integer model has no translation for lea rcx, [rip + 0x3f6d].": 1,
+      "The integer model has no translation for lea rax, [rip + 0x3d15].": 1,
+      "The integer model has no translation for js 0x10000073a.": 1
+    }
+  },
+  "comparison": {
+    "baselineEngine": "f49e41521131f38c8e4883396b74665b0155ba6656af588c15685fccce913dbd",
+    "compared": 162,
+    "changes": []
+  }
+}

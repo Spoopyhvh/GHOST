@@ -134,7 +134,7 @@ def check_semantics(arch, kind, rows):
                     raise ValueError("Overlapping load destinations")
                 read_array(match.groups()[-1], len(dests))
             else:
-                allowed = ({"fadd", "fsub", "fmul"} if floating else
+                allowed = ({"fadd", "fsub", "fmul", "fdiv"} if floating else
                            {"add", "sub", "mul", "eor", "and", "orr", "madd", "msub"})
                 parts = operands.split(", ")
                 count = 4 if op in ("madd", "msub") else 3
@@ -151,7 +151,7 @@ def check_semantics(arch, kind, rows):
             if "x0" in dests:
                 pointer_live = False
         else:
-            allowed = ({"movsd", "addsd", "subsd", "mulsd"} if floating else
+            allowed = ({"movsd", "addsd", "subsd", "mulsd", "divsd"} if floating else
                        {"mov", "add", "sub", "imul", "and", "or", "xor"})
             parts = operands.split(", ")
             if op not in allowed or len(parts) != 2 or not re.fullmatch(reg, parts[0]):

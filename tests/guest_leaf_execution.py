@@ -3,6 +3,7 @@ import ctypes
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
+import math
 from pathlib import Path
 import random
 import struct
@@ -38,11 +39,25 @@ def oracle(kernel, cells, scalar):
         return ((cells[0] ^ cells[2]) + cells[3] * scalar) & MASK
     if kernel == "blend":
         return ((cells[0] + scalar) & MASK) ^ ((cells[1] - cells[3]) & MASK)
+    if kernel == "quotient":
+        denominator = cells[0]
+        if denominator == 0.0:
+            # Python raises on division by zero. The guest ABI masks FP traps.
+            sign = math.copysign(1.0, scalar) * math.copysign(1.0, denominator)
+            return math.copysign(math.inf, sign)
+        return scalar / denominator
     return (cells[0] - cells[1]) * scalar + cells[3]
 
 
 def vectors(kernel):
     rng = random.Random(0x842572)
+    if kernel == "quotient":
+        edges = [(1.0, -0.0), (-2.0, 0.0), (3.0, 1.0), (0.0, -1.0),
+                 (-0.0, -1.0), (2.0, sys.float_info.min), (2.0, -5e-324),
+                 (5e-324, sys.float_info.max), (5e-324, 5e-324)]
+        return [([divisor, 0.0, 0.0, 0.0], numerator) for divisor, numerator in edges] + [
+            ([rng.uniform(0.1, 10.0), 0.0, 0.0, 0.0], rng.uniform(-10.0, 10.0))
+            for _ in range(12)]
     if kernel == "affine":
         data = [([0.0, 0.0, -1.0, -0.0], -2.0), ([1.5, -4.25, 0.0, 5.0], -0.25),
                 ([5e-324, 0.0, 0.0, 0.0], 1.0)]
@@ -67,8 +82,8 @@ def main():
     total = 0
     with tempfile.TemporaryDirectory(prefix="ghost-owned-leaves-") as d:
         out = Path(d)
-        for kernel in ("weighted", "affine", "blend"):
-            kind = "f64" if kernel == "affine" else "u64"
+        for kernel in ("quotient", "weighted", "affine", "blend"):
+            kind = "f64" if kernel in ("affine", "quotient") else "u64"
             typ = ctypes.c_double if kind == "f64" else ctypes.c_uint64
             to_word = word if kind == "f64" else int
             host = out / (kernel + ".dylib")
@@ -154,8 +169,8 @@ def main():
         link.symlink_to(path)
         denials["symlink"] = expect_rejection(leaf.capture, link, digest)
     print(json.dumps({"programs": records, "comparisons": total, "denials": denials,
-                      "cliCases": 3, "oracle": "Host separately compiled O0 plus independent Python formulas",
-                      "inputCoverage": "Same 12 vectors per build. Includes wraparound, negative zero and a subnormal.",
+                      "cliCases": len({record["kernel"] for record in records}), "oracle": "Host separately compiled O0 plus independent Python formulas",
+                      "inputCoverage": "12 vectors per original kernel and 21 for division, reused across architectures and optimization levels.",
                       "sourceSHA256": sha256(SOURCE.read_bytes()).hexdigest(),
                       "unicorn": leaf.lab.uc.__version__}, indent=2))
 

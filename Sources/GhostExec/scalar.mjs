@@ -10,7 +10,19 @@ const arithmetic = new Map(
     shr: (x, y) => x >> y,
   }),
 );
+// These operations already have fixed-width operands in GhostCore's IR.
+const modifiedArithmetic = new Map();
+for (const base of ["add", "sub", "and", "or", "xor"]) {
+  for (const modifier of ["lsl", "lsr"])
+    modifiedArithmetic.set(base + "." + modifier, {base, modifier});
+}
+for (const base of ["add", "sub"]) {
+  for (const modifier of ["uxtw", "sxtw"])
+    modifiedArithmetic.set(base + "." + modifier, {base, modifier});
+}
+const extendedOps = new Set([...modifiedArithmetic.keys(), "extract.unsigned", "umaddl", "umsubl"]);
 const effects = new Set([
+  ...extendedOps,
   ...arithmetic.keys(),
   "ashr",
   "address.low32",
@@ -46,6 +58,7 @@ const effects = new Set([
 
 const flagKinds = new Set(["subtract", "add", "arm-logical", "x86-logical"]);
 const valueArities = new Map([
+  ...Array.from(extendedOps, op => [op, 3]),
   ...[
     ...arithmetic.keys(),
     "ashr",
@@ -112,6 +125,27 @@ function validatePredicate(row, arch, taggedFlagsRequired) {
     (kind === "x86-logical" && arch !== "x86")
   )
     throw Error("Unsupported scalar flag producer metadata");
+}
+
+function validateExtended(row, arch, bits) {
+  if (!extendedOps.has(row.op)) return;
+  if ((row.op === "extract.unsigned" ? !arch : arch !== "arm64") ||
+      ![32, 64].includes(bits) || row.operands.length !== 3 || row.writes.length !== 1)
+    throw Error("Invalid extended scalar instruction");
+  const count = (operand) => {
+    if (!/^#(?:0|[1-9][0-9]?)$/.test(operand))
+      throw Error("Invalid scalar immediate");
+    return Number(operand.slice(1));
+  };
+  if (row.op === "extract.unsigned") {
+    const offset = count(row.operands[1]), length = count(row.operands[2]);
+    if (!length || offset + length > bits) throw Error("Invalid scalar bit field");
+  } else if (modifiedArithmetic.has(row.op)) {
+    const shift = count(row.operands[2]);
+    const extendedWord = row.op.endsWith("xtw");
+    if (shift >= bits || (extendedWord && (bits !== 64 || shift > 4)))
+      throw Error("Invalid modified scalar operand");
+  } else if (bits !== 64) throw Error("Widening multiply requires a 64-bit result");
 }
 
 function planWrites(row, width) {
@@ -274,7 +308,17 @@ export function compileScalar(report, address) {
     );
   for (const row of rows) {
     validatePredicate(row, arch, taggedFlagsRequired);
-    writesByAddress.set(row.address, planWrites(row, row.valueBits ?? width));
+    const bits = row.valueBits ?? width;
+    validateExtended(row, arch, bits);
+    const writes = planWrites(row, bits);
+    for (const effect of writes) {
+      if ((extendedOps.has(effect.op) || extendedOps.has(row.op)) &&
+          (effect.op !== row.op || effect.valueBits !== bits ||
+           effect.operands.length !== row.operands.length ||
+           !effect.operands.every((operand, i) => operand === row.operands[i])))
+        throw Error("Inconsistent extended scalar write effect");
+    }
+    writesByAddress.set(row.address, writes);
   }
   return {
     address,
@@ -336,6 +380,20 @@ function compute(op, values, width) {
     (op === "insert16" && c >= BigInt(width))
   )
     throw Error("Invalid scalar shift count");
+  const modified = modifiedArithmetic.get(op);
+  if (modified) {
+    const {base, modifier} = modified;
+    let operand = b;
+    if (modifier === "sxtw") operand = BigInt.asIntN(32, b);
+    if (modifier === "uxtw") operand = BigInt.asUintN(32, b);
+    operand = modifier === "lsr" ? operand >> c : operand << c;
+    return arithmetic.get(base)(a, operand);
+  }
+  if (op === "extract.unsigned") return (a >> b) & ((1n << c) - 1n);
+  if (op === "umaddl" || op === "umsubl") {
+    const product = BigInt.asUintN(32, a) * BigInt.asUintN(32, b);
+    return op === "umaddl" ? c + product : c - product;
+  }
   if (op === "or8") return a | (b & 255n);
   if (op === "or.low8") return (a | b) & 255n;
   if (op === "extract.byte") return (a >> b) & 255n;

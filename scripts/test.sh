@@ -18,6 +18,11 @@ node tests/titan_declarations.mjs
 scripts/titan-desktop-tests.sh
 python3 tests/titan_failure_test.py
 node tests/titan_memory_dependencies.mjs
+node tests/native-navigation.mjs
+node tests/native-partial-replay.mjs
+python3 tests/blind/integer_leaves.py
+python3 tests/blind/byte_writer.py
+python3 tests/blind/check_recovery.py
 python3 tests/native_metadata.py
 node tests/native_widths_mcp.mjs
 lua_args=()
@@ -31,6 +36,13 @@ if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then
 fi
 node tests/lua_source.mjs ${lua_args[@]+"${lua_args[@]}"}
 node tests/lua-bytecode.mjs
+node tests/lua-virtual.mjs
+if [ -n "${GHOST_TEST_LUAJIT:-}" ] || [ -n "${GHOST_LUA_COMPILERS:-}" ] || [ -x .deps/eclipse/LuaJIT-2.1/src/luajit ]; then
+  node tests/lua-virtual-differential.mjs
+else
+  echo "Skipping virtual Lua differential checks (LuaJIT unavailable)"
+fi
+node tests/lua-virtual-mcp.mjs
 node tests/lua-lexical-mcp.mjs
 node tests/eclipse-mcp.mjs
 if [ -n "${GHOST_LUA_COMPILERS:-}" ]; then

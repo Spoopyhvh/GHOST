@@ -22,9 +22,14 @@ struct CoverageView: View {
               metric("Unsupported instructions", legacy ? "Unavailable" : "\(opaque.count)")
               metric("Control flow", control(model.controlModel))
               metric("Memory", memory(model.memoryModel))
-              metric("Pseudocode", reconstruction(model))
+              metric("Pseudocode", function.integerLeafProjection ?? (function.stackFunctionLines != nil ? "Recovered stack value across a direct call" : reconstruction(model)))
               metric("Type evidence", model.valueBits.map { "\($0)-bit register projection" } ?? "Unavailable")
               metric("Function start", function.provenance + (function.confidence.map { " · " + $0 } ?? ""))
+            }
+            if let issue = function.firstBlocker {
+              Text("First recovery blocker").font(.headline)
+              Button(issue.address + "   " + issue.instruction) { visit(issue.address) }.buttonStyle(.link)
+              Text(issue.reason)
             }
             if let scope = model.scope {
               Text(scope).font(.callout).foregroundStyle(.secondary)

@@ -55,6 +55,7 @@ struct FlowView: View {
     let visible = Array(f.cfg.nodes.prefix(256))
     let indices = Dictionary(
       uniqueKeysWithValues: visible.enumerated().map { ($0.element.address, $0.offset) })
+    let caseLabels = Dictionary(grouping: f.cfg.edges.filter { $0.kind == "case" || $0.kind == "default" }, by: \.to)
     ScrollView {
       ZStack(alignment: .topLeading) {
         Canvas { ctx, size in
@@ -81,7 +82,9 @@ struct FlowView: View {
             Button {
               visit(n.address)
             } label: {
-              Text(n.address).font(mono).padding(.horizontal, 10).frame(height: 36)
+              Text(([n.address] + (caseLabels[n.address] ?? []).map { edge in
+                edge.kind == "default" ? "default" : "case " + (edge.values ?? []).map(String.init).joined(separator: ", ")
+              }).joined(separator: "  ·  ")).font(mono).padding(.horizontal, 10).frame(height: 36)
                 .background(
                   selected == n.address ? violet.opacity(0.25) : Color.secondary.opacity(0.12),
                   in: RoundedRectangle(cornerRadius: 5))
@@ -89,6 +92,12 @@ struct FlowView: View {
           }
         }.padding(.leading, 42)
       }.frame(height: CGFloat(visible.count * 44), alignment: .top)
+      ForEach(f.switches ?? [], id: \.dispatch) { item in
+        let missing = item.cases.filter { $0.target == nil }.map { String($0.value) }
+        if !missing.isEmpty {
+          Text(item.dispatch + " · unresolved cases " + missing.joined(separator: ", ")).font(.caption)
+        }
+      }
       if f.cfg.nodes.count > 256 { Text("Showing first 256 blocks").font(.caption) }
     }
   }
@@ -143,6 +152,9 @@ struct Inspector: View {
         Text(i.mnemonic + " " + i.operands).font(mono).textSelection(.enabled)
         Text("File " + i.offset + "  ·  " + i.flow).font(.caption.monospaced()).foregroundStyle(
           .secondary)
+        if let reason = studio.current?.blocker(at: i.address) {
+          Label(reason, systemImage: "questionmark.circle").font(.caption).textSelection(.enabled)
+        }
         if let reads = i.reads, !reads.isEmpty {
           Text("Reads  " + reads.joined(separator: ", ")).font(.caption.monospaced())
         }
@@ -241,6 +253,7 @@ struct Inspector: View {
 }
 struct Workbench: View {
   @ObservedObject var studio: Studio
+  @FieldState private var buildTarget: BuildTarget?
   @FieldState private var declarationTarget: DeclarationTarget?
   @FieldState private var showDiff = false
   @FieldState private var showActivity = false
@@ -286,24 +299,46 @@ struct Workbench: View {
               Text(r.info.architecture).font(.caption.monospaced()).foregroundStyle(themed ? theme.media.tint : violet)
             }.padding(12)
             Picker("View", selection: $studio.tab) {
-              ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA", "Coverage"], id: \.self) { Text($0) }
+              ForEach(["Assembly", "Hex", "Pseudocode", "IR", "SSA", "Coverage"] + (r.antiCheatTriage == nil ? [] : ["Triage"]), id: \.self) { Text($0) }
             }.pickerStyle(.segmented).padding(.horizontal, 10)
             if let f = studio.current {
               HStack {
-                Text(f.name + "    " + f.provenance + "    ·    " + (f.semantic?.status ?? "legacy"))
+                Text(f.summary)
                   .font(mono).foregroundStyle(themed ? theme.media.tint : violet)
                 Spacer()
+                if studio.tab == "Pseudocode", f.integerLeafLines != nil || f.stackFunctionLines != nil || f.bufferFunctionLines != nil || f.floatingPointLines != nil {
+                  Button("Build recovered C") {
+                    buildTarget = BuildTarget(name:f.name,architecture:r.info.architecture,
+                      floating:f.floatingPointLines != nil,lines:f.displayLines,
+                      original:r.instructions.filter { ins in
+                        guard let pc=UInt64(ins.address.dropFirst(2),radix:16),
+                              let start=UInt64(f.address.dropFirst(2),radix:16),
+                              let end=UInt64(f.end.dropFirst(2),radix:16) else { return false }
+                        return pc>=start && pc<end
+                      }.map { .init(address:$0.address,mnemonic:$0.mnemonic,operands:$0.operands) })
+                  }
+                  Button("Copy C") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(f.displayLines.map(\.text).joined(separator: "\n") + "\n", forType: .string)
+                  }
+                }
                 if let project = studio.savedID {
                   Button("Edit declaration…") {
                     declarationTarget = DeclarationTarget(project: project, function: f, notes: r.notes ?? [])
                   }
                 }
               }.padding(10)
+                .sheet(item: $buildTarget) { target in RecoveredBuildView(target:target) }
                 .sheet(item: $declarationTarget) { target in
                   DeclarationEditor(studio: studio, target: target)
                 }
             }
-            if studio.tab == "Hex" {
+            if studio.tab == "Triage", let triage = r.antiCheatTriage {
+              PEComparisonWorkspace(snapshot: r, triage: triage) { address, isFunction in
+                studio.tab = isFunction ? "Assembly" : "Hex"
+                studio.go(address)
+              }.id(triage.sha256)
+            } else if studio.tab == "Hex" {
               HexView(studio: studio)
             } else if studio.tab == "Coverage" {
               CoverageView(function: studio.current, architecture: r.info.architecture) { address in
@@ -312,7 +347,7 @@ struct Workbench: View {
               }
             } else {
               if studio.tab == "Pseudocode", let function = studio.current,
-                 function.semantic?.status != "modeled" {
+                 function.semantic?.status != "modeled", function.integerLeafLines == nil, function.stackFunctionLines == nil, function.floatingPointLines == nil, function.bufferFunctionLines == nil {
                 Text("Partial analysis · block-local expressions")
                   .font(.caption).foregroundStyle(.orange).padding(.horizontal, 12)
               }
@@ -353,17 +388,46 @@ struct Workbench: View {
                       }
                     } else if studio.tab == "Pseudocode" {
                       if let selected = studio.current {
+                        ForEach(selected.switches ?? [], id: \.dispatch) { item in
+                          DisclosureGroup("switch (" + item.selector + ")  ·  " + String(item.cases.count) + " cases") {
+                            ForEach(item.cases, id: \.value) { entry in
+                              if let target = entry.target {
+                                Button("case " + String(entry.value) + ":  " + target) {
+                                  studio.tab = "Assembly"
+                                  studio.go(target)
+                                }
+                              } else {
+                                Text("case " + String(entry.value) + ":  unresolved")
+                                  .foregroundStyle(.secondary)
+                              }
+                            }
+                            Button("default:  " + item.defaultTarget) {
+                              studio.tab = "Assembly"
+                              studio.go(item.defaultTarget)
+                            }
+                          }.font(mono).padding(.horizontal, 10)
+                        }
                         PseudocodeDeclarations(address: selected.address, notes: r.notes ?? [])
                       }
                       ForEach(
                         Array((studio.current?.displayLines ?? []).enumerated()), id: \.offset
                       ) { row, line in
-                        Text(line.address + "   " + line.text).font(mono)
+                        let reason = studio.current?.blocker(at: line.address)
+                        HStack {
+                          Text(line.address + "   " + (studio.current?.declarationLines?[line.address] ?? line.text)).font(mono)
+                          if let reason {
+                            Image(systemName: "questionmark.circle").foregroundStyle(.orange)
+                              .help(reason).accessibilityLabel(reason)
+                          }
+                        }
                           .fixedSize(horizontal: true, vertical: false)
                           .padding(3).background(
                             line.address == studio.active ? violet.opacity(0.17) : Color.clear
                           )
-                          .contentShape(Rectangle()).onTapGesture { studio.go(line.address) }
+                          .contentShape(Rectangle()).onTapGesture {
+                            if reason != nil { studio.tab = "Assembly" }
+                            studio.go(line.address)
+                          }
                           .contextMenu {
                             Button("Show assembly") {
                               studio.go(line.address)

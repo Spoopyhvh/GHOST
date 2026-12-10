@@ -8,6 +8,10 @@ u64 ghost_weighted(const u64 *values, u64 scale) {
 double ghost_affine(const double *values, double scale) {
     return (values[0] - values[1]) * scale + values[3];
 }
+#elif defined(GHOST_LEAF_QUOTIENT)
+double ghost_quotient(const double *values, double numerator) {
+    return numerator / values[0];
+}
 #elif defined(GHOST_LEAF_BLEND)
 u64 ghost_blend(const u64 *values, u64 bias) {
     return (values[0] + bias) ^ (values[1] - values[3]);

@@ -13,7 +13,10 @@ struct Block: Decodable, Identifiable {
   let address, end: String
   var id: String { address }
 }
-struct Edge: Decodable { let from, to, kind: String }
+struct Edge: Decodable {
+  let from, to, kind: String
+  let values: [Int]?
+}
 struct Graph: Decodable {
   let nodes: [Block]
   let edges: [Edge]
@@ -54,14 +57,45 @@ struct SemanticView: Decodable {
   let references: [UseSite]?
   let ssa: [Definition]?
 }
+struct DeclarationOption: Decodable {
+  let address, kind, label: String
+}
+struct RecoveredSwitch: Decodable {
+  struct Case: Decodable { let value: Int; let target: String? }
+  let address, dispatch, selector, table, defaultTarget: String
+  let cases: [Case]
+}
+struct RecoveryBlocker: Decodable { let address, reason, kind, instruction: String }
 struct Routine: Decodable, Identifiable {
+  let sha256: String?
+  var summary: String {
+    let status: String
+    if let projection = integerLeafProjection { status = projection }
+    else if stackFunctionLines != nil { status = "recovered stack value" }
+    else if bufferFunctionLines != nil { status = "recovered buffer function" }
+    else { status = semantic?.status ?? "legacy" }
+    return name + "    " + provenance + "    ·    " + status
+  }
   let address, end, name, provenance: String
   let confidence: String?
   let cfg: Graph
+  let firstBlocker: RecoveryBlocker?
+  let switches: [RecoveredSwitch]?
+  let declarationOptions: [DeclarationOption]?
+  let declarationLines, blockers: [String: String]?
+  func blocker(at address: String) -> String? {
+    if let blockers { return blockers[address] }
+    guard integerLeafLines == nil && stackFunctionLines == nil && bufferFunctionLines == nil && floatingPointLines == nil && semantic?.status != "modeled" else { return nil }
+    return semantic?.diagnostics?.first { $0.address == address }?.reason
+  }
+  let integerLeafProjection: String?
+  let integerLeafLines, stackFunctionLines, localLines, floatingPointLines, bufferFunctionLines: [Statement]?
   let pseudocode: [Statement]
   let semantic: SemanticView?
   var displayLines: [Statement] {
-    semantic?.status == "modeled" ? semantic?.lines ?? pseudocode : pseudocode
+    if let lines = integerLeafLines { return lines }
+    if let lines = stackFunctionLines ?? localLines ?? floatingPointLines ?? bufferFunctionLines { return lines }
+    return semantic?.status == "modeled" ? semantic?.lines ?? pseudocode : pseudocode
   }
   var id: String { address }
 }
@@ -74,11 +108,13 @@ struct Literal: Decodable { let address, text: String }
 struct Ref: Decodable { let from, to, kind: String }
 struct Note: Decodable { let address, kind, text: String }
 struct Header: Decodable {
+  let instructionBudget: Int?
   let format, architecture, decoder: String
   let entry: String?
   let instructionLimitReached: Bool
 }
 struct Report: Decodable {
+  let antiCheatTriage: AntiCheatTriage?
   let info: Header
   let functions: [Routine]
   let instructions: [Instruction]
@@ -258,6 +294,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
         }.value
         guard generation == token else { return }
         report = r
+        if tab == "Triage" && r.antiCheatTriage == nil { tab = "Assembly" }
         file = url
         data = bytes
         documentName = url.lastPathComponent
@@ -365,6 +402,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
         let bytes = try await run("ghost-project", ["source", project.id])
         guard generation == token else { return }
         report = r
+        if tab == "Triage" && r.antiCheatTriage == nil { tab = "Assembly" }
         data = bytes
         file = nil
         savedID = project.id
@@ -429,7 +467,13 @@ private struct PrivacyState: Decodable { let offline: Bool }
     Task {
       do {
         _ = try await run("ghost-project", args, env: ["GHOST_EXPECT_ID": expected])
-        if analyzedID == expected { savedID = expected }
+        if analyzedID == expected {
+          let payload = try await run("ghost-project", ["inspect", expected])
+          if analyzedID == expected {
+            report = try JSONDecoder().decode(Report.self, from: payload)
+            savedID = expected
+          }
+        }
         log(share ? "Approved snapshot for MCP" : "Saved private project")
         await refresh()
       } catch { log(error.localizedDescription) }

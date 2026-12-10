@@ -1,3 +1,7 @@
+import {reanalyzeCapture} from "./proof-capture.mjs";
+import {partialResult,recoveredLines} from "./partial-result.mjs";
+import {isDeepStrictEqual} from "node:util";
+import { declarationView, checkLayoutEdit } from "./declaration-view.mjs";
 import { decideGrant, holdAllGrants, listGrantReview, revokeProject } from "./grant-review.mjs";
 import { indexAtlas } from "./atlas.mjs";
 import { handleEvidenceAdmin } from "./evidence-admin.mjs";
@@ -109,6 +113,17 @@ try {
         JSON.stringify(diffIntervals(left, f, right, g, offset, 64, args[5])),
       );
     }
+  } else if (action === "replay-blocker" && args.length===2) {
+    const [id,address]=args;
+    const row=db.prepare("SELECT report FROM projects WHERE approved=1 AND id=?").get(id);
+    if(!row)throw Error("Project unavailable or access revoked");
+    const saved=JSON.parse(row.report), fresh=reanalyzeCapture(db,id,saved);
+    const get=(r)=>r.functions.find(f=>f.address===address);
+    const before=get(saved), after=get(fresh);
+    if(!before || !after)throw Error("Function entry absent in stored or fresh analysis");
+    const current=partialResult(fresh,after);
+    console.log(JSON.stringify({project:id,address,reproduced:!!current && isDeepStrictEqual(before.firstBlocker,after.firstBlocker),
+      previous:before.firstBlocker??null,current,recovered:!!recoveredLines(after)||after.semantic?.status==="modeled"}));
   } else if (action === "inspect") {
     const row = db
       .prepare("SELECT report FROM projects WHERE id=?")
@@ -123,7 +138,7 @@ try {
     );
     for (const f of report.functions)
       if (names.has(f.address)) f.name = names.get(f.address);
-    console.log(JSON.stringify({ ...report, notes }));
+    console.log(JSON.stringify({ ...declarationView(report, notes), notes }));
   } else if (action === "source") {
     const row = db
       .prepare("SELECT source FROM projects WHERE id=?")
@@ -132,8 +147,9 @@ try {
     process.stdout.write(row.source);
   } else if (action === "note") {
     const [id, address, kind, text] = args;
+    const layout = kind?.startsWith("layout:") || kind?.startsWith("member:") || kind?.startsWith("local:");
     if (
-      (!["bookmark", "comment", "name", "signature"].includes(kind) &&
+      (!layout && !["bookmark", "comment", "name", "signature"].includes(kind) &&
         !kind?.startsWith("type:")) ||
       !text ||
       text.length > 256
@@ -142,6 +158,7 @@ try {
     const row = db.prepare("SELECT report FROM projects WHERE id=?").get(id);
     if (!row) throw Error("Save the project first");
     const r = JSON.parse(row.report);
+    if (layout) checkLayoutEdit(r, db.prepare("SELECT address,kind,text FROM notes WHERE project=?").all(id), address, kind, text);
     if (kind === "signature" && !/^[A-Za-z0-9_ (),*]+$/.test(text))
       throw Error("Invalid signature characters");
     if (
@@ -154,7 +171,7 @@ try {
       throw Error("Unknown modeled variable or scalar type");
     if (
       !(
-        kind === "name" || kind === "signature" || kind.startsWith("type:")
+        layout || kind === "name" || kind === "signature" || kind.startsWith("type:")
           ? r.functions
           : r.instructions
       ).some((i) => i.address === address)

@@ -15,6 +15,7 @@ cleanup() {
 trap cleanup EXIT
 app="$stage/GHOST.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/dist"
+cp assets/GHOST.icns "$app/Resources/"
 /bin/bash scripts/bundle-node.sh "$app"
 cp .build/release/GhostUI "$app/MacOS/GHOST"
 cp dist/{GhostCLI,libcapstone.5.dylib} "$app/Resources/"
@@ -35,6 +36,7 @@ cat > "$app/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>studio.ghost.mac</string>
 <key>CFBundleName</key><string>GHOST</string>
+<key>CFBundleIconFile</key><string>GHOST.icns</string>
 <key>CFBundleExecutable</key><string>GHOST</string>
 <key>CFBundleShortVersionString</key><string>10.0.0</string>
 <key>CFBundleVersion</key><string>100d1</string>

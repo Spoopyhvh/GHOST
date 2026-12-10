@@ -301,7 +301,7 @@ export function registerAnalysisTools(
   );
   tool(
     "get_function_diff",
-    "Compare instruction bytes or pseudocode by ordinal within two explicitly selected functions.",
+    "Compare instruction bytes or pseudocode with block and sequence alignment within two explicitly selected functions.",
     {
       ...listing,
       other: project,

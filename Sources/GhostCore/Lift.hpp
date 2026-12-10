@@ -34,6 +34,20 @@ struct Frame {
 };
 inline Lifted lift(const Ins &i, bool arm, Frame &state) {
   Str result = arm ? "w0" : "eax";
+  if (i.byteAccess) {
+    const auto &a = *i.byteAccess;
+    Str offset = a.index;
+    if (offset.empty()) offset = std::to_string(a.displacement);
+    else if (a.displacement) offset += " + (" + std::to_string(a.displacement) + ")";
+    Str element = "((uint8_t *)" + a.base + ")[" + offset + "]";
+    Str text;
+    if (a.store) text = element + " = (uint8_t)" + (a.value == "wzr" ? "0" : a.value) + ";";
+    else if (a.value == "wzr") text = "(void)" + element + ";";
+    else text = a.value + " = " + element + ";";
+    if (a.postIncrement) text += " " + a.base + " += " + std::to_string(a.postIncrement) + ";";
+    state.values.clear();
+    return {a.store ? "buffer.store.u8" : "buffer.load.u8", text};
+  }
   if (i.mnemonic == "nop")
     return {"nop", "/* nop */"};
   if (i.mnemonic == "ret" && i.operands.empty()) {

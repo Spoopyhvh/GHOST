@@ -65,7 +65,7 @@ Flow computes reachability, dominators on observed edges, and postdominators fro
 
 Semantics computes live-in and live-out sets to a fixed point. It assigns an SSA version to each definition, inserts live phi nodes at joins, and records predecessor-specific operands. An instruction address accompanies each definition and use. A sparse worklist propagates exact width-aware constants through copies, arithmetic and merges. Return and branch uses seed a backward mark that removes unused scalar definitions from emitted statements. The printer emits nested conditionals, early returns and supported loops. Overlapping regions fall back to block labels and explicit transfers. Unsupported behavior falls back to the partial lift with separate diagnostics.
 
-The interval digest covers bytes including padding. A second digest exists only for modeled functions. It covers the ISA, reachable block ordinals, normalized operations, register names, constants, predicates and transfer directions. It excludes absolute instruction addresses and no-ops. Matching exposes byte equality, equality of this scalar projection or symbol-name evidence independently. Diff pages compare selected instructions or pseudocode lines by ordinal.
+The interval digest covers bytes including padding. A second digest exists only for modeled functions. It covers the ISA, reachable block ordinals, normalized operations, register names, constants, predicates and transfer directions. It excludes absolute instruction addresses and no-ops. Matching exposes byte equality, equality of this scalar projection or symbol-name evidence independently. Diff pages anchor unchanged blocks and align intervening instruction or pseudocode sequences.
 
 ## Storage and permissions
 

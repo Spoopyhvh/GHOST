@@ -1,7 +1,9 @@
 import { analyzeSource } from "./source.mjs";
 import { analyzeBytecode } from "./bytecode.mjs";
 
-export const luaRevision = "eclipse.1";
+import { recoverVirtualLua } from "./virtual.mjs";
+
+export const luaRevision = "eclipse.3";
 const signatures = [Buffer.from([27, 76, 117, 97]), Buffer.from([27, 76, 74])];
 
 export function isLuaChunk(bytes) {
@@ -27,6 +29,7 @@ export function analyzeLua(bytes, mode = "lua") {
   }
   if (bytes[0] === 27 && !bytecode) throw Error("Unsupported or truncated Lua chunk signature");
   const result = bytecode ? analyzeBytecode(bytes) : analyzeSource(bytes, { version: mode === "lua" ? "auto" : mode });
+  if (!bytecode) recoverVirtualLua(result);
   return envelope(result);
 }
 

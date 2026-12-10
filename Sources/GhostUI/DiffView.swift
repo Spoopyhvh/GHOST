@@ -7,9 +7,12 @@ private struct DiffCell: Decodable {
 }
 private struct DiffRow: Decodable {
   let ordinal: Int
+  let change: String?
   let before, after: DiffCell?
 }
 private struct DiffPage: Decodable {
+  let ambiguous: Bool?
+  let limitations: [String]?
   let total: Int
   let next: Int?
   let items: [DiffRow]
@@ -47,10 +50,12 @@ struct DiffView: View {
         Text("Pseudocode").tag("pseudocode")
       }.pickerStyle(.segmented)
       if let page {
-        Text("\(page.total) differing positions").font(.headline)
+        Text("\(page.total) aligned edits").font(.headline)
+        if page.ambiguous == true { Text("More than one alignment is possible.").font(.caption) }
+        ForEach(page.limitations ?? [], id: \.self) { Text($0).font(.caption) }
         List(page.items, id: \.ordinal) { r in
           HStack {
-            Text(String(r.ordinal)).foregroundStyle(.secondary)
+            Text(r.change ?? String(r.ordinal)).foregroundStyle(.secondary)
             cell(r.before)
             cell(r.after)
           }

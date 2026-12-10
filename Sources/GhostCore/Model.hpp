@@ -50,12 +50,15 @@ struct Section {
   U va, size, offset, fileSize;
   bool exec;
   unsigned permissions;
+  bool literal16 = false;
+  bool linkedConstant = false;
 };
 struct Symbol {
   enum class Code { candidate, function, excluded };
   Str name, kind;
   U va;
   Code code = Code::candidate;
+  std::optional<U> importNameVA;
 };
 struct Image {
   Reader file;
@@ -95,6 +98,13 @@ struct Ins {
   U target = 0;
   Vec<Str> reads, writes;
   Vec<U> dataRefs;
+  struct ByteAccess {
+    Str value, base, index;
+    int64_t displacement, postIncrement;
+    bool store;
+  };
+  std::optional<ByteAccess> byteAccess;
+  Str memoryBase;
   struct StackAccess {
     Str reg;
     int offset;
