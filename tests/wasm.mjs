@@ -115,6 +115,61 @@ assert.match(
   /i64.const\(9223372036854775807\)/,
 );
 assert.equal(choose.pseudocode.status, "unavailable");
+// A self-authored (i32) -> i32 module lets the host engine independently
+// validate each body and check both sides of the decompiled choice.
+const choiceModule = (ops) => module(
+  typeSection, section(3, [1, 0]), section(7, [1, ...str("f"), 0, 0]),
+  section(10, [1, ...body([...ops, 0x0b])]),
+);
+const getArg = [0x20, 0], small = (n) => [0x41, n];
+function verifyChoice(ops, expected, status) {
+  const bytes = choiceModule(ops);
+  const { f } = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+  assert.deepEqual([0, 1, -1].map(x => f(x)), expected);
+  const fn = analyzeWasm(bytes).functions[0];
+  assert.equal(fn.pseudocode.status, status);
+  for (const line of fn.pseudocode.lines) {
+    const instruction = fn.instructions.find(row => row.offset === line.offset);
+    assert.equal(line.operation, instruction.mnemonic);
+    assert.equal(line.address, instruction.address);
+  }
+  return fn.pseudocode.lines.map(row => row.text);
+}
+
+// Keep 2 on the outer stack while an if expression produces a second addend.
+const conditional = [
+  ...small(2), ...getArg, 0x04, 0x7f,
+  ...small(7), 0x05, ...small(3), 0x0b, 0x6a,
+];
+assert.deepEqual(verifyChoice(conditional, [5, 9, 9], "structured"), [
+  "v0 = i32.const(2)", "v1 = local[0]", "if (v1 != 0) {",
+  "  v3 = i32.const(7)", "  v2 = v3", "} else {",
+  "  v4 = i32.const(3)", "  v2 = v4", "}",
+  "v5 = i32.add(v0, v2)", "return v5",
+]);
+const nestedChoice = [
+  ...getArg, 0x04, 0x7f, ...getArg, ...small(1), 0x46, 0x04, 0x7f,
+  ...small(9), 0x05, ...small(4), 0x0b, 0x05, ...small(2), 0x0b,
+];
+assert(verifyChoice(nestedChoice, [2, 9, 4], "structured")
+  .includes("    v6 = i32.const(9)"));
+const optionalWrite = [...getArg, 0x04, 0x40, ...small(8), 0x21, 0, 0x0b, ...getArg];
+assert(verifyChoice(optionalWrite, [0, 8, 8], "structured").includes("  local[0] = v1"));
+for (const select of [[0x1b], [0x1c, 1, 0x7f]]) {
+  const ops = [...small(7), ...small(3), ...getArg, ...select];
+  assert(verifyChoice(ops, [3, 7, 7], "straight-line").includes("v3 = (v2 != 0) ? v0 : v1"));
+}
+for (const ops of [
+  [...getArg, 0x04, 0x7f, ...small(1), 0x0b], // Missing result on the false path.
+  [...getArg, 0x04, 0x7f, ...small(1), 0x05, 0x42, 1, 0x0b], // Wrong arm type.
+  [...small(6), ...getArg, 0x04, 0x40, 0x1a, ...small(6), 0x0b], // Pops below arm base.
+  [...small(6), ...small(7), 0x42, 1, 0x1b], // Non-i32 condition.
+  [...small(6), ...small(7), ...getArg, 0x1c, 1, 0x7e], // Wrong select annotation.
+]) {
+  const bytes = choiceModule(ops);
+  assert.equal(WebAssembly.validate(bytes), false);
+  assert.deepEqual(analyzeWasm(bytes).functions[0].pseudocode, {status: "unavailable", lines: []});
+}
 for (const fn of analyzed.functions) {
   for (const row of fn.instructions) {
     assert.equal(fixture[row.offset], row.opcode);

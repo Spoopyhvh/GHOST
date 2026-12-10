@@ -1,6 +1,6 @@
 import { Reader, UnsupportedWasm, readValueType } from "./reader.mjs";
 import { readBody, readInstruction } from "./instructions.mjs";
-import { liftStraightLine } from "./lift.mjs";
+import { liftFunction } from "./lift.mjs";
 
 const header = Buffer.from("0061736d01000000", "hex");
 const sectionsById = [
@@ -179,7 +179,7 @@ function parseFunction(reader, index, typeIndex, signature, budget) {
       })),
       edges,
     };
-    report.pseudocode = liftStraightLine(report);
+    report.pseudocode = liftFunction(report);
   } catch (error) {
     if (!(error instanceof UnsupportedWasm)) throw error;
     report.status = "partial";

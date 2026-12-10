@@ -86,6 +86,17 @@ try {
     });
   });
 
+  check("GhostCLI recovers a scalar choice compiled from C", () => {
+    const source = join(directory, "choose.c");
+    const object = join(directory, "choose.wasm");
+    writeFileSync(source, "int choose(int flag, int a, int b) { return flag ? a : b; }\n");
+    execFileSync("/usr/bin/clang", ["--target=wasm32", "-O2", "-c", source, "-o", object]);
+    const [fn] = report(object, "wasm").functions;
+    assert.equal(fn.pseudocode.status, "straight-line");
+    const choice = fn.pseudocode.lines.find(line => line.operation === "select");
+    assert.match(choice.text, / = \(v\d+ != 0\) \? v\d+ : v\d+$/);
+    assert.equal(fn.pseudocode.lines.at(-1).text, "return " + choice.text.split(" ")[0]);
+  });
   // Authored, import-free Wasm bytecode for a function returning i32.
   const build = terminal => Buffer.from([
     0,97,115,109,1,0,0,0, 1,5,1,0x60,0,1,0x7f, 3,2,1,0,
