@@ -1,4 +1,5 @@
 import { controlFlow, disassemble } from "./instructions.mjs";
+import { liftIntegerMethod } from "./lift.mjs";
 import { JVMClassError, Reader } from "./reader.mjs";
 
 export { JVMClassError };
@@ -16,7 +17,7 @@ const fieldConstantTags = new Map([
 const preview = (value) => value.slice(0, 256);
 const address = (n) => "0x" + n.toString(16);
 const unresolved = [
-  "JVM verifier, stack maps, class initialization, bootstrap methods, dynamic dispatch and bytecode lifting are unresolved.",
+  "JVM verifier, stack maps, class initialization, bootstrap methods and dynamic dispatch are unresolved. Pseudocode covers straight-line integer bytecode.",
   "Handler edges are conservative possibilities; static analysis does not determine the exceptions thrown or handler precedence.",
   "JAR containers, module resolution, and class loading are outside this class-file reader.",
 ];
@@ -303,7 +304,7 @@ export function analyzeJVM(bytes) {
       ? [{ code: "edge-budget", offset: method.fileOffset, message: "The CFG exhausted its edge budget." }]
       : [];
     return { ...method, ...(code ?? { instructions: [], cfg: { status: "unavailable", nodes: [], edges: [] } }),
-      declaredExceptions: declaredExceptions ?? [], diagnostics };
+      pseudocode: liftIntegerMethod(method, code, pool), declaredExceptions: declaredExceptions ?? [], diagnostics };
   });
   let sourceFile, recordComponents;
   const classAttributes = attributes(reader, pool, budget, (name, data) => {

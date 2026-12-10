@@ -34,9 +34,13 @@ export async function exerciseV67(client, admin) {
     assert.equal(code.items.length, 1);
     assert(Number.isInteger(code.items[0].fileOffset));
     if (kind === "jvm") {
-      await call("language_get_records", {
-        project, functionId: fns.items[0].id, view: "pseudocode", limit: 1,
-      }, false);
+      const guarded = await call("language_list_functions", { project, query: "guarded" });
+      const result = await call("language_get_records", {
+        project, functionId: guarded.items[0].id, view: "pseudocode", limit: 1,
+      });
+      assert.equal(result.status, "unavailable");
+      assert(result.reason);
+      assert.deepEqual(result.items, []);
     }
     admin("revoke", project);
     await call("language_get_info", { project }, false);

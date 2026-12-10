@@ -73,8 +73,8 @@ struct LanguageWorkspace: View {
   private var tabs: [String] {
     switch snapshot.info.kind {
     case "python": return ["Instructions", "Pseudocode"]
-    case "jar": return ["Classes", "Instructions"]
-    case "jvm": return snapshot.recordComponents == nil ? ["Instructions"] : ["Instructions", "Record components"]
+    case "jar": return ["Classes", "Instructions", "Pseudocode"]
+    case "jvm": return ["Instructions", "Pseudocode"] + (snapshot.recordComponents == nil ? [] : ["Record components"])
     case "wasm": return ["Sections", "Instructions", "Pseudocode"]
     default: return ["Source", "AST", "Simplified", "Edits"]
     }
@@ -116,7 +116,7 @@ struct LanguageWorkspace: View {
           }
         }
         .onChange(of: selected) { _, value in
-          if snapshot.info.kind == "jar" && value != nil { tab = "Instructions" }
+          if snapshot.info.kind == "jar" && activeTab == "Classes" && value != nil { tab = "Instructions" }
         }
       }.frame(minWidth: 185, idealWidth: 260)
       VStack(alignment: .leading, spacing: 8) {
@@ -187,6 +187,9 @@ struct LanguageWorkspace: View {
               }
             case "Pseudocode":
               if let fn = selectedFunction {
+                if let path = fn.memberPath {
+                  Text(verbatim: path + " · " + fn.name + (fn.descriptor ?? "")).bold()
+                }
                 if let code = fn.pseudocode, !code.lines.isEmpty {
                   Text(verbatim: code.lines.map(\.text).joined(separator: "\n"))
                 } else {

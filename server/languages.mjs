@@ -2,7 +2,7 @@ const bytecodeKinds = ["wasm", "python", "jvm", "jar"];
 const functionViews = {
   instructions: { kinds: bytecodeKinds, rows: fn => fn.instructions },
   "control-flow": { kinds: bytecodeKinds, rows: fn => fn.cfg?.edges },
-  pseudocode: { kinds: ["wasm", "python"], rows: fn => fn.pseudocode?.lines },
+  pseudocode: { kinds: bytecodeKinds, rows: fn => fn.pseudocode?.lines },
   "exception-handlers": { kinds: ["jvm", "jar", "python"], rows: fn => fn.exceptions },
   "local-variables": { kinds: ["jvm", "jar"], rows: fn => fn.locals },
   "source-lines": { kinds: ["jvm", "jar"], rows: fn => fn.sourceLines },
@@ -79,6 +79,7 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
       const current = language(r);
       let records;
       let member;
+      let availability;
       if (a.classId) {
         member = current.classes?.find(row => row.id === a.classId);
         if (!member) throw Error("Choose a classId in this archive");
@@ -93,6 +94,12 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
           if (member && selected.classId !== member.id) throw Error("Method belongs to a different archive entry");
           member ??= current.classes.find(row => row.id === selected.classId);
         }
+        if (a.view === "pseudocode" && ["jvm", "jar"].includes(current.info.kind)) {
+          const status = selected.pseudocode?.status ?? "unavailable";
+          availability = status === "unavailable"
+            ? { status, reason: selected.pseudocode?.reason ?? "Pseudocode is unavailable for this method in this snapshot." }
+            : { status };
+        }
         records = view.rows(selected) ?? [];
       } else {
         records = a.view === "record-components" && ["jvm", "jar"].includes(current.info.kind)
@@ -105,7 +112,7 @@ export function registerLanguageTools(tool, { project, page, z, windowOf }) {
       if (member && !view) {
         records = records.filter(row => (a.view === "classes" ? row.id : row.classId) === member.id);
       }
-      return { ...evidence(r), ...windowOf(records, a),
+      return { ...evidence(r), ...availability, ...windowOf(records, a),
         ...(member && { classId: member.id, memberPath: member.path }) };
 
     },
@@ -126,6 +133,6 @@ export function languageOutputSchemas(z) {
       diagnostics: page,
     }),
     language_list_functions: page.extend(meta),
-    language_get_records: page.extend({ ...meta, classId: z.string().optional(), memberPath: z.string().optional() }),
+    language_get_records: page.extend({ ...meta, status: z.string().optional(), reason: z.string().optional(), classId: z.string().optional(), memberPath: z.string().optional() }),
   };
 }

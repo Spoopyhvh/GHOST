@@ -16,7 +16,24 @@ for (const fn of methods) {
   assert.equal(fn.owner, direct.info.name);
   const original = direct.functions.find(method => method.name === "adjust");
   assert.deepEqual(fn.instructions.map(({ operandText, ...op }) => op), original.instructions);
+  assert.deepEqual(fn.pseudocode, original.pseudocode);
+  assert.equal(fn.pseudocode.status, "straight-line");
   assert.equal(member[fn.instructions[2].fileOffset], fn.instructions[2].opcode);
+
+  // Structurally readable bytecode may still return early or underflow
+  // the operand stack. An unsupported method must never expose a partial translation.
+  for (const [index, opcode, reason] of [
+    [0, 0x00, /operands/],      // nop leaves the binary operator one operand short
+    [1, 0xac, /final return/],  // ireturn before the last instruction
+    [3, 0xb1, /descriptor/],    // void return in an int method
+  ]) {
+    const changed = Buffer.from(member);
+    changed[fn.instructions[index].fileOffset] = opcode;
+    const edited = analyzeJVM(changed).functions.find(f => f.name === fn.name).pseudocode;
+    assert.equal(edited.status, "unavailable");
+    assert.match(edited.reason, reason);
+    assert.deepEqual(edited.lines, []);
+  }
 }
 
 // Keep two physical versions of the same named class and skip only the unreadable

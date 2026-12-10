@@ -99,6 +99,18 @@ try {
   const pool = await call("get_records", { project: archive, view: "constants", classId: target.classId });
   assert(pool.items.length && pool.items.every(c => c.classId === target.classId));
   const other = methods.items.find(fn => fn.classId !== target.classId);
+  for (const [fn, expression] of [[target, "arg0 + 1"], [other, "arg0 * 2"]]) {
+    const request = { project: archive, view: "pseudocode", functionId: fn.id, classId: fn.classId, limit: 1 };
+    const first = await call("get_records", request);
+    assert.equal(first.status, "straight-line");
+    assert.equal(first.memberPath, fn.memberPath);
+    assert.equal(first.items[0].text, "int v0 = " + expression + ";");
+    assert.equal(first.next, 1);
+    const last = await call("get_records", { ...request, offset: first.next });
+    assert.equal(last.items[0].text, "return v0;");
+    assert.equal(last.next, null);
+  }
+  await call("get_records", { ...args, view: "pseudocode", classId: other.classId }, false);
   await call("get_records", { ...args, classId: other.classId }, false);
   admin("revoke", archive);
   await call("get_records", args, false);
