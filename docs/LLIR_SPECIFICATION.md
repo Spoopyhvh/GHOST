@@ -1,0 +1,9 @@
+# Native scalar instruction evidence, revision 1
+
+A function report with instructionEvidenceVersion 1 contains the architecture and an ordered ir array. Every row identifies its virtual address, absolute file offset, original bytes (lowercase hexadecimal in file order), basic block, decoded mnemonic, normalized operation, operands, results, observed flags and reachability. File offsets include the selected slice offset in universal binaries. Each operation belongs to one machine instruction. Several effects may share its address.
+
+GhostCore validates sorted unique block starts with decoded instructions, nonempty in-bounds byte intervals and equality of the decoder byte string to the selected input slice before dataflow. An invalid partition or byte range yields partial status. An unsupported relocation or operation is opaque and retains its original evidence. An opaque row has no claimed value width. Integer operands beginning with a hash are immediate bit-vector values. Register operands are normalized to the current carrier projection. Width-changing operations encode source narrowing in their opcode or effect. The instruction evidence schema is independent of the proof revision and the semantic report format.
+
+Logical shifts act on an unsigned operand of the operation width before arithmetic. ARM extended-register arithmetic truncates to 32 bits, applies signed or unsigned extension, then shifts. Byte/word MOVZX reads the encoded source lane before zero extension. Detailed effects for supported condition producers name comparison values; the format does not represent every architectural flag at every point. Refer to the function's scope for its return projection. Floating-point state, most SIMD effects, general memory, fault delivery and unconstrained calls remain open.
+
+[Decoder and effects](../Sources/GhostCore/ScalarIR.hpp) · [Byte validation and dataflow](../Sources/GhostCore/Semantics.mm)

@@ -1,9 +1,0 @@
-# Real-world Lua corpus
-
-The preregistered PUC corpus comprises all 19 Lua examples in the 5.1.5 test directory. Each of four stock compilers produced 61 prototypes. All discovery counts agreed with the reference listing. Across those same 61 prototypes the standalone source emitter recovered 16 on 5.1, nine on 5.2, nine on 5.3 and eight on 5.4. Every emitted result passed the corresponding compiler's syntax check. Semantic correctness of these real-world outputs was not independently established.
-
-Control-flow regions were the most frequent reported blocker on 5.1 (25). Unresolved upvalues led on the other three versions (25 each). Counts attribute a declined parent to its first reported child or local failure. They do not enumerate all missing instructions. Timed in-process bytecode analysis of the 19 chunks totaled 22.6, 18.2, 16.6 and 18.9 ms respectively in this run. The combined evaluation driver recorded peak RSS of 87,104 KiB. These are single-host observations and do not isolate stage costs or interpreter memory.
-
-The second corpus is the MIT-licensed rxi/json.lua library at dbf4b2dd2eb7c23be2773c89eb059dadd6436f94. Each of six compilers produced 20 prototypes. One, the nil encoder, was independently emitted per build. The remaining 19 per build retained register-level evidence. The benchmark statically analyzed the library. It did not execute imported library code or compare it to a third-party decompiler.
-
-Build the [pinned compiler trees](verification/titan/optional-runtimes.md), place a checkout of [json.lua](https://github.com/rxi/json.lua/tree/dbf4b2dd2eb7c23be2773c89eb059dadd6436f94) at `$GHOST_LUA_COMPILERS/json.lua`, then run `node tests/eclipse-source.mjs` and `node tests/eclipse-world.mjs`. [Per-file evidence](verification/eclipse/evaluation.json) and [library measurements](verification/eclipse/json-library.json).

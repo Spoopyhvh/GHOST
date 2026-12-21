@@ -1,5 +1,5 @@
 // Opcode order and encoding metadata from upstream Lua lopcodes.h and LuaJIT lj_bc.h.
-// Reference URLs and supported compiler builds are documented in LUA_BYTECODE.md.
+// Reference URLs and supported compiler builds are documented in docs/LUA_BYTECODE.md.
 export const luaOpcodes = Object.freeze({
   5.1: "MOVE LOADK LOADBOOL LOADNIL GETUPVAL GETGLOBAL GETTABLE SETGLOBAL SETUPVAL SETTABLE NEWTABLE SELF ADD SUB MUL DIV MOD POW UNM NOT LEN CONCAT JMP EQ LT LE TEST TESTSET CALL TAILCALL RETURN FORLOOP FORPREP TFORLOOP SETLIST CLOSE CLOSURE VARARG".split(
     " ",

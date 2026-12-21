@@ -36,7 +36,7 @@ node tests/lua_source.mjs
 node tests/lua_correlate.mjs
 ~~~
 
-With the six reference source trees built as described in `LUA_BYTECODE.md`, run `GHOST_LUA_COMPILERS=/path/to/trees node tests/audit_lua_values.mjs` from the repository root. This differential suite checks observable metamethod calls, short-circuit effects, discarded returns, numerical subtypes and the 5.1 signed-zero constant pool. The runtimes execute only the suite's own fixtures and their Ghost rewrites.
+With the six reference source trees built as described in `docs/LUA_BYTECODE.md`, run `GHOST_LUA_COMPILERS=/path/to/trees node tests/audit_lua_values.mjs` from the repository root. This differential suite checks observable metamethod calls, short-circuit effects, discarded returns, numerical subtypes and the 5.1 signed-zero constant pool. The runtimes execute only the suite's own fixtures and their Ghost rewrites.
 
 The source suite checks scopes, upvalues, AST provenance, call candidates, statement CFG, simplification, budgets and 120 seeded mutations. Compiler differential runs accept optional dialect=interpreter-path arguments. Those runs evaluate only the self-authored fixture and generated primitive arithmetic plus string literals. The current corpus uses Lua 5.1.5, 5.2.4, 5.3.6, 5.4.8 and LuaJIT 2.1. Correlation covers all six checked-in debug builds including LuaJIT 2.0 and 2.1, plus stripped variants and ambiguous declarations.
 
@@ -46,4 +46,4 @@ A closure instruction lists its child upvalue indices, parent register or upvalu
 
 Open call, tail-call and return instructions consume an explicit tuple only when its producer is the sole immediate predecessor and its start slot agrees with the instruction's frame. Open varargs and open call results preserve nil positions and zero-length tuples. LuaJIT uses the frame layout in the dump header to locate arguments. Close-sensitive transfers, open table writes and tuples across ambiguous control flow remain visible as unresolved.
 
-Run `node tests/lua-reconstruction.mjs` against the checked-in fixtures. Set `GHOST_LUA_COMPILERS` to the six source trees listed in `LUA_BYTECODE.md` to run the separate reference runtime assertions. These tests exercise only `capture-cells.lua` and `open-tuples.lua`, both authored for this repository. The production reader treats all chunks as data.
+Run `node tests/lua-reconstruction.mjs` against the checked-in fixtures. Set `GHOST_LUA_COMPILERS` to the six source trees listed in `docs/LUA_BYTECODE.md` to run the separate reference runtime assertions. These tests exercise only `capture-cells.lua` and `open-tuples.lua`, both authored for this repository. The production reader treats all chunks as data.

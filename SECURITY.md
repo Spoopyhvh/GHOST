@@ -14,7 +14,7 @@ GhostMCP binds HTTP to IPv4 loopback, checks Host and Origin, and requires a con
 
 The native limits include a 128 MiB input cap and a 65,536-instruction traversal maximum. The Lua launcher caps input at 2 MiB and reports at 32 MiB. Source analysis has a separate 512 KiB budget. MCP uses per-page controls, a response cap, a worker deadline and request throttling. The SDK validates field types before handlers run.
 
-Local SQLite and the running OS account are trusted. Hash verification detects mismatch relative to the stored digest. A party that can rewrite both the database and digest can substitute them. Audit records are for local accountability and are editable by the OS account. Imported source and binaries remain untrusted regardless of digest match. Remote tunnel credentials and account approvals are managed separately. [Privacy](PRIVACY.md) · [MCP deployment](MCP_SETUP.md)
+Local SQLite and the running OS account are trusted. Hash verification detects mismatch relative to the stored digest. A party that can rewrite both the database and digest can substitute them. Audit records are for local accountability and are editable by the OS account. Imported source and binaries remain untrusted regardless of digest match. Remote tunnel credentials and account approvals are managed separately. [Privacy](docs/PRIVACY.md) · [MCP deployment](docs/MCP_SETUP.md)
 
 ## 5.0 controls
 
@@ -31,4 +31,4 @@ Knowledge joins against current project grants and report revisions on query. Th
 
 ## Engineering review
 
-See the [threat model](THREAT_MODEL.md) and [security verification](SECURITY_AUDIT.md) for the revised runtime, transport, registry, guest and local debugging boundaries.
+See the [threat model](docs/THREAT_MODEL.md) and [security verification](docs/SECURITY_AUDIT.md) for the revised runtime, transport, registry, guest and local debugging boundaries.
