@@ -55,7 +55,9 @@ for (const name of recoveredNames) {
 }
 assert.deepEqual(methods.get("addOne").pseudocode.lines.map(line => [line.offset, line.operation]),
   [[2, "iadd"], [3, "ireturn"]]);
-for (const [name, reason] of [["loop", /loop|forward branch target|backward/i], ["handler", /handler/i], ["<init>", /constructor/i]]) {
+assert.deepEqual(methods.get("<init>").pseudocode.lines.map(line => line.text), ["super();", "return;"]);
+assert.ok(methods.get("loop").pseudocode.lines.some(line => line.text.startsWith("while (")));
+for (const [name, reason] of [["handler", /handler/i]]) {
   const pseudo = methods.get(name).pseudocode;
   assert.equal(pseudo.status, "unavailable", name);
   assert.match(pseudo.reason, reason);
@@ -65,7 +67,7 @@ for (const [name, reason] of [["loop", /loop|forward branch target|backward/i], 
 // Both predecessors must agree on stack height and initialize every local read at the join.
 for (const [name, offset, replacement, reason] of [
   ["branch", 9, 0x00, /stack heights/],        // nop omits the value from one arm
-  ["merge", 15, 0x57, /initialized integer local/], // pop discards the value for slot 2
+  ["merge", 15, 0x57, /initialized local/], // pop discards the value for slot 2
 ]) {
   const changed = Buffer.from(bytes);
   changed[methods.get(name).codeFileOffset + offset] = replacement;

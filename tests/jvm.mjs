@@ -141,17 +141,38 @@ for (const component of record.recordComponents) {
   const nameIndex = recordBytes.readUInt16BE(component.fileOffset);
   assert.equal(record.constants.find(c => c.index === nameIndex).value, component.name);
 }
-for (const [major, minor] of [[51, 0], [66, 0], [65, 65535]]) {
+for (const [major, minor] of [[44, 0], [66, 0], [65, 65535], [56, 3]]) {
   const other = Buffer.from(recordBytes);
   other.writeUInt16BE(minor, 4);
   other.writeUInt16BE(major, 6);
   assert.throws(() => analyzeJVM(other), /unsupported class-file version/);
 }
 
+// Class files before Java 7 may still use subroutines, which keep the rest readable.
+{
+  const old = Buffer.from(readFileSync(join(fixtures, "IntegerMath.class")));
+  old.writeUInt16BE(3, 4);
+  old.writeUInt16BE(45, 6);
+  const report = analyzeJVM(old);
+  assert.equal(report.info.version, "1");
+  const branch = report.functions.find(fn => fn.name === "branch"), test = branch.instructions.find(row => row.mnemonic.startsWith("if"));
+  old[test.fileOffset] = 0xa8; // jsr
+  const changed = analyzeJVM(old).functions.find(fn => fn.name === "branch");
+  assert.equal(changed.instructions[test.index].mnemonic, "jsr");
+  assert(changed.cfg.edges.some(edge => edge.kind === "subroutine-return" && edge.confidence === "possible"));
+  assert.equal(changed.pseudocode.status, "unavailable");
+  assert.deepEqual(changed.pseudocode.lines, []);
+  old.writeUInt16BE(0, 4);
+  old.writeUInt16BE(51, 6);
+  assert.throws(() => analyzeJVM(old), /obsolete subroutine/);
+}
+
 if (process.env.GHOST_JDK17) {
   const dir = mkdtempSync(join(tmpdir(), "ghost-jvm-test-"));
   function tool(name, args) {
-    const result = spawnSync(join(process.env.GHOST_JDK17, "bin", name), args,
+    // javap otherwise prints "?" for non-ASCII text outside a UTF-8 locale.
+    const encoding = name === "javap" ? ["-J-Dstdout.encoding=UTF-8", "-J-Dfile.encoding=UTF-8"] : [];
+    const result = spawnSync(join(process.env.GHOST_JDK17, "bin", name), [...encoding, ...args],
       { encoding: "utf8", timeout: 30000 });
     assert.equal(result.status, 0, result.stderr || String(result.error));
     return result.stdout;

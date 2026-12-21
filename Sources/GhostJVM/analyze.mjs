@@ -1,5 +1,6 @@
 import { controlFlow, disassemble } from "./instructions.mjs";
 import { liftIntegerMethod } from "./lift.mjs";
+import { liftMethod } from "./lift-method.mjs";
 import { JVMClassError, Reader } from "./reader.mjs";
 
 export { JVMClassError };
@@ -17,7 +18,7 @@ const fieldConstantTags = new Map([
 const preview = (value) => value.slice(0, 256);
 const address = (n) => "0x" + n.toString(16);
 const unresolved = [
-  "JVM verifier, stack maps, class initialization, bootstrap methods and dynamic dispatch are unresolved. Pseudocode covers straight-line integer bytecode and supported forward integer comparisons.",
+  "JVM verifier, stack maps, class initialization, bootstrap methods and dynamic dispatch are unresolved. Pseudocode covers methods without exception handlers and names erased types; it is withheld for a method that uses anything unsupported.",
   "Handler edges are conservative possibilities; static analysis does not determine the exceptions thrown or handler precedence.",
   "JAR containers, module resolution, and class loading are outside this class-file reader.",
 ];
@@ -44,7 +45,7 @@ function constantPool(reader, major) {
     const fileOffset = reader.position;
     const tag = reader.u8();
     const kind = tagNames.get(tag);
-    if (!kind || (tag === 17 && major < 55) || ((tag === 19 || tag === 20) && major < 53))
+    if (!kind || (tag === 17 && major < 55) || ([15, 16, 18].includes(tag) && major < 51) || ((tag === 19 || tag === 20) && major < 53))
       reader.fail("has an unsupported constant-pool tag for its version");
     const record = { index, fileOffset, tag, kind };
     if (tag === 1) record.value = reader.modifiedUTF8();
@@ -229,17 +230,36 @@ function readCode(method, body, pool, budget) {
     exceptions: handlers, locals, codeAttributes: names, codeFileOffset: code.base };
 }
 
+// Visible overloads by owner, name and parameter count. The lifter adds casts to
+// reference arguments when more than one could apply.
+function addOverload(index, owner, name, raw) {
+  const parameters = raw.slice(1, raw.indexOf(")"));
+  const key = owner + "." + name + "/" + (parameters.match(/\[*(?:[BCDFIJSZ]|L[^;]+;)/g)?.length ?? 0);
+  if (!index.has(key)) index.set(key, new Set());
+  index.get(key).add(parameters);
+}
+function overloadIndex(pool) {
+  const index = new Map();
+  for (const item of pool) {
+    if (item?.tag !== 10 && item?.tag !== 11) continue;
+    const [owner, pair] = item.references, [name, type] = pool[pair].references;
+    if (pool[type].value[0] === "(") addOverload(index, pool[pool[owner].references[0]].value, pool[name].value, pool[type].value);
+  }
+  return index;
+}
+
 export function analyzeJVM(bytes) {
   if (!(bytes instanceof Uint8Array)) throw new JVMClassError("requires a byte buffer", 0);
   if (bytes.byteLength > 2 * 1024 * 1024) throw new JVMClassError("exceeds the 2 MiB input budget", 0);
   const reader = new Reader(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   if (reader.u32() !== 0xcafebabe) reader.fail("has an invalid magic");
   const minor = reader.u16(), major = reader.u16();
-  if (major < 52 || major > 65 || minor !== 0)
-    reader.fail("has an unsupported class-file version " + major + "." + minor + "; supported range is 52.0–65.0 (Java 8–21, non-preview)");
+  // Minor versions carried meaning before Java 12 only as compiler revisions.
+  if (major < 45 || major > 65 || (major > 55 && minor !== 0))
+    reader.fail("has an unsupported class-file version " + major + "." + minor + "; supported range is 45.0–65.0 (Java 1.1–21, non-preview)");
   const version = String(major - 44);
   const pool = constantPool(reader, major);
-  const budget = { instructions: 0, targets: 0, attributes: 0, edges: 0 };
+  const budget = { major, instructions: 0, targets: 0, attributes: 0, edges: 0 };
   const accessFlags = reader.u16();
   const classIndex = reader.u16();
   const name = preview(className(pool, classIndex, reader));
@@ -250,6 +270,7 @@ export function analyzeJVM(bytes) {
     reader.fail("has a missing superclass");
   const interfaces = reader.repeat(reader.count(1024, "interface table"),
     () => preview(className(pool, reader.u16(), reader)));
+  const rawMembers = [];
   function member(isMethod) {
     const fileOffset = reader.position, accessFlags = reader.u16();
     const nameIndex = reader.u16(), descriptorIndex = reader.u16();
@@ -258,6 +279,7 @@ export function analyzeJVM(bytes) {
     if (isMethod && (accessFlags & 0x0100)) { identityStrings.add(nameIndex); identityStrings.add(descriptorIndex); }
     if (raw.length > 1024) reader.fail("exceeds the member descriptor budget");
     const signature = descriptor(raw, isMethod, reader);
+    if (isMethod) rawMembers.push({ name: utf8(pool, nameIndex, reader), rawDescriptor: raw });
     return { name, nameIndex, descriptorIndex, accessFlags, descriptor: preview(raw), signature, fileOffset };
   }
   const fields = reader.repeat(reader.count(1024, "field table"), () => {
@@ -280,6 +302,7 @@ export function analyzeJVM(bytes) {
     return field;
   });
   let methodIndex = 0;
+  const lifts = [];
   const functions = reader.repeat(reader.count(1024, "method table"), () => {
     const method = { id: "f" + methodIndex++, ...member(true) };
     method.address = address(method.fileOffset);
@@ -303,11 +326,35 @@ export function analyzeJVM(bytes) {
     const diagnostics = code?.cfg.status === "partial"
       ? [{ code: "edge-budget", offset: method.fileOffset, message: "The CFG exhausted its edge budget." }]
       : [];
+    lifts.push(code);
     return { ...method, ...(code ?? { instructions: [], cfg: { status: "unavailable", nodes: [], edges: [] } }),
-      pseudocode: liftIntegerMethod(method, code, pool), declaredExceptions: declaredExceptions ?? [], diagnostics };
+      pseudocode: null, declaredExceptions: declaredExceptions ?? [], diagnostics };
   });
-  let sourceFile, recordComponents;
+  let sourceFile, recordComponents, bootstraps;
+  const nested = new Map();
   const classAttributes = attributes(reader, pool, budget, (name, data) => {
+    if (name === "InnerClasses") {
+      for (let left = data.count(4096, "inner class table"); left > 0; --left) {
+        const inner = className(pool, data.u16(), data), outer = data.u16(), simple = data.u16();
+        data.u16();
+        // Anonymous and local classes have no outer class to name them by.
+        if (outer && simple) nested.set(inner, { outer: className(pool, outer, data), name: utf8(pool, simple, data) });
+      }
+      return true;
+    }
+    if (name === "BootstrapMethods" && major >= 51) {
+      if (bootstraps) data.fail("contains duplicate BootstrapMethods attributes");
+      bootstraps = data.repeat(data.count(4096, "bootstrap method table"), () => {
+        const method = data.u16();
+        entry(pool, method, [15], data);
+        return { method, arguments: data.repeat(data.count(256, "bootstrap argument table"), () => {
+          const index = data.u16();
+          if (!pool[index]) data.fail("contains an invalid bootstrap argument");
+          return index;
+        }) };
+      });
+      return true;
+    }
     if (name === "Record" && major >= 60) {
       if (recordComponents !== undefined) data.fail("contains duplicate Record attributes");
       recordComponents = readRecordComponents(data, pool, budget);
@@ -319,6 +366,15 @@ export function analyzeJVM(bytes) {
     return true;
   });
   reader.finish();
+  const context = { pool, className: className(pool, classIndex, reader), bootstraps: bootstraps ?? [], nested, overloads: overloadIndex(pool) };
+  for (const { name, rawDescriptor } of rawMembers) addOverload(context.overloads, context.className, name, rawDescriptor);
+  functions.forEach((fn, i) => {
+    // The integer lifter keeps its established output. Everything it declines
+    // goes to the general lifter, which reports the reason when it declines too.
+    const integer = liftIntegerMethod(fn, lifts[i], pool);
+    fn.pseudocode = integer.status !== "unavailable" ? integer
+      : liftMethod({ ...fn, ...rawMembers[i] }, lifts[i], context);
+  });
   const constants = pool.filter(Boolean).map((value) =>
     !identityStrings.has(value.index) && Object.hasOwn(value, "value") && typeof value.value === "string"
       ? { ...value, value: preview(value.value), ...(value.value.length > 256 ? { truncated: true } : {}) } : value);

@@ -22,8 +22,8 @@ export function engineCapabilities() {
       },
       { name: "WebAssembly", coverage: "static module version 1 subset" },
       { name: "Python", coverage: "CPython 3.9 and 3.11 stable .pyc readers" },
-      { name: "Java archive", coverage: "JAR class inventory and member-scoped JVM method disassembly and integer pseudocode with forward conditionals" },
-      { name: "JVM class", coverage: "Java 8–21 non-preview class files, record components, static bytecode, CFG and integer pseudocode with forward conditionals" },
+      { name: "Java archive", coverage: "JAR class inventory and member-scoped JVM method disassembly and Java-like pseudocode for methods without exception handlers" },
+      { name: "JVM class", coverage: "Java 1.1–21 non-preview class files, record components, static bytecode, CFG and Java-like pseudocode for methods without exception handlers" },
     ],
     execution:
       "Local fixed Unicorn lab includes separately compiled, pinned Mach-O fixtures. General images are inspected statically.",

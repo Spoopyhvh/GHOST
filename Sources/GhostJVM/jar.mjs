@@ -5,6 +5,7 @@ import { analyzeJVM } from "./analyze.mjs";
 
 const MiB = 1024 * 1024;
 const maxJarBytes = 32 * MiB;
+const maxEntries = 32768;
 
 // Every file offset in a method or constant remains relative to its uncompressed
 // class. classId ties those offsets and constant-pool indices to the exact entry.
@@ -14,7 +15,7 @@ export async function analyzeJar(bytes) {
   const classes = [], functions = [], constants = [], fields = [], recordComponents = [];
   let expanded = 0, detailBytes = 0, decoded = 0;
   try {
-    if (zip.entryCount > 4096) throw Error("JAR exceeds the 4096-entry budget");
+    if (zip.entryCount > maxEntries) throw Error("JAR exceeds the " + maxEntries + "-entry budget");
     for await (const entry of zip.eachEntry()) {
       if (!entry.fileName.endsWith(".class")) continue;
       if (entry.fileName.length > 1024) throw Error("JAR class path exceeds 1024 characters");

@@ -77,6 +77,7 @@ node tests/memory-proof.mjs
 node tests/python.mjs
 node tests/jvm.mjs
 node tests/jvm-pseudocode.mjs
+node tests/jvm-objects.mjs
 node tests/jar.mjs
 # Seeded in-process mutation of every language reader, including the
 # fixtures/fuzz regression inputs. Raise GHOST_FUZZ_ITERATIONS for depth.

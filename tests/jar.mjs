@@ -20,11 +20,14 @@ for (const fn of methods) {
   assert.equal(fn.pseudocode.status, "straight-line");
   assert.equal(member[fn.instructions[2].fileOffset], fn.instructions[2].opcode);
 
-  // Structurally readable bytecode may still return early or underflow
-  // the operand stack. An unsupported method must never expose a partial translation.
+  // An early return leaves unreachable code, which has no effect to describe.
+  const early = Buffer.from(member);
+  early[fn.instructions[1].fileOffset] = 0xac;
+  assert.deepEqual(analyzeJVM(early).functions.find(f => f.name === fn.name).pseudocode.lines.map(l => l.text), ["return arg0;"]);
+
+  // Structurally readable bytecode may still underflow the operand stack. An unsupported method must never expose a partial translation.
   for (const [index, opcode, reason] of [
-    [0, 0x00, /operands/],      // nop leaves the binary operator one operand short
-    [1, 0xac, /final return/],  // ireturn before the last instruction
+    [0, 0x00, /operand/],      // nop leaves the binary operator one operand short
     [3, 0xb1, /descriptor/],    // void return in an int method
   ]) {
     const changed = Buffer.from(member);

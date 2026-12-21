@@ -27,7 +27,7 @@ const operandTags = new Map([
 ]);
 const noFallthrough = new Set([
   "return", "ireturn", "lreturn", "freturn", "dreturn", "areturn", "athrow",
-  "goto", "goto_w", "lookupswitch", "tableswitch",
+  "goto", "goto_w", "lookupswitch", "tableswitch", "ret", "ret_w",
 ]);
 
 function localSlots(reader, index, opcode, maximum, row) {
@@ -120,7 +120,7 @@ function readOne(reader, pool, localCount, budget, rows) {
     localSlots(reader, reader.u16(), underlying, localCount, row);
     if (underlying === "iinc") row.operands.push(reader.i16());
   }
-  if (["jsr", "jsr_w", "ret", "ret_w"].includes(row.mnemonic))
+  if (budget.major > 50 && ["jsr", "jsr_w", "ret", "ret_w"].includes(row.mnemonic))
     reader.fail("contains obsolete subroutine instructions outside the supported versions");
   if (row.targets) {
     const isSwitch = mnemonic === "lookupswitch" || mnemonic === "tableswitch";
@@ -165,14 +165,17 @@ export function controlFlow(rows, handlers, budget) {
     budget.edges++;
     const source = nodes[from].id, target = nodes[to].id;
     edges.push({ from: source, to: target, kind, ...(match === null ? {} : { match }),
-      confidence: kind === "exception" ? "possible" : "decoded" });
+      confidence: kind === "exception" || kind === "subroutine-return" ? "possible" : "decoded" });
     if (!outgoing.has(from)) outgoing.set(from, []);
     outgoing.get(from).push(to);
   }
   for (const row of rows) {
     const { mnemonic, index } = row;
     for (const path of row.targets ?? []) add(index, start.get(path.target), "branch", path.match);
-    if (!noFallthrough.has(mnemonic)) add(index, index + 1, "fall-through");
+    // A subroutine normally returns to the instruction after jsr, but only the
+    // return address in ret's local decides that.
+    if (mnemonic === "jsr" || mnemonic === "jsr_w") add(index, index + 1, "subroutine-return");
+    else if (!noFallthrough.has(mnemonic)) add(index, index + 1, "fall-through");
     for (const handler of handlers)
       if (handler.start <= row.offset && row.offset < handler.end)
         add(index, start.get(handler.handler), "exception");
