@@ -1,11 +1,13 @@
 #pragma once
 #include "MemoryAccess.hpp"
 #include <charconv>
+#include <memory>
 #include <optional>
 namespace ghost::scalar {
 // After an x86 multiplication only carry and overflow are defined, and they are
 // equal. cmp_l holds them as 0 or 1. Best-effort pass only.
-enum class Flags { unchanged, subtract, add, armLogic, x86Logic, multiply };
+// INC and DEC keep the carry flag, so no condition may take it from them.
+enum class Flags { unchanged, subtract, add, armLogic, x86Logic, multiply, increment, decrement };
 inline Str flagKind(Flags flags) {
   switch (flags) {
   case Flags::subtract: return "subtract";
@@ -13,14 +15,19 @@ inline Str flagKind(Flags flags) {
   case Flags::armLogic: return "arm-logical";
   case Flags::x86Logic: return "x86-logical";
   case Flags::multiply: return "x86-multiply";
+  case Flags::increment: return "x86-increment";
+  case Flags::decrement: return "x86-decrement";
   case Flags::unchanged: return "unchanged";
   }
   return "unchanged";
 }
+struct Exact;
+struct FlagValues;
 struct Effect {
   Str dest, code;
   Vec<Str> args;
   unsigned bits;
+  std::shared_ptr<const Exact> tree = {}; // best-effort pass only
 };
 struct Op {
   U address;
@@ -55,6 +62,12 @@ struct Op {
   Str linkKey;                // key of a PACIxSP or AUTIxSP without a second modifier
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express
+  bool exactPredicate = false; // that text is exact: it tests bits of `flags`
+  bool conditional = false;  // the last two operands are the comparison
+  bool ownFlags = false;     // `exact` sets cmp_l and cmp_r
+  unsigned flagsNeeded = 0;  // bits of `flags` that must be known here
+  std::shared_ptr<FlagValues> flagValues; // each flag, when flagOutput cannot say
+  std::optional<Effect> packedFlags;      // exact `flags`, when a line reads them
 };
 // Values the engine cannot compute. Constant folding must never evaluate them.
 inline bool unknownValue(const Str &code) {
@@ -542,7 +555,9 @@ inline bool logical(Flags flags) {
   return flags == Flags::armLogic || flags == Flags::x86Logic;
 }
 inline bool consumesFlags(const Op &op) {
-  return op.code == "select" || op.code == "setcc8" ||
+  if (op.exactPredicate)
+    return false;
+  return op.code == "select" || op.code == "setcc8" || op.conditional ||
          ((op.code == "branch" || op.code == "branch.open") &&
           op.args.front() == "cmp_l");
 }
@@ -559,12 +574,12 @@ inline Vec<Effect> effects(const Op &op) {
       result.push_back({access.value, "memory.load", access.reads(), 64});
   // Flags come first, so that printed text reads the old operands.
   if (op.definesFlags)
-    result.push_back({"flags", "unknown.flags", op.args, 64});
+    result.push_back(op.packedFlags ? *op.packedFlags : Effect{"flags", "unknown.flags", op.args, 64});
   result.insert(result.end(), op.exact.begin(), op.exact.end());
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
     result.push_back({dest, code, args, bits ? bits : op.valueBits});
   };
-  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply)) {
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply && !op.ownFlags)) {
     if (logical(op.flagOutput)) {
       const bool byteOr = op.code == "or8";
       append("cmp_l", byteOr ? "or.low8" : op.code, op.args, op.flagBits);
@@ -592,7 +607,7 @@ inline Vec<Str> writes(const Op &op) {
     out.push_back(effect.dest);
   if (op.definesFlags)
     out.push_back("flags");
-  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply))
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply && !op.ownFlags))
     out.insert(out.end(), {"cmp_l", "cmp_r"});
   if (!op.dest.empty())
     out.push_back(op.dest);
@@ -620,7 +635,7 @@ inline Str condition(const Op &op) {
   if (!op.predicateText.empty())
     return op.predicateText;
   const unsigned bits = op.predicateBits ? op.predicateBits : op.valueBits;
-  const size_t start = op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
+  const size_t start = op.conditional ? op.args.size() - 2 : op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
   const auto l = widthCast(cValue(op.args[start], bits), bits);
   const auto r = widthCast(cValue(op.args[start + 1], bits), bits);
   if (op.relation == "bit-eq" || op.relation == "bit-ne")
@@ -630,12 +645,17 @@ inline Str condition(const Op &op) {
     return op.args[start] + (op.relation == "ult" || op.relation == "overflow" ? " != 0" : " == 0");
   const auto sign = cLiteral(signBit(bits), bits);
   const auto signedIf = [&](const Str &value) { return "(" + value + " ^ " + sign + ")"; };
-  if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract) {
+  if (op.relation == "mi" || op.relation == "pl") {
+    const Str value = logical(op.flagInput) ? l
+        : widthCast(l + (op.flagInput == Flags::add || op.flagInput == Flags::increment ? " + " : " - ") + r, bits);
+    return "(" + value + " & " + sign + ") " + (op.relation == "mi" ? "!=" : "==") + " 0u";
+  }
+  if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract || op.flagInput == Flags::decrement) {
     const bool signedRelation = op.relation.starts_with("s");
     return (signedRelation ? signedIf(l) : l) + " " + binary(op.relation) +
            " " + (signedRelation ? signedIf(r) : r);
   }
-  bool addition = op.flagInput == Flags::add;
+  bool addition = op.flagInput == Flags::add || op.flagInput == Flags::increment;
   Str res = addition ? widthCast(l + " + " + r, bits) : l;
   Str zero = "(" + res + " == 0u)";
   Str negative = "((" + res + " & " + sign + ") != 0u)";

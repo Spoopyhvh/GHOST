@@ -1,4 +1,4 @@
-#include "WideArithmetic.hpp"
+#include "ExactInteger.hpp"
 #include "Semantics.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
@@ -53,6 +53,7 @@ struct Definition {
   U value = 0;
   bool used = false;
   unsigned trust = trustModeled; // best-effort pass only
+  std::shared_ptr<const Exact> tree = {}; // best-effort pass only
   // Best effort: byte distance from the stack pointer at function entry.
   enum StackState { undecided, atOffset, notKnown } stack = undecided;
   int64_t stackOffset = 0;
@@ -229,22 +230,22 @@ struct Program {
     };
     if (!observesFlags())
       return false;
-      constexpr unsigned unresolved = 1;
+      constexpr U unresolved = 1;
       auto flagState = [](const Op &op) {
         const auto kind = op.code == "compare" ? Flags::subtract : op.flagOutput;
         const auto bits = op.flagBits ? op.flagBits : op.valueBits;
-        return 1u << (1 + (static_cast<unsigned>(kind) - 1) * 3 +
-                      (bits == 8 ? 0 : bits == 32 ? 1 : 2));
+        return U{1} << (1 + (static_cast<unsigned>(kind) - 1) * 4 +
+                        (bits == 8 ? 0 : bits == 32 ? 1 : bits == 64 ? 2 : 3));
       };
-      Vec<unsigned> flagsOut(n, 0);
+      Vec<U> flagsOut(n, 0);
       auto incoming = [&](int block) {
-        unsigned flags = block == 0 ? unresolved : 0;
+        U flags = block == 0 ? unresolved : 0;
         for (int from : pred[block])
           if (dom.visited[from])
             flags |= flagsOut[from];
         return flags;
       };
-      auto update = [&](const Op &op, unsigned flags) {
+      auto update = [&](const Op &op, U flags) {
         if (op.code == "compare" || op.flagOutput != Flags::unchanged)
           return flagState(op);
         if (std::find(op.unknownWrites.begin(), op.unknownWrites.end(), "flags") !=
@@ -275,11 +276,14 @@ struct Program {
               // A multiplication defines carry and overflow only. No other
               // producer supports a test of overflow alone.
               const bool overflow = op.relation == "overflow" || op.relation == "no-overflow";
-              const bool multiply = static_cast<Flags>(code / 3 + 1) == Flags::multiply;
+              const auto kind = static_cast<Flags>(code / 4 + 1);
+              const bool multiply = kind == Flags::multiply;
+              const bool keepsCarry = kind == Flags::increment || kind == Flags::decrement;
+              const bool carry = op.relation == "ult" || op.relation == "uge" || op.relation == "ule" || op.relation == "ugt";
               if (flags > unresolved && std::has_single_bit(flags) &&
-                  (multiply ? overflow || op.relation == "ult" || op.relation == "uge" : !overflow)) {
-                op.flagInput = static_cast<Flags>(code / 3 + 1);
-                op.predicateBits = std::array{8u, 32u, 64u}[code % 3];
+                  (multiply ? overflow || op.relation == "ult" || op.relation == "uge" : !overflow && !(keepsCarry && carry))) {
+                op.flagInput = kind;
+                op.predicateBits = std::array{8u, 32u, 64u, 16u}[code % 4];
                 if (op.code == "branch")
                   op.valueBits = op.predicateBits;
               } else {
@@ -504,12 +508,17 @@ struct Program {
   void dataflow() {
     for (auto &b : blocks) {
       for (auto &op : b.ops) {
-        for (auto &r : op.args)
-          if (!immediate(r)) {
-            variables.insert(r);
-            if (!b.kill.contains(r))
-              b.gen.insert(r);
-          }
+        auto reads = [&](const Vec<Str> &list) {
+          for (const auto &r : list)
+            if (!immediate(r)) {
+              variables.insert(r);
+              if (!b.kill.contains(r))
+                b.gen.insert(r);
+            }
+        };
+        reads(op.args);
+        if (op.packedFlags) // can keep some of the old flags
+          reads(op.packedFlags->args);
         for (auto &w : writes(op)) {
           variables.insert(w);
           b.kill.insert(w);
@@ -576,6 +585,7 @@ struct Program {
           Str id = effect.dest + "_" + std::to_string(op.address);
           definition(id, effect.code, effect.dest, op.address, sources, {},
                      effect.bits);
+          defs.back().tree = effect.tree;
         }
         for (const auto &r : writes(op))
           env[r] = r + "_" + std::to_string(op.address);
@@ -707,6 +717,11 @@ struct Program {
         state = result ? Definition::constant : Definition::unknown;
         value = result.value_or(0);
       }
+      if (state == Definition::constant && d.tree) {
+        const auto result = exact::evaluate(*d.tree, args);
+        state = result ? Definition::constant : Definition::unknown;
+        value = result.value_or(0);
+      }
       value = truncate(value, d.operationBits);
       if (d.state != state ||
           (state == Definition::constant && d.value != value)) {
@@ -772,7 +787,7 @@ struct Printer {
       if (op->unknownWrites.empty()) return "GHOST does not model the effect of this instruction.";
       return "GHOST does not model this instruction, so its result is unknown.";
     }
-    if (ir == "branch" && !op->predicateText.empty()) return "GHOST does not model this condition exactly.";
+    if (ir == "branch" && !op->predicateText.empty() && !op->exactPredicate) return "GHOST does not model this condition exactly.";
     if (ir == "unknown.write") return "GHOST does not model this instruction, so its result is unknown.";
     Vec<Str> pending;
     if (!from.empty())
@@ -827,7 +842,7 @@ struct Printer {
     if (!p.bestEffort)
       return trustModeled;
     shown.insert(op.address);
-    if (!op.predicateText.empty())
+    if (!op.predicateText.empty() && !op.exactPredicate)
       return trustUnverified;
     unsigned trust = trustModeled;
     for (const auto &id : p.uses.at(op.address))
@@ -1000,7 +1015,7 @@ struct Printer {
                    (negativeOffset(source, bits)
                         ? "-" + std::to_string(*negativeOffset(source, bits))
                         : cValue(source, bits));
-      line(op.address, "flags = __flags_" + op.code + "(" + sources + ");",
+      line(op.address, "flags = __flags_" + (op.code.starts_with("integer-") ? op.code.substr(8) : op.code) + "(" + sources + ");",
            opcode, trustUnverified);
       return;
     }
@@ -1017,6 +1032,8 @@ struct Printer {
       const auto &by = effect.args[1];
       expression = effect.args[0] + " " + binary(effect.code) + " " + (immediate(by) ? by.substr(1) : by);
     }
+    else if (effect.tree)
+      expression = exact::text(*effect.tree, effect.args, op.conditional ? condition(op) : "");
     else if (wideArithmetic(opcode))
       expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
     else if (tree)
@@ -1059,7 +1076,7 @@ struct Printer {
     } else if (effect.args.size() == 2)
       expression = (opcode == "shr" ? widthCast(arg(0), bits) : expression) +
                    " " + binary(opcode) + " " + arg(1);
-    if (p.wide && bits == 32)
+    if (p.wide && bits == 32 && !effect.tree)
       expression = widthCast(expression, bits);
     line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust, d.id);
     if (tree && !p.bestEffort) {
@@ -1243,6 +1260,14 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       return;
     auto one = [&](Str &r) { if (r == it->second) r = "mem"; };
     one(op.dest);
+    for (auto &effect : op.exact) {
+      one(effect.dest);
+      for (auto &r : effect.args)
+        one(r);
+    }
+    if (op.flagValues)
+      for (auto &r : op.flagValues->args)
+        one(r);
     for (auto *list : {&op.args, &op.unknownWrites})
       for (auto &r : *list)
         one(r);
@@ -1379,6 +1404,21 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     load.accesses = {access};
     return load;
   };
+  // Flags of the x86 shifts, INC and DEC that decode() handles without them.
+  auto addFlags = [&](const Ins &i, Op &op) {
+    if (arm || op.code == "opaque" || op.flagOutput != Flags::unchanged || op.flagValues || !op.flagsClobbered)
+      return;
+    if ((i.mnemonic == "inc" || i.mnemonic == "dec") && op.args.size() == 2)
+      op.flagOutput = i.mnemonic == "inc" ? Flags::increment : Flags::decrement;
+    else if ((op.code == "shl" || op.code == "shr" || op.code == "ashr") && op.args.size() == 2 && immediate(op.args[1])) {
+      Operands from{false, {}};
+      const auto value = exact::resize(from.variable(op.args[0]), op.valueBits);
+      const U count = std::stoull(op.args[1].substr(1));
+      const auto node = op.code == "shl" ? Exact::shl : op.code == "shr" ? Exact::shr : Exact::sar;
+      op.flagValues = std::make_shared<FlagValues>(
+          shiftFlags(op.code, value, exact::shift(node, value, unsigned(count)), count, from.args));
+    }
+  };
   auto splitMemory = [&](const Ins &i, Op &operation, Vec<Op> &before, Vec<Op> &after) {
     static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul", "mul", "div", "idiv"};
     if (arm || i.needsRelocation || !known.contains(i.mnemonic))
@@ -1507,6 +1547,13 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
           op.args = {"cmp_l", "cmp_r"};
           op.relation = i.mnemonic == "jo" ? "overflow" : "no-overflow";
         }
+        if (const Str relation = i.direct ? exactRelation(arm ? i.mnemonic : i.mnemonic.substr(1), arm) : "";
+            op.code != "branch" && !relation.empty()) {
+          op.code = "branch";
+          op.reason.clear();
+          op.args = {"cmp_l", "cmp_r"};
+          op.relation = relation;
+        }
         if (op.code != "branch") {
           op = Op{i.va};
           op.code = "branch";
@@ -1582,9 +1629,13 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
           op.dest = c.name;
           op.args = {"#" + std::to_string(*relative)};
           op.valueBits = 64;
+        } else if (auto steps = integerSteps(i, arm); !steps.empty()) {
+          op = Op{i.va};
+          addSteps(i, std::move(steps), 0, op, after);
         } else if (!splitMemory(i, op, before, after))
           intrinsic(op);
       }
+      addFlags(i, op);
       op.definesFlags |= op.unknownWrites.empty() && op.statement.empty() &&
                         op.predicateText.empty() &&
                         (op.code == "compare" || op.flagsClobbered ||
@@ -1633,17 +1684,94 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
   q.dom = dominators(q.succ, q.pred, 0);
   q.post = dominators(q.pred, q.succ, n);
   // Replacing a consumer can remove a flag producer, so repeat until stable.
+  auto unresolved = [&](Op &op) {
+    op.exactPredicate = false;
+    op.flagsNeeded = 0;
+    if (op.code == "branch" || op.code == "branch.open") {
+      op.args = {"flags"};
+      op.predicateText = "__cond_" + safe(at.at(op.address)->mnemonic) + "(flags)";
+    } else
+      intrinsic(op);
+  };
+  // Where the paths do not agree on one comparison, a condition can still
+  // test bits of `flags`, if every operation that reaches it sets those bits
+  // exactly.
+  auto knownFlags = [&] {
+    std::map<U, unsigned> before;
+    Vec<unsigned> out(n, flagAll);
+    for (bool changed = true; changed;) {
+      changed = false;
+      for (int b = 0; b < n; b++) {
+        if (!q.dom.visited[b])
+          continue;
+        unsigned known = b ? flagAll : 0;
+        for (int from : q.pred[b])
+          if (q.dom.visited[from])
+            known &= out[from];
+        for (const auto &op : q.blocks[b].ops) {
+          before[op.address] = known;
+          const bool unknown = std::find(op.unknownWrites.begin(), op.unknownWrites.end(), "flags") != op.unknownWrites.end();
+          if (unknown || op.code == "opaque")
+            known = 0;
+          else if (op.definesFlags) {
+            const auto values = flagValues(op, arm);
+            known = !values ? 0 : values->unchangedIf ? known & (values->defined() | values->keeps)
+                                                      : values->defined() | (known & values->keeps);
+          }
+        }
+        changed |= known != out[b];
+        out[b] = known;
+      }
+    }
+    return before;
+  };
   for (bool changed = true; changed;) {
     changed = false;
+    const auto known = knownFlags();
+    for (int b = 0; b < n; b++)
+      if (q.dom.visited[b])
+        for (auto &op : q.blocks[b].ops)
+          if (op.flagsNeeded & ~known.at(op.address)) {
+            unresolved(op);
+            changed = true;
+          }
+    if (changed)
+      continue;
     q.resolveFlags([&](Op &op) {
       changed = true;
-      if (op.code == "branch" || op.code == "branch.open") {
-        op.args = {"flags"};
-        op.predicateText = "__cond_" + safe(at.at(op.address)->mnemonic) + "(flags)";
-      } else
-        intrinsic(op);
+      const unsigned needed = flagsRead(op.relation, arm);
+      if (!needed || (needed & ~known.at(op.address)))
+        return unresolved(op);
+      op.flagsNeeded = needed;
+      op.exactPredicate = true;
+      op.predicateText = flagPredicate(op.relation, arm);
+      auto swap = [](Vec<Str> &args) {
+        std::erase(args, "cmp_l");
+        std::erase(args, "cmp_r");
+        args.push_back("flags");
+      };
+      swap(op.args);
+      for (auto &effect : op.exact)
+        swap(effect.args);
     });
   }
+  // Print `flags` as a value when something reads its bits.
+  unsigned wanted = 0;
+  bool exactly = false;
+  for (int b = 0; b < n; b++)
+    if (q.dom.visited[b])
+      for (const auto &op : q.blocks[b].ops) {
+        wanted |= op.flagsNeeded;
+        exactly |= op.flagsNeeded != 0;
+        if (!op.flagsNeeded && std::find(op.args.begin(), op.args.end(), "flags") != op.args.end())
+          wanted = flagAll;
+      }
+  if (exactly)
+    for (auto &block : q.blocks)
+      for (auto &op : block.ops)
+        if (op.definesFlags)
+          if (const auto values = flagValues(op, arm))
+            op.packedFlags = packFlags(*values, wanted, arm);
   // Only registers mentioned elsewhere in the function can be observed.
   Names mentioned;
   for (auto &block : q.blocks)
@@ -1652,7 +1780,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
-  for (const Str r : {"mem", "high", "remainder"})
+  for (const Str r : {"mem", "high", "remainder", "carry"})
     mentioned.erase(r); // set and used inside one instruction
   // An argument register can hold an entry value that the function never names.
   if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {
