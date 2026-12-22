@@ -13,6 +13,7 @@ import { registerLuaTools } from "./lua.mjs";
 import { accessRevision, offline, recordRequest, projectIntegrity, writeApprovedNote } from "./privacy.mjs";
 import { extensionInfo } from "../sdk/report.mjs";
 import { outputSchema } from "./output.mjs";
+import { bestEffortBody } from "./best-effort.mjs";
 import { registerAnalysisTools } from "./semantics.mjs";
 import { registerCompoundTools, compoundNames } from "./efficiency/compound.mjs";
 import { allows, resolveProfile } from "./efficiency/profiles.mjs";
@@ -412,7 +413,8 @@ function setup() {
   tool(
     "decompile",
     "Read experimental C-like statements with source addresses and IR operations",
-    { project, address, ...page },
+    { project, address, ...page,
+      bestEffort: z.boolean().optional().describe("Add a complete body for a partial function, each line labeled by exactness") },
     (a, r) => {
       const f = findFunction(r, a.address),
         s = f.semantic;
@@ -427,6 +429,7 @@ function setup() {
         style: s?.style ?? "block-local",
         declarations: typed,
         limitations: s?.limitations ?? ["Legacy block-local lift"],
+        ...(a.bestEffort ? { bestEffort: bestEffortBody(db, a.project, r, f, a) } : {}),
       };
     },
   );

@@ -10,7 +10,7 @@ Logical shifts act on an unsigned operand of the operation width before arithmet
 
 ## Best-effort bodies
 
-A function that is not fully modeled can have a best-effort body. A normal report leaves it out. `GhostCLI --best-effort` adds it to every such function as `semantic.bestEffort`, and `GhostCLI --function 0xADDRESS` returns the same body for one function. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
+A function that is not fully modeled can have a best-effort body. A normal report leaves it out. `GhostCLI --best-effort` adds it to every such function as `semantic.bestEffort`, and `GhostCLI --function 0xADDRESS` returns the same body for one function. The desktop app and `ghost_decompile` use the second form. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
 
 Every line has a `confidence`:
 

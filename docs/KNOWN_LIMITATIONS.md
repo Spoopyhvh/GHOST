@@ -1,11 +1,12 @@
 # Best-effort bodies
 
 - Best-effort output is a reading aid, not evidence. See [the label definitions](LLIR_SPECIFICATION.md#best-effort-bodies).
-- The desktop app and the MCP tools do not show it yet, and a normal report does not contain it. `GhostCLI FILE MODE SLICE LIMIT --function 0xADDRESS` prints one function and `--best-effort` in the same place prints a report with all of them. [What reads a report](../verification/best-effort/report-readers.md)
+- A normal report does not contain it, and it is never saved. The Pseudocode tab and `ghost_decompile` with `bestEffort` build it for one function when asked. Other views and MCP tools do not show it. `GhostCLI FILE MODE SLICE LIMIT --function 0xADDRESS` prints one function and `--best-effort` in the same place prints a report with all of them. [What reads a report](../verification/best-effort/report-readers.md)
 - The definition of the labels changed when memory was modeled. Do not compare percentages across that change. [Both rules side by side](REAL_WORLD_BENCHMARKS.md#best-effort-bodies)
 - An instruction without checked register effects makes every register and all memory unknown after it. Common ones are `movi`, `btr` and most vector instructions.
 - 8- and 16-bit register operations on x86-64, `ubfiz`, and ARM64 comparisons with an extended operand print as intrinsics. A body that uses one is not C that compiles.
 - Capstone 5.0.6 does not decode the Armv9.5 return-address signing forms (`pacibsppc`, `autibsppc`, `retabsppc` and the related forms, FEAT_PAuth_LR). GHOST decodes those itself. Checked pointer arithmetic (`addpt`, `subpt`, `maddpt`, `msubpt`, FEAT_CPA) is still undecoded and ends the path in arm64e.x1 code.
+- Projects saved by an older engine show a request to analyze them again, and best-effort output stays off until then. Their other saved results are shown as they were recorded. The MCP comparison tools do not check for this; the comparison in the app does.
 - A listed function start always begins a new instruction, and skipped bytes are marked unknown. If the start itself is data, the function stays in the list without modeled lines. If only zero bytes follow, it says "Listed start, no valid code".
 - A report stops at its instruction limit, at most 65,536. The last function is then cut short and `instructionLimitReached` is true. `--function` reads past the limit.
 - In zsh (x86-64), the stack offset GHOST tracks in `sub_10001d870` disagrees with the unwind table. The cause is not known. The line is `unverified`.

@@ -18,7 +18,7 @@ Successful responses contain a provenance field and a data object in structuredC
 | `ghost_atlas_search_literals` | project?, kind, prefix, offset?, limit? | Search indexed decoded strings or modeled constants in currently approved native snapshots |
 | `ghost_compare_binaries` | project, other, offset?, limit? | Compare header summaries and function names in two approved snapshots |
 | `ghost_create_bookmark` | project, address, text | Set a project-only bookmark at an instruction address |
-| `ghost_decompile` | project, address, offset?, limit? | Read experimental C-like statements with source addresses and IR operations |
+| `ghost_decompile` | project, address, offset?, limit?, bestEffort? | Read experimental C-like statements with source addresses and IR operations. [Best-effort output](#best-effort-output) |
 | `ghost_disassemble` | project, address, end?, traversal?, offset?, limit? | Read instructions in a half-open virtual address interval |
 | `ghost_export_report` | project, offset?, limit? | Export a paged function inventory and deterministic summary |
 | `ghost_get_analysis_confidence` | project, address | Describe function-start evidence, modeled operations and omissions. |
@@ -115,6 +115,22 @@ Successful responses contain a provenance field and a data object in structuredC
 | ghost://project/{id}/report | Deterministic summary |
 
 Use the corresponding list tool for subsequent pages. Project resources recheck the local grant when read.
+
+## Best-effort output
+
+`ghost_decompile` with `bestEffort: true` adds a `bestEffort` object. The rest of the answer, including `status`, is the same as without it. The body is built from the saved bytes for this request and is not stored. `offset` and `limit` page both lists.
+
+| Field | Meaning |
+|---|---|
+| status | `available`, or `unavailable` with a `reason`: fully modeled, too large, no valid code, another architecture, a project from an older engine, or an engine error |
+| lines | `address`, `ir`, `text` and `confidence` (`modeled`, `inferred` or `unverified`) for each line. An unverified line has `why` |
+| counts | Lines of the whole body by label. Declarations are counted apart |
+| total, next | Length of the body and the next offset |
+| omitted | What this page leaves out: `lines`, and the same counts. Null if nothing is left out |
+| end, beyondReportBudget | Present if the saved report cuts this function off. `end` is its real end |
+| warning, limitations | What the labels mean and what is not described |
+
+[What the labels mean](LLIR_SPECIFICATION.md#best-effort-bodies)
 
 ## Workflows
 
