@@ -248,6 +248,11 @@ class Ghost:
         given = [p.strip() for p in re.split(r",(?![^(]*\))", m[2]) if p.strip()]
         stack = [p for p in given if p.startswith("*(")]
         other = [p for p in given if p not in carriers and p not in stack]
+        # vector_t is an integer for bitwise arithmetic. At a call boundary
+        # it would consume integer registers or stack slots instead of XMM.
+        if not arm:
+            other = [f"(unsigned long long __attribute__((vector_size(16)))){p}"
+                     if re.fullmatch(r"xmm[0-7]", p) else p for p in other]
         last = max((carriers.index(p) + 1 for p in given if p in carriers), default=0)
         full = len(carriers) if stack and not arm else last
         args = [n if n in given else "0" for n in carriers[:full]] + other + stack
