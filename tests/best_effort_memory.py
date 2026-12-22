@@ -127,7 +127,7 @@ TYPED = {
         "ldr xzr,[x1]": "(void)*(uint64_t *)(x1);",
         # Not ordinary accesses.
         "ldar x0,[x1]": None, "ldapr x0,[x1]": None, "stlr x0,[x1]": None, "ldxr x0,[x1]": None, "stxr w3,x0,[x1]": None,
-        "ldadd x0,x2,[x1]": None, "ldr q0,[x1]": None, "ldr d0,[x1]": None, "stp q0,q1,[x1]": None, "ld1 {v0.16b},[x1]": None},
+        "ldadd x0,x2,[x1]": None, "ldr q0,[x1]": "memcpy(&v0, (void *)(x1), 16);", "ldr d0,[x1]": None, "stp q0,q1,[x1]": "memcpy((void *)(x1), &v0, 16);|memcpy((void *)(x1 + 16), &v1, 16);", "ld1 {v0.16b},[x1]": None},
     "x86_64": {
         "mov eax,[rsi]": "rax = *(uint32_t *)(rsi);", "mov al,[rsi+3]": "rax = (rax & ~0xffull) | *(uint8_t *)(rsi + 3);",
         "mov ax,[rsi]": "rax = (rax & ~0xffffull) | *(uint16_t *)(rsi);", "movzx eax,word ptr [rsi+rdx*2]": "rax = *(uint16_t *)(rsi + rdx * 2);",
@@ -139,7 +139,7 @@ TYPED = {
         "add dword ptr [rsi],5": "mem = *(uint32_t *)(rsi);|mem = (uint32_t)(((uint32_t)(mem) + (uint32_t)(5u)));|*(uint32_t *)(rsi) = (uint32_t)(mem);",
         # Not ordinary accesses.
         "lock add dword ptr [rsi],5": None, "xchg [rsi],rax": None, "lock xadd [rsi],rax": None, "mov eax,gs:[40]": None,
-        "mov eax,fs:[rsi]": None, "movups xmm0,[rsi]": None, "movsd xmm0,qword ptr [rsi]": None, "mov eax,[esi]": None,
+        "mov eax,fs:[rsi]": None, "movups xmm0,[rsi]": "memcpy(&xmm0, (void *)(rsi), 16);", "movsd xmm0,qword ptr [rsi]": None, "mov eax,[esi]": None,
         "mov ah,[rsi]": None, "rep movsb": None, "cmpxchg [rsi],rdx": None}}
 
 

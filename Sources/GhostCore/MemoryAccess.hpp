@@ -49,8 +49,12 @@ struct Access {
       text += (at.offset < 0 ? " - " : " + ") + std::to_string(at.offset < 0 ? U{0} - U(at.offset) : U(at.offset));
     return text;
   }
-  // One C statement. Every variable is a uint64_t.
+  // One C statement. Use memcpy for full vectors, including unaligned addresses.
   Str text() const {
+    if (bytes == 16) {
+      const Str ptr = "(void *)(" + addressText() + ")";
+      return "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) + ", 16);";
+    }
     const Str bits = std::to_string(8 * bytes);
     const Str place = "*(" + Str(sign ? "" : "u") + "int" + bits + "_t *)(" + addressText() + ")";
     if (store) {
@@ -140,7 +144,7 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
       const bool zero = c.kind == Carrier::ignored;
       if (c.kind == Carrier::unknown || c.name == "sp" || (!zero && !bits)) return {};
       Access part = access;
-      part.typed = zero || c.name[0] == 'x';
+      part.typed = zero || c.name[0] == 'x' || (bits == 128 && !kind->second.first);
       const unsigned width = zero ? (r[0] == 'x' ? 64 : 32) : bits;
       part.bytes = kind->second.first ? kind->second.first : width / 8;
       if (kind->second.first && !part.typed) return {};
@@ -237,7 +241,8 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
   if (c.kind != Carrier::value) return {};
   access.value = c.name;
   if (c.name.starts_with("xmm")) {
-    access.typed = false;
+    access.typed = bits == 128 && access.bytes == 16 && (m == "movups" || m == "movaps");
+    if (access.typed) access.resultBits = 128;
     return Vec<Access>{access};
   }
   if (vector.contains(m)) return {};

@@ -1036,6 +1036,8 @@ struct Printer {
       expression = exact::text(*effect.tree, effect.args, op.conditional ? condition(op) : "");
     else if (wideArithmetic(opcode))
       expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
+    else if (opcode == "vector.xor")
+      expression = arg(0) + " ^ " + arg(1);
     else if (tree)
       expression = tree->render(effect);
     else if (opcode == "select")
@@ -1298,6 +1300,29 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     next.observed = true;
     next.valueBits = 64;
     next.reason.clear();
+    // Full vector registers only. A zero idiom does not read the previous value.
+    const auto parts = besteffort::splitOperands(i.operands);
+    if (parts.size() == 2 && !i.needsRelocation) {
+      const auto &dst = parts[0], &src = parts[1];
+      if (arm && i.mnemonic == "movi" && dst.ends_with(".16b") && src == "#0" &&
+          dst.starts_with("v") && besteffort::carrier(dst.substr(0, dst.find('.')), true).kind == besteffort::Carrier::value) {
+        next.dest = dst.substr(0, dst.find('.'));
+        next.code = "copy";
+        next.args = {"#0"};
+      } else if (!arm && (i.mnemonic == "xorps" || i.mnemonic == "movups" || i.mnemonic == "movaps") &&
+                 dst.starts_with("xmm") && src.starts_with("xmm") &&
+                 besteffort::registerBits(dst, false) == 128 && besteffort::registerBits(src, false) == 128) {
+        next.dest = dst;
+        const bool xorOp = i.mnemonic == "xorps";
+        next.code = xorOp && dst != src ? "vector.xor" : "copy";
+        next.args = next.code == "vector.xor" ? Vec<Str>{dst, src} : Vec<Str>{xorOp ? "#0" : src};
+      }
+      if (!next.dest.empty()) {
+        next.observed = false;
+        op = next;
+        return;
+      }
+    }
     // Ordinary loads and stores are described by their operands alone.
     if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big);
         accesses && std::all_of(accesses->begin(), accesses->end(), [](const auto &a) { return a.typed; })) {

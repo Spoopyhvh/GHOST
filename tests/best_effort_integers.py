@@ -87,7 +87,11 @@ def arm():
     for cc in ARM_CONDITIONS:  # different comparisons reach one condition
         out[f"merge_{cc}"] = f"cbz x2,1f\n cmp x0,x1\n b 2f\n1: tst w0,w1\n2: cset x0,{cc}"
         out[f"merge_width_{cc}"] = f"tbz x2,#3,1f\n cmp x0,x1\n b 2f\n1: cmn w0,w3\n2: b.{cc} 3f\n mov x0,#5\n3:"
-    return out, {}
+    return out, {
+        "pair": "ldp q0,q1,[x0]\n stp q1,q0,[x0,#16]",
+        "unaligned": "ldur q2,[x0,#1]\n str q2,[x0,#32]",
+        "zero": "movi v0.16b,#0\n str q0,[x0]",
+    }
 
 
 def x86():
@@ -169,12 +173,19 @@ def x86():
         out[f"merge_{cc}"] = f"mov rax,rdi\n test rdx,rdx\n je 1f\n cmp rdi,rsi\n jmp 2f\n1: test edi,esi\n2: set{cc} al"
         out[f"merge_width_{cc}"] = f"mov rax,rdi\n test dl,4\n je 1f\n cmp dil,sil\n jmp 2f\n1: add ax,cx\n2: j{cc} 3f\n mov eax,5\n3:"
     # A function that only stores returns a fixed value.
+    memory.update({
+        "unaligned": "movups xmm0,[rdi+1]\n movups [rdi+7],xmm0",
+        "aligned": "movaps xmm1,[rdi]\n movaps xmm2,xmm1\n movaps [rdi+32],xmm2",
+        "zero": "xorps xmm0,xmm0\n movups [rdi+3],xmm0",
+        "vector_xor": "movups xmm0,[rdi]\n movups xmm1,[rdi+16]\n xorps xmm0,xmm1\n movups [rdi],xmm0",
+    })
     return out, {n: "mov eax,1\n " + b for n, b in memory.items()}
 
 
 PRELUDE = r"""#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+typedef unsigned __int128 vector_t;
 typedef uint64_t flags_t;
 typedef uint64_t function(uint64_t, uint64_t, uint64_t, uint64_t);
 _Alignas(16) static unsigned char stack[256], start[128], after[128], memory[128];
