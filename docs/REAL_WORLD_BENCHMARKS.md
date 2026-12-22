@@ -42,3 +42,27 @@ The dataset covers symbol-bearing Mach-O object files. Debug metadata, stripped 
 Twelve further builds of the same source subset were linked with a controlled entry point, for both architectures at three optimization levels with both debug and non-debug compilation. Each binary was also stripped. The runner verifies the text-section bytes and virtual address before comparing starts against its unstripped companion. The 9.2 CLI recovered 106/124 starts and Titan recovered 124/124 in the stripped binaries. Precision against the text-symbol reference was 100% for both. Across the twelve stripped files, twelve text-associated symbols remained in the nm output, including linker symbols outside the measured interval. This dataset was used to diagnose and repair the decoder boundary issue. It is a regression dataset for that improvement.
 
 [Paired linked/stripped results](../verification/titan/zlib-stripped.json) · [Reproduction script](../tests/titan_stripped.py) · [Cause and applicability](CONTROL_FLOW_REPORT.md)
+
+## Best-effort bodies
+
+A function that is not fully modeled can still print a whole body in which every line is labeled `modeled`, `inferred` or `unverified`. The label describes how exact the translation is. **Its definition changed when memory was modeled, so percentages from before and after cannot be compared directly.** Under the old rule every value loaded from memory was `unverified`, and so was everything computed from it, because the value was not known. Under the new rule an ordinary load is `modeled` when its address is, like a function input. [Definitions](LLIR_SPECIFICATION.md#best-effort-bodies)
+
+The table gives both rules for the same current output. The old rule was put back in a separate build for this, and it prints the same zlib code. The 18 zlib objects are three source files at -O0, -O1 and -O2 for both architectures. Declarations are not counted.
+
+| zlib, 18 objects | Lines | `modeled` | `inferred` | `unverified` |
+|---|---:|---:|---:|---:|
+| Before memory was modeled (`9ca27ea`), old rule | 5,100 | 37.0% | 3.8% | 59.2% |
+| Now, old rule | 5,367 | 43.5% | 5.1% | 51.4% |
+| Now, new rule | 5,367 | 77.0% | 15.9% | 7.1% |
+
+Of the 40-point rise in `modeled`, 6.5 points are lines GHOST now translates better and 33.5 come from the new definition.
+
+| bash, zsh, tar and ssh, first two slices | Lines | `modeled` | `inferred` | `unverified` |
+|---|---:|---:|---:|---:|
+| Before memory was modeled, old rule | 367,448 | 33.1% | 4.0% | 62.9% |
+| Now, old rule | 381,456 | 42.4% | 4.8% | 52.9% |
+| Now, new rule | 381,632 | 48.7% | 16.5% | 34.9% |
+
+The labels do not say that a body is correct. That was tested by running it: the recovered `adler32_z` returns the same value as zlib, or crashes on the same input, in 36,864 runs over 12 builds (both architectures, -O0, -O1, -O2, -O3, -Os and -Oz). None of these functions became fully modeled, and the results in the sections above are unchanged.
+
+[Results per build, function boundaries and times](../verification/best-effort/README.md)

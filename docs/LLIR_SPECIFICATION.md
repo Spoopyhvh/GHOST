@@ -10,7 +10,7 @@ Logical shifts act on an unsigned operand of the operation width before arithmet
 
 ## Best-effort bodies
 
-A function that is not fully modeled can carry `semantic.bestEffort`. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
+A function that is not fully modeled can have a best-effort body. A normal report leaves it out. `GhostCLI --best-effort` adds it to every such function as `semantic.bestEffort`, and `GhostCLI --function 0xADDRESS` returns the same body for one function. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
 
 Every line has a `confidence`:
 
@@ -20,9 +20,11 @@ Every line has a `confidence`:
 | `inferred` | The same, provided that calls follow the platform convention or that a named import does not return. |
 | `unverified` | The line, or something it uses, comes from an operation or a call that GHOST does not model. |
 
-**The label describes the translation, not the value.** Before memory was modeled, a load was always `unverified` because its value was not known. An ordinary load is now `modeled` when its address is. The loaded value counts like a function input. A value that is known to come from an unmodeled operation or a call stays `unverified` when it is loaded back.
+**The label describes the translation, not the value.** This definition changed. Before memory was modeled, a load was always `unverified` because its value was not known, and so was everything computed from it. An ordinary load is now `modeled` when its address is. The loaded value counts like a function input. A value that is known to come from an unmodeled operation or a call stays `unverified` when it is loaded back.
 
 Ordinary loads and stores print as C accesses with their exact width and extension, such as `x0 = (uint32_t)*(int8_t *)(x1 - 1);`. Atomic, exclusive, acquire/release, segment-relative, 32-bit addressed, vector and floating-point accesses stay intrinsics, whose names begin with `__`. An x86 operation with a memory operand prints as separate steps through the variable `mem`.
+
+Integer multiplication and division print as exact C. A high half uses `uint128_t` or `int128_t`. ARM64 division by zero gives 0. x86-64 division raises an error when the divisor is zero or the quotient does not fit, which prints as `raise_divide_error()` before the division. Flags that the architecture leaves undefined are unknown.
 
 A load from the frame can say more: `/* value stored at 0x1008 */`, with the same facts in `stack`. GHOST makes this claim only under these rules:
 
