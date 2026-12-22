@@ -10,13 +10,13 @@ The standalone report covers ARM64 and x86-64 with a recognized calling conventi
 
 Each candidate identifies the original integer argument register and its zero-based position in the calling convention's integer register list. A hidden argument or a mixed signature can make this position differ from the source parameter number.
 
-For example, a 4-byte read at offset 4 and an 8-byte write at offset 16 through the first argument produce two fields. The expression `arg0->field_10` names the latter using a hexadecimal suffix. Each field includes its decimal byte offset, width in bytes, and the address and direction of each observed access. Names and expressions are display hints. No declaration, signedness, alignment or object size is implied.
+For example, a 4-byte read at offset 4 and an 8-byte write at offset 16 through the first argument produce two fields. The expression `arg0->field_10` names the latter using a hexadecimal suffix. Each field includes its decimal byte offset, width in bytes, and the address and direction of each observed access. Names and expressions are display hints. Access widths alone cannot establish source declarations, signedness, alignment or object size.
 
 ## Evidence and limits
 
 The analysis follows reachable, typed memory operations to the argument value at entry. It follows full-width register copies and confirmed 8-byte stack reloads. It stops at arithmetic, ambiguous joins, unknown writes and loads without a confirmed stored value. Indexed or negative offsets, conflicting widths and overlapping ranges disqualify the candidate. At least two distinct non-overlapping offsets must remain.
 
-A buffer or array can look like a record. Access width can also reflect compiler optimizations. All candidates are inferred. The report does not alter standard decompilation or participate in execution, proofs or signatures.
+A buffer or array can look like a record. Access width can also reflect compiler optimizations. All candidates are inferred. The report does not alter standard decompilation or participate in execution, proofs or binary matching.
 
 Run `python3 tests/type_recovery.py` with GHOST_TEST_CLI set to the built CLI. The fixtures cover both architectures and compare recovered offsets against a compiled C record with static layout assertions.
 
@@ -31,7 +31,24 @@ dist/GhostCLI sample --types 0x100001000 |
 
 For example, `*(uint64_t *)(x0 + 16) = x1;` may appear as `arg0->field_10 = x1;`. The name refers to the entry argument even if the access uses a copy of that pointer. The field object gives the original register, offset and width. The original row retains its own confidence and address. The replacement is labeled inferred or, if its source was unverified, unverified. Two accesses from a paired instruction can have the same address.
 
-Scalar fields represent unsigned storage of the indicated width. Signed loads explicitly cast the field before extending it. Full vector transfers retain their memcpy form to avoid introducing alignment assumptions. The field syntax is pseudocode and requires a matching declaration to compile.
+Scalar fields use unsigned storage unless the observed extending loads consistently sign-extend. Signed loads explicitly cast the field before extending it. Full vector transfers retain their memcpy form to avoid introducing alignment assumptions. The field syntax is pseudocode and requires a matching declaration to compile.
+
+## Signedness and argument roles
+
+Each field access records its extension as `sign`, `zero` or `none`. A field with sign extension and no zero extension gets a signed integer declaration. Zero extension suggests unsigned use. Both together give `mixed`, and neither gives `unknown`. Mixed and unknown fields retain unsigned storage. A conversion at a use site can differ from the field's source type.
+
+The optional `signature.suggestedPrototype` gives a second spelling of an existing prototype. It describes records as input, output or both according to observed loads and stores. These names describe local use only. The positional prototype and pseudocode keep their original argument names.
+
+```sh
+dist/GhostCLI sample --types 0x100001000 |
+  jq '{suggestion: .signature.suggestedPrototype, calls: .parameterHints, declarations: .referencedDeclarations}'
+```
+
+The parameterHints array tracks full-width forwarded arguments at direct calls. Each source records the call address, destination and callee register position. Local destinations must have recorded function starts. For a local record parameter, the report includes the inferred declaration from the callee. Named Mach-O import stubs for memcpy, memmove, memset, strlen, malloc and free can suggest roles such as destination, byteCount or allocation. These depend on conventional library behavior and can be wrong for interposed symbols. Include stddef.h for size_t.
+
+The analysis stops after one call edge. It skips indirect, recursive and unresolved transfers. At most 16 distinct local callees are analyzed. If this budget is exceeded, calleeLimitReached is true and no cross-function choice is made. Conflicting types or roles also leave the suggestion null, preserving the individual sources. A local layout takes precedence over a callee hint. The suggested prototype is an alternative to the positional one. Do not compile both declarations of the same function together.
+
+Run `python3 tests/type_hints.py` for signed and mixed loads, argument forwarding, conflicts and fallback cases.
 
 ## Structure declarations and candidate signatures
 

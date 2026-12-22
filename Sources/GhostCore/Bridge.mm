@@ -884,6 +884,132 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     @"xrefs" : refs
   };
 }
+static NSString *recordRole(NSDictionary *layout) {
+  bool read = false, write = false;
+  for (NSDictionary *field in layout[@"fields"])
+    for (NSDictionary *use in field[@"evidence"]) {
+      read |= [use[@"access"] isEqual:@"read"];
+      write |= [use[@"access"] isEqual:@"write"];
+    }
+  return read && write ? @"inOutRecord" : write ? @"outputRecord" : @"inputRecord";
+}
+
+// Retain the positional prototype for replay. Names describe how each value
+// is used, not source identifiers. Never invent missing argument positions.
+static void suggestPrototype(NSMutableDictionary *report, NSArray *hints) {
+  NSMutableDictionary *signature = [report[@"signature"] mutableCopy];
+  signature[@"suggestedPrototype"] = NSNull.null;
+  report[@"signature"] = signature;
+  if (signature[@"prototype"] == NSNull.null) return;
+  NSMutableDictionary *roles = [NSMutableDictionary dictionary];
+  for (NSDictionary *hint in hints)
+    if (hint[@"suggestedName"] != NSNull.null)
+      roles[hint[@"argumentIndex"]] = hint;
+  // Local field evidence takes precedence over the use in another function.
+  for (NSDictionary *layout in report[@"candidates"])
+    roles[layout[@"argumentIndex"]] = @{@"suggestedName": recordRole(layout),
+                                       @"type": [layout[@"type"] stringByAppendingString:@" *"]};
+  auto parameters = list(), parts = list();
+  NSMutableSet *used = [NSMutableSet set];
+  bool changed = false;
+  for (NSDictionary *param in signature[@"parameters"]) {
+    NSDictionary *role = roles[param[@"argumentIndex"]];
+    NSString *type = role[@"type"] ?: param[@"type"];
+    NSString *name = role[@"suggestedName"] ?: param[@"name"];
+    if ([used containsObject:name]) name = [name stringByAppendingFormat:@"_%@", param[@"argumentIndex"]];
+    [used addObject:name];
+    NSMutableDictionary *entry = [param mutableCopy];
+    if (role) {
+      changed = true;
+      entry[@"suggestedName"] = name;
+      entry[@"suggestedType"] = type;
+    }
+    [parameters addObject:entry];
+    [parts addObject:[NSString stringWithFormat:@"%@%@%@", type, [type hasSuffix:@"*"] ? @"" : @" ", name]];
+  }
+  signature[@"parameters"] = parameters;
+  if (changed)
+    signature[@"suggestedPrototype"] = [NSString stringWithFormat:@"uint64_t %@(%@);", signature[@"name"],
+                                       [parts componentsJoinedByString:@", "]];
+}
+
+// Keep one-hop suggestions separate from the locally observed signature.
+// The compiler may pass through registers that a callee never consumes.
+static void parameterHints(const Image &m, const Analysis &a, const Function &caller,
+                           NSMutableDictionary *report) {
+  NSArray *flows = report[@"_forwarding"];
+  [report removeObjectForKey:@"_forwarding"];
+  if (!flows) return;
+  static const std::map<Str, Vec<std::pair<Str, Str>>> roles = {
+    {"_memcpy", {{"destination", "void *"}, {"source", "const void *"}, {"byteCount", "size_t"}}},
+    {"_memmove", {{"destination", "void *"}, {"source", "const void *"}, {"byteCount", "size_t"}}},
+    {"_memset", {{"destination", "void *"}, {"fillByte", "int"}, {"byteCount", "size_t"}}},
+    {"_strlen", {{"string", "const char *"}}},
+    {"_malloc", {{"byteCount", "size_t"}}},
+    {"_free", {{"allocation", "void *"}}}
+  };
+  std::map<U, NSArray *> cache;
+  std::map<unsigned, NSMutableArray *> evidence;
+  NSMutableOrderedSet *declarations = [NSMutableOrderedSet orderedSet];
+  bool limited = false;
+  for (NSDictionary *flow in flows) {
+    const U site = [flow[@"site"] unsignedLongLongValue];
+    auto ins = std::lower_bound(a.ins.begin(), a.ins.end(), site,
+                                [](const Ins &i, U va) { return i.va < va; });
+    if (ins == a.ins.end() || ins->va != site || !ins->direct || ins->needsRelocation ||
+        ins->target == caller.start) continue;
+    const U target = ins->target;
+    const unsigned arg = [flow[@"argumentIndex"] unsignedIntValue];
+    const unsigned param = [flow[@"parameterIndex"] unsignedIntValue];
+    NSMutableDictionary *source = [@{@"address": hex(site), @"target": hex(target),
+                                     @"parameterIndex": @(param)} mutableCopy];
+    if (const auto stub = m.importStubs.find(target); stub != m.importStubs.end()) {
+      const auto role = roles.find(stub->second);
+      if (m.format != "Mach-O 64" || role == roles.end() || param >= role->second.size()) continue;
+      const auto &[name, type] = role->second[param];
+      source[@"import"] = str(stub->second);
+      source[@"role"] = str(name);
+      source[@"type"] = str(type);
+    } else {
+      if (!m.starts.contains(target)) continue;
+      if (!cache.contains(target)) {
+        // Bound extra work independently of the number of calls in the body.
+        if (cache.size() >= 16) { limited = true; continue; }
+        const auto found = std::lower_bound(a.funcs.begin(), a.funcs.end(), target,
+                                           [](const Function &f, U va) { return f.start < va; });
+        if (found == a.funcs.end() || found->start != target || !found->noCode.empty() ||
+            (a.truncated && !a.ins.empty() && found->end >= a.ins.back().va + a.ins.back().size)) continue;
+        Function callee = *found;
+        auto cfg = recoverFlow(m, a, callee);
+        // Do not call singleFunction here: recursive graphs stop at this edge.
+        NSDictionary *types = functionSemantics(m, a, callee, cfg.successors, false, cfg.switches, true);
+        cache[target] = types[@"candidates"] ?: @[];
+      }
+      for (NSDictionary *layout in cache.at(target)) {
+        if ([layout[@"argumentIndex"] unsignedIntValue] != param) continue;
+        source[@"role"] = recordRole(layout);
+        source[@"type"] = [layout[@"type"] stringByAppendingString:@" *"];
+        [declarations addObject:layout[@"declaration"]];
+      }
+      if (!source[@"role"]) continue;
+    }
+    if (!evidence.contains(arg)) evidence[arg] = list();
+    [evidence[arg] addObject:source];
+  }
+  auto hints = list();
+  for (const auto &[index, sites] : evidence) {
+    NSArray *names = [sites valueForKey:@"role"], *types = [sites valueForKey:@"type"];
+    const bool consistent = [NSSet setWithArray:names].count == 1 && [NSSet setWithArray:types].count == 1;
+    [hints addObject:@{@"argumentIndex": @(index), @"sources": sites, @"confidence": @"inferred",
+                       @"suggestedName": consistent && !limited ? names.firstObject : NSNull.null,
+                       @"type": consistent && !limited ? types.firstObject : NSNull.null}];
+  }
+  suggestPrototype(report, hints);
+  report[@"parameterHints"] = hints;
+  report[@"referencedDeclarations"] = declarations.array;
+  report[@"calleeLimitReached"] = @(limited);
+}
+
 // One function by its start address, with the body of the full export. A
 // function that the report's instruction budget cuts off or does not reach is
 // decoded again with a larger budget, because only one body is printed.
@@ -917,6 +1043,7 @@ static NSDictionary *singleFunction(const Image &m, unsigned limit, U address, b
     NSMutableDictionary *report = [result mutableCopy];
     if (!report[@"candidates"] && !report[@"reason"])
       report = [@{@"status": @"unavailable", @"reason": [result[@"limitations"] firstObject] ?: @"Unsupported function."} mutableCopy];
+    parameterHints(m, a, f, report);
     report[@"address"] = hex(f.start);
     report[@"architecture"] = str(m.arch);
     report[@"schema"] = @1;
