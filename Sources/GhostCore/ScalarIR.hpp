@@ -3,13 +3,16 @@
 #include <charconv>
 #include <optional>
 namespace ghost::scalar {
-enum class Flags { unchanged, subtract, add, armLogic, x86Logic };
+// After an x86 multiplication only carry and overflow are defined, and they are
+// equal. cmp_l holds them as 0 or 1. Best-effort pass only.
+enum class Flags { unchanged, subtract, add, armLogic, x86Logic, multiply };
 inline Str flagKind(Flags flags) {
   switch (flags) {
   case Flags::subtract: return "subtract";
   case Flags::add: return "add";
   case Flags::armLogic: return "arm-logical";
   case Flags::x86Logic: return "x86-logical";
+  case Flags::multiply: return "x86-multiply";
   case Flags::unchanged: return "unchanged";
   }
   return "unchanged";
@@ -552,13 +555,14 @@ inline Vec<Effect> effects(const Op &op) {
   for (const auto &access : op.accesses)
     if (access.typed && !access.store && !access.value.empty())
       result.push_back({access.value, "memory.load", access.reads(), 64});
-  result.insert(result.end(), op.exact.begin(), op.exact.end());
+  // Flags come first, so that printed text reads the old operands.
   if (op.definesFlags)
     result.push_back({"flags", "unknown.flags", op.args, 64});
+  result.insert(result.end(), op.exact.begin(), op.exact.end());
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
     result.push_back({dest, code, args, bits ? bits : op.valueBits});
   };
-  if (op.code == "compare" || op.flagOutput != Flags::unchanged) {
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply)) {
     if (logical(op.flagOutput)) {
       const bool byteOr = op.code == "or8";
       append("cmp_l", byteOr ? "or.low8" : op.code, op.args, op.flagBits);
@@ -586,7 +590,7 @@ inline Vec<Str> writes(const Op &op) {
     out.push_back(effect.dest);
   if (op.definesFlags)
     out.push_back("flags");
-  if (op.code == "compare" || op.flagOutput != Flags::unchanged)
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply))
     out.insert(out.end(), {"cmp_l", "cmp_r"});
   if (!op.dest.empty())
     out.push_back(op.dest);
@@ -620,6 +624,8 @@ inline Str condition(const Op &op) {
   if (op.relation == "bit-eq" || op.relation == "bit-ne")
     return "((" + l + " >> " + r + ") & 1u) " +
            (op.relation == "bit-eq" ? "==" : "!=") + " 0u";
+  if (op.flagInput == Flags::multiply)
+    return op.args[start] + (op.relation == "ult" || op.relation == "overflow" ? " != 0" : " == 0");
   const auto sign = cLiteral(signBit(bits), bits);
   const auto signedIf = [&](const Str &value) { return "(" + value + " ^ " + sign + ")"; };
   if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract) {

@@ -1,3 +1,4 @@
+#include "WideArithmetic.hpp"
 #include "Semantics.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
@@ -259,8 +260,13 @@ struct Program {
           auto flags = incoming(i);
           for (auto &op : blocks[i].ops) {
             if (consumesFlags(op)) {
-              if (flags > unresolved && std::has_single_bit(flags)) {
-                const unsigned code = std::countr_zero(flags) - 1;
+              const unsigned code = std::countr_zero(flags) - 1;
+              // A multiplication defines carry and overflow only. No other
+              // producer supports a test of overflow alone.
+              const bool overflow = op.relation == "overflow" || op.relation == "no-overflow";
+              const bool multiply = static_cast<Flags>(code / 3 + 1) == Flags::multiply;
+              if (flags > unresolved && std::has_single_bit(flags) &&
+                  (multiply ? overflow || op.relation == "ult" || op.relation == "uge" : !overflow)) {
                 op.flagInput = static_cast<Flags>(code / 3 + 1);
                 op.predicateBits = std::array{8u, 32u, 64u}[code % 3];
                 if (op.code == "branch")
@@ -685,6 +691,11 @@ struct Program {
       }
       if (state == Definition::constant && d.op == "insert16")
         value = (args[0] & ~(U{0xffff} << args[2])) | (args[1] << args[2]);
+      if (state == Definition::constant && wideArithmetic(d.op)) {
+        const auto result = foldWide(d.op, args, d.operationBits);
+        state = result ? Definition::constant : Definition::unknown;
+        value = result.value_or(0);
+      }
       value = truncate(value, d.operationBits);
       if (d.state != state ||
           (state == Definition::constant && d.value != value)) {
@@ -809,6 +820,13 @@ struct Printer {
         shown.insert(op.address);
         continue;
       }
+      if (op.code == "div" || op.code == "idiv") {
+        const auto &id = "rax_" + std::to_string(op.address);
+        const auto &d = p.defs.at(p.index.at(id));
+        line(op.address, "if (" + WideText{bits, op.exact[0].args}.fault(op.code == "idiv", dividend(d)) +
+             ") raise_divide_error();", "divide.check", d.trust);
+        shown.insert(p.shownAt(op.address));
+      }
       for (const auto &effect : effects(op))
         assign(op, effect, bits);
     }
@@ -866,6 +884,17 @@ struct Printer {
       for (const auto &effect : op.exact)
         assign(op, effect, 64);
   }
+  // Compilers clear or sign-extend the high half before a division.
+  Dividend dividend(const Definition &d) const {
+    if (d.args.size() != 3 || immediate(d.args[0]))
+      return Dividend::any;
+    const auto &high = p.defs.at(p.index.at(d.args[0]));
+    if (high.state == Definition::constant && !truncate(high.value, d.operationBits))
+      return Dividend::zero;
+    return high.op == "ashr" && high.operationBits == d.operationBits && high.args[0] == d.args[1] &&
+                   high.args[1] == "#" + std::to_string(d.operationBits - 1)
+               ? Dividend::sign : Dividend::any;
+  }
   void assign(const Op &op, Effect effect, unsigned bits) {
     const auto suffix = bits == 64 ? ".u64" : ".u32";
     const auto &d = p.defs.at(p.index.at(
@@ -908,6 +937,8 @@ struct Printer {
       const auto &by = effect.args[1];
       expression = effect.args[0] + " " + binary(effect.code) + " " + (immediate(by) ? by.substr(1) : by);
     }
+    else if (wideArithmetic(opcode))
+      expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
     else if (tree)
       expression = tree->render(effect);
     else if (opcode == "select")
@@ -1234,15 +1265,43 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     op = next;
     rename(op);
   };
+  auto addSteps = [&](const Ins &i, Vec<Op> steps, unsigned first, Op &operation, Vec<Op> &after) {
+    for (unsigned k = 0; k < steps.size(); k++) {
+      auto &step = steps[k];
+      step.address = i.va + first + k;
+      if (first + k) {
+        q.steps[step.address] = i.va;
+        at[step.address] = &i;
+      }
+      step.definesFlags = step.flagsClobbered;
+      if (k)
+        after.push_back(std::move(step));
+      else
+        operation = std::move(step);
+    }
+  };
   // cmp, test and arithmetic with one ordinary memory operand: a load, the
   // register form, and for a memory destination a store. Never for LOCK.
+  auto loadStep = [](const Ins &i, besteffort::Access &access) {
+    Op load{i.va};
+    load.code = "memory.access";
+    load.reason.clear();
+    load.observed = true;
+    load.valueBits = 64;
+    access.value = "mem";
+    access.merges = false;
+    load.args = access.reads();
+    load.accesses = {access};
+    return load;
+  };
   auto splitMemory = [&](const Ins &i, Op &operation, Vec<Op> &before, Vec<Op> &after) {
-    static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul"};
+    static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul", "mul", "div", "idiv"};
     if (arm || i.needsRelocation || !known.contains(i.mnemonic))
       return false;
     auto parts = besteffort::splitOperands(i.operands);
     const auto place = std::find_if(parts.begin(), parts.end(), [](const Str &t) { return t.find('[') != Str::npos; });
-    if (place == parts.end() || parts.size() < 2)
+    const bool wide = i.mnemonic.ends_with("mul") || i.mnemonic.ends_with("div");
+    if (place == parts.end() || (parts.size() < 2 && !wide))
       return false;
     static const std::map<Str, Str> endings = {{"byte ", "b"}, {"word ", "w"}, {"dword", "d"}, {"qword", ""}};
     const auto ending = endings.find(place->substr(0, 5));
@@ -1253,7 +1312,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     if (ending == endings.end() || scratch.empty())
       return false;
     const bool compares = i.mnemonic == "cmp" || i.mnemonic == "test";
-    const bool store = place == parts.begin() && !compares;
+    const bool store = place == parts.begin() && !compares && !wide;
     if (store && i.size < 3)
       return false; // no room for a third address
     Ins move = i;
@@ -1263,6 +1322,15 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     auto loads = besteffort::memoryAccesses(move, false, m.file.big);
     if (!loads || loads->size() != 1 || !loads->front().typed)
       return false;
+    if (wide) {
+      *place = "mem";
+      auto steps = wideSteps(i, false, parts, ending->second.empty() ? 64 : ending->second == "d" ? 32 : 0);
+      if (steps.empty() || i.size <= steps.size())
+        return false;
+      addSteps(i, std::move(steps), 1, operation, after);
+      before.push_back(loadStep(i, loads->front()));
+      return true;
+    }
     Ins rest = i;
     *place = scratch + ending->second;
     rest.operands = join(parts);
@@ -1287,16 +1355,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     borrowed[rest.va] = scratch;
     operation = decoded;
     rename(operation);
-    Op load{i.va};
-    load.code = "memory.access";
-    load.reason.clear();
-    load.observed = true;
-    load.valueBits = 64;
     auto &access = loads->front();
-    access.value = "mem";
-    access.merges = false;
-    load.args = access.reads();
-    load.accesses = {access};
+    Op load = loadStep(i, access);
     before.push_back(load);
     if (store) {
       load.address = i.va + 2;
@@ -1351,6 +1411,12 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         } else
           op.code = "jump";
       } else if (i.flow == "conditional") {
+        if (!arm && i.direct && (i.mnemonic == "jo" || i.mnemonic == "jno")) {
+          op.code = "branch";
+          op.reason.clear();
+          op.args = {"cmp_l", "cmp_r"};
+          op.relation = i.mnemonic == "jo" ? "overflow" : "no-overflow";
+        }
         if (op.code != "branch") {
           op = Op{i.va};
           op.code = "branch";
@@ -1405,6 +1471,14 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op.args = {"sp", "#" + std::to_string(std::abs(by))};
         op.valueBits = 64;
         op.displacement = 0;
+      } else if (auto steps = wideSteps(i, arm, besteffort::splitOperands(i.operands), 0); !steps.empty()) {
+        op = Op{i.va};
+        addSteps(i, std::move(steps), 0, op, after);
+      } else if (auto same = i; !arm && (i.mnemonic == "seto" || i.mnemonic == "setno" ||
+                                         i.mnemonic == "cmovo" || i.mnemonic == "cmovno") &&
+                 (same.mnemonic = i.mnemonic.starts_with("set") ? "setb" : "cmovb",
+                  op = decode(same, false, true, true), op.code != "opaque")) {
+        op.relation = i.mnemonic == "seto" || i.mnemonic == "cmovo" ? "overflow" : "no-overflow";
       } else if (op.code == "opaque" || op.code.starts_with("frame.") ||
                  stackLoad(op.code) || stackStore(op.code) || op.stackOperand >= 0) {
         // An address in the image is a constant.
@@ -1421,7 +1495,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         } else if (!splitMemory(i, op, before, after))
           intrinsic(op);
       }
-      op.definesFlags = op.unknownWrites.empty() && op.statement.empty() &&
+      op.definesFlags |= op.unknownWrites.empty() && op.statement.empty() &&
                         op.predicateText.empty() &&
                         (op.code == "compare" || op.flagsClobbered ||
                          op.flagOutput != Flags::unchanged);
@@ -1488,7 +1562,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
-  mentioned.erase("mem"); // set and used inside one instruction
+  for (const Str r : {"mem", "high", "remainder"})
+    mentioned.erase(r); // set and used inside one instruction
   // An argument register can hold an entry value that the function never names.
   if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {
         return std::any_of(block.ops.begin(), block.ops.end(),
