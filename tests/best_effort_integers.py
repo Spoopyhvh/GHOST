@@ -54,7 +54,7 @@ def arm():
         for cc in ARM_CONDITIONS:
             for m, body in {"cset": f"cset {a},{cc}", "csetm": f"csetm {a},{cc}", "cinc": f"cinc {a},{c},{cc}", "cinv": f"cinv {a},{c},{cc}",
                             "cneg": f"cneg {a},{c},{cc}", "csel": f"csel {a},{c},{d},{cc}", "csinv": f"csinv {a},{c},{d},{cc}",
-                            "csneg": f"csneg {a},{c},{d},{cc}", "csel_zero": f"csel {a},{zero},{d},{cc}"}.items():
+                            "csneg": f"csneg {a},{c},{d},{cc}", "csinc": f"csinc {a},{c},{d},{cc}", "csel_zero": f"csel {a},{zero},{d},{cc}"}.items():
                 out[f"{m}{bits}_{cc}"] = f"cmp {a},{b}\n {body}"
     out["sxtw"] = "sxtw x0,w1"
     # Every condition after everything that sets flags.

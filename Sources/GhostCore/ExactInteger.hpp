@@ -500,13 +500,13 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
       return write(parts[0], out) ? finish() : Vec<Op>{};
     }
     const bool one = m == "cinc" || m == "cinv" || m == "cneg";
-    if (one || m == "csel" || m == "csinv" || m == "csneg") {
+    if (one || m == "csel" || m == "csinc" || m == "csinv" || m == "csneg") {
       if (parts.size() != (one ? 3u : 4u)) return {};
       const auto a = same(1), b = one ? a : same(2);
       if (!a || !b) return {};
       const auto test = when(parts.back());
       if (!test) return {};
-      const auto changed = m == "cinc" ? add(*b, number(1, bits)) : m == "csel" ? *b
+      const auto changed = m.ends_with("inc") ? add(*b, number(1, bits)) : m == "csel" ? *b
           : m.ends_with("inv") ? invert(*b) : sub(number(0, bits), *b);
       return write(parts[0], one ? choose(*test, changed, *a) : choose(*test, *a, changed)) ? finish() : Vec<Op>{};
     }
