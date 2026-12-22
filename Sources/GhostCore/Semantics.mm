@@ -1302,22 +1302,31 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     next.reason.clear();
     // Full vector registers only. A zero idiom does not read the previous value.
     const auto parts = besteffort::splitOperands(i.operands);
-    if (parts.size() == 2 && !i.needsRelocation) {
-      const auto &dst = parts[0], &src = parts[1];
-      if (arm && i.mnemonic == "movi" && dst.ends_with(".16b") && src == "#0" &&
-          dst.starts_with("v") && besteffort::carrier(dst.substr(0, dst.find('.')), true).kind == besteffort::Carrier::value) {
-        next.dest = dst.substr(0, dst.find('.'));
+    auto vectorRegister = [&](const Str &part) -> Str {
+      if (!arm)
+        return part.starts_with("xmm") && besteffort::registerBits(part, false) == 128 ? part : Str{};
+      if (!part.starts_with("v") || !part.ends_with(".16b")) return {};
+      const auto reg = part.substr(0, part.size() - 4);
+      return besteffort::carrier(reg, true).kind == besteffort::Carrier::value ? reg : Str{};
+    };
+    if (!i.needsRelocation && (parts.size() == 2 || parts.size() == 3)) {
+      const auto dest = vectorRegister(parts.front());
+      const auto src = vectorRegister(parts.back());
+      const bool x86Xor = !arm && parts.size() == 2 &&
+                           (i.mnemonic == "xorps" || i.mnemonic == "xorpd" || i.mnemonic == "pxor");
+      const bool neonXor = arm && parts.size() == 3 && i.mnemonic == "eor";
+      const auto left = neonXor ? vectorRegister(parts[1]) : dest;
+      if (!dest.empty() && !src.empty() && !left.empty() && (neonXor || x86Xor)) {
+        next.code = left == src ? "copy" : "vector.xor";
+        next.args = left == src ? Vec<Str>{"#0"} : Vec<Str>{left, src};
+      } else if (!dest.empty() && parts.size() == 2 &&
+                 (arm ? i.mnemonic == "movi" && parts[1] == "#0"
+                      : besteffort::fullXmmMove(i.mnemonic) && !src.empty())) {
         next.code = "copy";
-        next.args = {"#0"};
-      } else if (!arm && (i.mnemonic == "xorps" || i.mnemonic == "movups" || i.mnemonic == "movaps") &&
-                 dst.starts_with("xmm") && src.starts_with("xmm") &&
-                 besteffort::registerBits(dst, false) == 128 && besteffort::registerBits(src, false) == 128) {
-        next.dest = dst;
-        const bool xorOp = i.mnemonic == "xorps";
-        next.code = xorOp && dst != src ? "vector.xor" : "copy";
-        next.args = next.code == "vector.xor" ? Vec<Str>{dst, src} : Vec<Str>{xorOp ? "#0" : src};
+        next.args = {arm ? "#0" : src};
       }
-      if (!next.dest.empty()) {
+      if (!next.args.empty()) {
+        next.dest = dest;
         next.observed = false;
         op = next;
         return;

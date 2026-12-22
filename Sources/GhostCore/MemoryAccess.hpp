@@ -71,6 +71,10 @@ struct Access {
     return value + " = " + (sign && resultBits == 32 ? "(uint32_t)" : sign ? "(int64_t)" : "") + place + ";";
   }
 };
+inline bool fullXmmMove(const Str &m) {
+  return m == "movups" || m == "movaps" || m == "movupd" || m == "movapd" ||
+         m == "movdqa" || m == "movdqu";
+}
 // The accesses of one instruction in the order in which to print them. All
 // addresses use register values from before the instruction.
 inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bigEndianData) {
@@ -241,7 +245,7 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
   if (c.kind != Carrier::value) return {};
   access.value = c.name;
   if (c.name.starts_with("xmm")) {
-    access.typed = bits == 128 && access.bytes == 16 && (m == "movups" || m == "movaps");
+    access.typed = bits == 128 && access.bytes == 16 && fullXmmMove(m);
     if (access.typed) access.resultBits = 128;
     return Vec<Access>{access};
   }

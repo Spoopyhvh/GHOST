@@ -88,6 +88,8 @@ def arm():
         out[f"merge_{cc}"] = f"cbz x2,1f\n cmp x0,x1\n b 2f\n1: tst w0,w1\n2: cset x0,{cc}"
         out[f"merge_width_{cc}"] = f"tbz x2,#3,1f\n cmp x0,x1\n b 2f\n1: cmn w0,w3\n2: b.{cc} 3f\n mov x0,#5\n3:"
     return out, {
+        "neon_xor": "ldp q0,q1,[x0]\n eor v1.16b,v0.16b,v1.16b\n str q1,[x0]",
+        "neon_clear": "eor v2.16b,v1.16b,v1.16b\n str q2,[x0]",
         "pair": "ldp q0,q1,[x0]\n stp q1,q0,[x0,#16]",
         "unaligned": "ldur q2,[x0,#1]\n str q2,[x0,#32]",
         "zero": "movi v0.16b,#0\n str q0,[x0]",
@@ -173,6 +175,11 @@ def x86():
         out[f"merge_{cc}"] = f"mov rax,rdi\n test rdx,rdx\n je 1f\n cmp rdi,rsi\n jmp 2f\n1: test edi,esi\n2: set{cc} al"
         out[f"merge_width_{cc}"] = f"mov rax,rdi\n test dl,4\n je 1f\n cmp dil,sil\n jmp 2f\n1: add ax,cx\n2: j{cc} 3f\n mov eax,5\n3:"
     # A function that only stores returns a fixed value.
+    for move in ("movdqa", "movdqu", "movapd", "movupd"):
+        offset = 1 if move in ("movdqu", "movupd") else 0
+        memory[move] = f"{move} xmm0,[rdi+{offset}]\n {move} xmm1,xmm0\n {move} [rdi+{32+offset}],xmm1"
+    for op in ("pxor", "xorpd"):
+        memory[op] = f"movups xmm0,[rdi]\n movups xmm1,[rdi+16]\n {op} xmm1,xmm0\n movups [rdi],xmm1"
     memory.update({
         "unaligned": "movups xmm0,[rdi+1]\n movups [rdi+7],xmm0",
         "aligned": "movaps xmm1,[rdi]\n movaps xmm2,xmm1\n movaps [rdi+32],xmm2",

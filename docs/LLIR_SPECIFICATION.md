@@ -45,3 +45,5 @@ Globals and memory of the caller are always read anew.
 ### Full vector transfers in best-effort output
 
 The C representation of vector_t is an unsigned 128-bit integer. Legacy register MOVAPS and MOVUPS copy all 128 bits. Register XORPS uses bitwise XOR across both halves, and self-XOR and ARM64 MOVI with a zero byte in all 16 lanes clear the register. Full ARM64 Q transfers and legacy MOVUPS and MOVAPS memory transfers use memcpy for 16 bytes per register. As with scalar memory accesses, this describes successful accesses only. MOVAPS requires a 16-byte aligned address and the text does not simulate alignment faults. Partial vector writes and wider registers retain their existing fallback behavior.
+
+Legacy MOVDQA, MOVDQU, MOVAPD and MOVUPD use the same full-width transfer rules. MOVDQA and MOVAPD require 16-byte alignment for memory operands. Register PXOR, XORPD and ARM64 EOR on 16 byte lanes use the same bitwise XOR rule, including clearing the destination when both sources are identical.
