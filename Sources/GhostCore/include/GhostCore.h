@@ -9,6 +9,8 @@ extern "C" {
 char *ghost_analyze(const uint8_t *bytes, size_t size, const char *mode,
                     unsigned slice);
 char *ghost_analyze_with_limit(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
+/* Optional, inferred argument layouts. Never used for proof or execution. */
+char *ghost_function_types(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit,uint64_t address);
 /* The same report with semantic.bestEffort on every function that is not fully
    modeled. Proof, execution, signature and evidence code must not use it. */
 char *ghost_analyze_best_effort(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);

@@ -37,18 +37,19 @@ int main(int argc, char **argv) {
   // One option at most, after the other arguments. A report has no best-effort
   // output unless it is asked for. --evidence-only states that explicitly.
   bool evidenceOnly = false, bestEffort = false, single = false;
+  const bool types = argc > 3 && strcmp(argv[argc - 2], "--types") == 0;
   uint64_t address = 0;
   if (argc > 2) {
     evidenceOnly = strcmp(argv[argc - 1], "--evidence-only") == 0;
     bestEffort = strcmp(argv[argc - 1], "--best-effort") == 0;
     if (evidenceOnly || bestEffort)
       --argc;
-    else if (argc > 3 && strcmp(argv[argc - 2], "--function") == 0) {
+    else if (types || (argc > 3 && strcmp(argv[argc - 2], "--function") == 0)) {
       const char *text = argv[argc - 1], *end = text + strlen(text);
       auto [p, e] = strncmp(text, "0x", 2) == 0 ? std::from_chars(text + 2, end, address, 16)
                                                : std::from_chars_result{text, std::errc::invalid_argument};
       if (e != std::errc{} || p != end) {
-        std::cerr << "--function needs a start address such as 0x100001000\n";
+        std::cerr << argv[argc - 2] << " needs a start address such as 0x100001000\n";
         return 2;
       }
       single = true;
@@ -63,7 +64,7 @@ int main(int argc, char **argv) {
                  "javascript|wasm|python|jvm|jar] "
                  "[slice-index] "
                  "[instruction-budget] "
-                 "[--best-effort|--function 0xADDRESS|--evidence-only]\n";
+                 "[--best-effort|--function 0xADDRESS|--types 0xADDRESS|--evidence-only]\n";
     return 2;
   }
   unsigned slice = 0;
@@ -123,7 +124,7 @@ int main(int argc, char **argv) {
   }
   if (namedFile) close(fd);
   const char *mode = argc > 2 ? argv[2] : "auto";
-  auto json = single ? ghost_best_effort_function(bytes.data(), bytes.size(), mode, slice, limit, address)
+  auto json = single ? (types ? ghost_function_types : ghost_best_effort_function)(bytes.data(), bytes.size(), mode, slice, limit, address)
                      : (bestEffort ? ghost_analyze_best_effort : ghost_analyze_with_limit)(
                            bytes.data(), bytes.size(), mode, slice, limit);
   if (!json)

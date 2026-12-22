@@ -888,7 +888,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
 // function that the report's instruction budget cuts off or does not reach is
 // decoded again with a larger budget, because only one body is printed.
 static constexpr unsigned requestInstructionLimit = 1u << 19;
-static NSDictionary *singleFunction(const Image &m, unsigned limit, U address) {
+static NSDictionary *singleFunction(const Image &m, unsigned limit, U address, bool typesOnly = false) {
   auto a = analyze(m, limit, false);
   auto find = [&] {
     return std::find_if(a.funcs.begin(), a.funcs.end(),
@@ -911,6 +911,17 @@ static NSDictionary *singleFunction(const Image &m, unsigned limit, U address) {
   Function f = *found;
   const bool scalar = m.arch == "arm64" || m.arch == "x86_64" || m.arch == "x86";
   auto flow = recoverFlow(m, a, f);
+  if (typesOnly) {
+    auto result = (m.arch == "arm64" || m.arch == "x86_64")
+        ? functionSemantics(m, a, f, flow.successors, false, flow.switches, true) : @{};
+    NSMutableDictionary *report = [result mutableCopy];
+    if (!report[@"candidates"] && !report[@"reason"])
+      report = [@{@"status": @"unavailable", @"reason": [result[@"limitations"] firstObject] ?: @"Unsupported function."} mutableCopy];
+    report[@"address"] = hex(f.start);
+    report[@"architecture"] = str(m.arch);
+    report[@"schema"] = @1;
+    return report;
+  }
   NSDictionary *semantic = scalar ? functionSemantics(m, a, f, flow.successors, true, flow.switches) : @{};
   return @{
     @"schema" : @1,
@@ -966,6 +977,12 @@ extern "C" char *ghost_best_effort_function(const uint8_t *bytes, size_t size,
                                             unsigned limit, uint64_t address) {
   return analyzeBytes(bytes, size, mode, slice, limit, [&](const Image &m) {
     return singleFunction(m, limit, address);
+  });
+}
+extern "C" char *ghost_function_types(const uint8_t *bytes, size_t size, const char *mode,
+                                       unsigned slice, unsigned limit, uint64_t address) {
+  return analyzeBytes(bytes, size, mode, slice, limit, [&](const Image &m) {
+    return singleFunction(m, limit, address, true);
   });
 }
 void ghost_free(char *p) { free(p); }

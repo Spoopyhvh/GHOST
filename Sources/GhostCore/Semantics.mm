@@ -2861,6 +2861,83 @@ NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
                                        ", which does not return. Inferred from the import name.")}];
   return rows;
 }
+// Trace address bases through full-width copies and confirmed stack reloads.
+// Other loads, arithmetic,
+// call clobbers and joins cannot establish an entry argument's identity.
+static NSDictionary *inferLayouts(Program &q, const Image &m, const Ins *first,
+                                  const Ins *end, bool arm) {
+  const auto abi = besteffort::callingConvention(m.arch, m.format);
+  if (!abi.known()) return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
+  lowerForBestEffort(q, m, first, end, arm, abi);
+  q.dataflow();
+  trackStack(q, m, arm);
+  trackMemory(q, arm, abi);
+  struct Field {
+    unsigned bytes;
+    NSMutableArray *evidence;
+  };
+  std::map<Str, std::map<int64_t, Field>> layouts;
+  Names ambiguous;
+  for (size_t b = 0; b < q.blocks.size(); ++b) {
+    if (!q.dom.visited[b]) continue;
+    for (const auto &op : q.blocks[b].ops) {
+      if (op.code != "memory.access") continue;
+      for (const auto &access : op.accesses) {
+        const auto &at = access.at;
+        if (!access.typed || at.base.empty()) continue;
+        const auto base = std::find(op.args.begin(), op.args.end(), at.base);
+        if (base == op.args.end()) continue;
+        Str id = q.uses.at(op.address).at(base - op.args.begin());
+        Names seen;
+        while (q.index.contains(id) && seen.insert(id).second) {
+          const auto load = q.loads.find(id);
+          if (load != q.loads.end() && load->second.bytes == 8 && !load->second.inferred &&
+              !load->second.value.empty()) {
+            id = load->second.value;
+            continue;
+          }
+          const auto &d = q.defs.at(q.index.at(id));
+          if (d.op != "copy" || d.operationBits != 64 || d.tree || d.args.size() != 1) break;
+          id = d.args.front();
+        }
+        if (!id.starts_with("in_")) continue;
+        const Str reg = id.substr(3);
+        if (std::find(abi.integers.begin(), abi.integers.end(), reg) == abi.integers.end()) continue;
+        if (!at.index.empty() || at.offset < 0 || at.offset > INT64_MAX - access.bytes) {
+          ambiguous.insert(reg);
+          continue;
+        }
+        auto &field = layouts[reg][at.offset];
+        if (!field.evidence) field = {access.bytes, array()};
+        if (field.bytes != access.bytes) ambiguous.insert(reg);
+        [field.evidence addObject:@{@"address": addr(q.shownAt(op.address)),
+                                    @"access": access.store ? @"write" : @"read"}];
+      }
+    }
+  }
+  auto candidates = array();
+  for (size_t k = 0; k < abi.integers.size(); ++k) {
+    const auto &reg = abi.integers[k];
+    const auto &layout = layouts[reg];
+    if (layout.size() < 2 || ambiguous.contains(reg)) continue;
+    auto fields = array();
+    int64_t next = 0;
+    for (const auto &[offset, field] : layout) {
+      if (offset < next) break;
+      next = offset + field.bytes;
+      NSString *name = [NSString stringWithFormat:@"field_%llx", (unsigned long long)offset];
+      [fields addObject:@{@"offset": @(offset), @"bytes": @(field.bytes), @"name": name,
+                          @"expression": [NSString stringWithFormat:@"arg%zu->%@", k, name],
+                          @"evidence": field.evidence}];
+    }
+    if (fields.count == layout.size())
+      [candidates addObject:@{@"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
+                              @"kind": @"pointer", @"fields": fields}];
+  }
+  return @{@"status": @"available", @"candidates": candidates,
+           @"limitations": @[@"Fixed offsets may refer to an array or buffer. Widths describe accesses, not declared types."]};
+}
+
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const Ins *end, bool arm,
                              const besteffort::Convention &abi) {
   const int n = q.blocks.size();
@@ -2962,7 +3039,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
-                                bool includeBestEffort,
+                                bool includeBestEffort, bool typesOnly,
                                 NSDictionary *__strong &bestEffort) {
   auto first = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                 [](auto &i, U v) { return i.va < v; });
@@ -3277,7 +3354,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       @"reachable" : @(p.dom.visited.test(i))
     }];
   }
-  if (includeBestEffort && !p.complete && (arm || m.arch == "x86_64")) {
+  if ((typesOnly || (includeBestEffort && !p.complete)) && (arm || m.arch == "x86_64")) {
     Program q;
     q.succ = p.succ;
     q.pred = p.pred;
@@ -3289,6 +3366,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       copy.fall = block.fall;
       q.blocks.push_back(std::move(copy));
     }
+    if (typesOnly) return inferLayouts(q, m, &*first, &*first + (end - first), arm);
     bestEffort = bestEffortBody(q, m, &*first, &*first + (end - first), arm,
                                 besteffort::callingConvention(m.arch, m.format));
   }
@@ -3372,10 +3450,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
 NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
-                                bool includeBestEffort, NSArray *switches) {
+                                bool includeBestEffort, NSArray *switches, bool typesOnly) {
   NSDictionary *bestEffort = nil;
   NSDictionary *result = modeledSemantics(m, a, f, successors,
-                                          includeBestEffort, bestEffort);
+                                          includeBestEffort, typesOnly, bestEffort);
+  if (typesOnly) return result;
   if (!includeBestEffort || [result[@"status"] isEqual:@"modeled"])
     return result;
   if (!bestEffort) {

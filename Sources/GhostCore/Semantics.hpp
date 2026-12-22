@@ -5,4 +5,4 @@ NSDictionary *
 functionSemantics(const ghost::Image &, const ghost::Analysis &,
                   const ghost::Function &,
                   const std::map<ghost::U, ghost::Vec<ghost::U>> &,
-                  bool includeBestEffort, NSArray *switches);
+                  bool includeBestEffort, NSArray *switches, bool typesOnly = false);
