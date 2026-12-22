@@ -39,3 +39,11 @@ A narrow Mach-O wrapper ends in an unverified unknown.call line with return __ca
 On the same 549 local zlib builds, complete bodies increased from 475 to 486 with no losses. Eleven tail wrappers compiled and all nine observable cases matched. Neither gzopen64 build was observable. In a separate check, substituting each recovered gzopen64 for gzopen (same destination and argument setup) matched the workload with five calls per architecture. Do not include these in the standard score.
 
 An isolated build with Claude's in-progress readable sources preserved all eleven return lines and unverified labels. It passed the readable rules and switch checks, including damaged table entries. Repeat against the final readable commit before merging.
+
+## Imported tail transfers
+
+The backend recognizes direct tail branches to named Mach-O import stubs, including a terminal call without a return expression for imports such as abort. Preserve call.tail and call.import. Existing relocation and indirect fallbacks remain.
+
+Four additional zlib bodies compiled, raising coverage from 486 to 490 of 549 with no losses. Both zcalloc replacements matched observable workloads. Neither zcfree workload could distinguish a missing call. A separate recording substitute confirmed exactly one call with the second input as its first argument on each of 1,000 inputs per architecture. This checks forwarding only.
+
+A separate build using the in-progress milestone 2 readable files passed all 172,200 trace comparisons across 574 bodies (163,112 completed). The snapshot reduced 67,484 lines to 29,959. Recheck after milestone 2 is committed.

@@ -14,9 +14,22 @@ with tempfile.TemporaryDirectory() as directory:
         jump = "b" if arm else "jmp"
         damage = "mov x30,x0" if arm else "push rbp"
         indirect = "br x1" if arm else "jmp rsi"
+        product = "mul w0,w2,w1" if arm else "mov edi,esi\n imul edi,edx"
         asm = root / "test.s"
         asm.write_text((".p2align 2\n" if arm else ".intel_syntax noprefix\n") + f"""
 .globl _wrap, _broken, _indirect, _target
+.globl _allocate, _terminate, _bad_import, _unsafe_product
+_allocate:
+ {product}
+ {jump} _malloc
+_terminate:
+ {jump} _abort
+_unsafe_product:
+ {"mul x19,x1,x2" if arm else "imul rsi"}
+ {jump} _malloc
+_bad_import:
+ {damage}
+ {jump} _free
 _wrap:
  {body}
  {jump} _target
@@ -41,6 +54,12 @@ _target:
         assert tail["call"]["target"] == functions["target"]["address"]
         assert tail["call"]["stackArgumentsMayBeMissing"]
         assert len(tail["call"]["arguments"]) == (8 if arm else 6)
-        for name in ("broken", "indirect"):
+        for name, symbol in (("allocate", "_malloc"), ("terminate", "_abort")):
+            row = next(l for l in lines(name) if l["ir"] == "unknown.call")
+            assert row["call"]["tail"] and row["call"]["import"] == symbol, row
+            assert row["confidence"] == "unverified"
+            assert row["text"].startswith("return ") == (name == "allocate")
+            assert row["call"]["returns"].startswith("never") == (name == "terminate")
+        for name in ("broken", "indirect", "bad_import", "unsafe_product"):
             assert any("__jump();" in l["text"] for l in lines(name)), lines(name)
         print(arch, "PASS")

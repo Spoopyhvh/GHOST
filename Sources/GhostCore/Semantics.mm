@@ -1230,7 +1230,10 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
                         const besteffort::Convention &abi) {
   if (!abi.known() || m.format != "Mach-O 64" || !jump->direct || jump->needsRelocation ||
       jump->mnemonic != (arm ? "b" : "jmp") || !m.starts.contains(first->va) ||
-      !m.starts.contains(jump->target) || jump->target == first->va)
+      jump->target == first->va)
+    return false;
+  const auto stub = m.importStubs.find(jump->target);
+  if (!m.starts.contains(jump->target) && (stub == m.importStubs.end() || stub->second.empty()))
     return false;
   const Ins *stop = jump;
   if (!arm && jump - first >= 3 && first->mnemonic == "push" && first->operands == "rbp" &&
@@ -1240,15 +1243,20 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
     --stop;
   }
   for (; first != stop; ++first) {
-    if (first->mnemonic != "mov" || first->needsRelocation) return false;
+    if (first->needsRelocation) return false;
     const auto parts = besteffort::splitOperands(first->operands);
-    if (parts.size() != 2) return false;
     auto argument = [&](const Str &reg) {
       const auto name = besteffort::carrier(reg, arm).name;
       return besteffort::registerBits(reg, arm) >= 32 &&
              std::find(abi.integers.begin(), abi.integers.end(), name) != abi.integers.end();
     };
-    if (!argument(parts[0]) || !(argument(parts[1]) || besteffort::integerText(parts[1]))) return false;
+    if (first->mnemonic == "mov") {
+      if (parts.size() != 2 || !argument(parts[0]) ||
+          !(argument(parts[1]) || besteffort::integerText(parts[1]))) return false;
+    } else if (first->mnemonic == (arm ? "mul" : "imul")) {
+      // The one-operand x86 form also overwrites implicit registers.
+      if (parts.size() != (arm ? 3 : 2) || !std::all_of(parts.begin(), parts.end(), argument)) return false;
+    } else return false;
   }
   return true;
 }
@@ -1633,7 +1641,12 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op.code = "unknown.call";
         op.observed = true;
         op.unknownWrites = {"flags", "cmp_l", "cmp_r"};
-        op.reason = source(i) + "; inferred tail call, integer return assumed";
+        if (auto stub = m.importStubs.find(i.target); stub != m.importStubs.end()) {
+          op.import = stub->second;
+          op.noReturn = imports::neverReturns(m, op.import);
+        }
+        op.reason = source(i) + "; inferred tail call";
+        if (!op.noReturn) op.reason += ", integer return assumed";
         op.statement = "__call";
       } else if (i.flow == "jump") {
         if (!i.direct || block.taken < 0) {
@@ -2758,7 +2771,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     Str text = results.empty() ? "" : results.size() == 1 ? results[0] + " = " : "(" + join(results) + ") = ";
     const bool tail = q.tailTargets.contains(op.address);
     if (tail) {
-      text = "return ";
+      text = op.noReturn ? "" : "return ";
       more = true; // Forwarded stack slots and vector arguments are unknown.
     }
     text += op.statement + "(" + arguments + "); /* " + op.reason;
