@@ -32,3 +32,33 @@ dist/GhostCLI sample --types 0x100001000 |
 For example, `*(uint64_t *)(x0 + 16) = x1;` may appear as `arg0->field_10 = x1;`. The name refers to the entry argument even if the access uses a copy of that pointer. The field object gives the original register, offset and width. The original row retains its own confidence and address. The replacement is labeled inferred or, if its source was unverified, unverified. Two accesses from a paired instruction can have the same address.
 
 Scalar fields represent unsigned storage of the indicated width. Signed loads explicitly cast the field before extending it. Full vector transfers retain their memcpy form to avoid introducing alignment assumptions. The field syntax is pseudocode and requires a matching declaration to compile.
+
+## Structure declarations and candidate signatures
+
+To print the inferred declarations and the prototype or its blockers, use the function's actual start address in this command.
+
+```sh
+dist/GhostCLI sample --types 0x100001000 |
+  jq -r '.candidates[].declaration, (.signature.prototype // .signature.blockers[])'
+```
+
+A record with 4-byte, 8-byte and 2-byte accesses might produce this C view.
+
+```c
+#include <stdint.h>
+struct ghost_100001000_arg1 {
+    uint32_t field_0;
+    uint8_t gap_4[4];
+    uint64_t field_8;
+    uint16_t field_10;
+} __attribute__((packed));
+uint64_t ghost_100001000(uint64_t arg0, struct ghost_100001000_arg1 *arg1);
+```
+
+The packed attribute and explicit byte gaps preserve observed offsets under Clang. A gap may contain fields the function never uses. A 16-byte access becomes a byte array. The minimumBytes value ends at the last byte accessed. The original structure may have stricter alignment, additional fields or trailing padding. Do not use this layout as an array stride.
+
+The signature lists observed integer register inputs in convention order. Each parameter includes its readAt instruction addresses. Pointer parameters reference the generated records. Other inputs and the result use 64-bit unsigned placeholders for the integer registers. The original source may have used narrower integers, signed types, pointers, or a void return. The generated name uses the function address to avoid guessing a source name.
+
+A null prototype preserves the available evidence without filling gaps. Blockers include missing integer inputs, skipped register positions, observed vector inputs, no ordinary return, or an unchanged or unverified result register. Stack arguments, variadic calls, hidden parameters and complete return semantics remain unresolved. A prototype is an analysis aid and should not be used to invoke the binary.
+
+Run `python3 tests/type_signatures.py` to compile the declarations and exercise the reconstructed C body against the original function on both architectures.
