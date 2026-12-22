@@ -803,12 +803,23 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
       if (reasons.count) row[@"blockers"] = reasons;
     }
     if (switches.count) row[@"switches"] = switches;
+    if (!f.noCode.empty())
+      row[@"listedStart"] = @{@"note" : @"listed start, no valid code", @"reason" : str(f.noCode)};
     if (auto readable = symbolNames.demangle(f.name))
       row[@"demangledName"] = readable;
     [functions addObject:row];
   }
+  auto crossings = list();
+  for (const auto &x : a.crossings)
+    [crossings addObject:@{
+      @"start" : hex(x.start),
+      @"source" : str(x.source),
+      @"instruction" : hex(x.instruction),
+      @"reason" : str(x.reason)
+    }];
   return @{
     @"schema" : @2,
+    @"crossedStarts" : crossings,
     @"antiCheatTriage" : m.format.starts_with("PE") ? antiCheatTriage(m) : NSNull.null,
     @"metadata" : m.format == "Mach-O 64" ? machoMetadata(m) : NSNull.null,
     @"info" : @{

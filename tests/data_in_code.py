@@ -41,8 +41,9 @@ with tempfile.TemporaryDirectory(prefix="ghost-data-in-code-") as folder:
                 assert int(found["_after"]["address"], 16) == start["_after"], case
                 assert found["_after"]["semantic"]["status"] == "modeled" or arch == "x86_64", case
             elif case == "x86_64":
-                # Without the record, bytes that may execute stay together.
-                assert start["_after"] not in rows and "_after" not in found, case
+                # Without the record, decoding still restarts at the listed start.
+                assert int(found["_after"]["address"], 16) == start["_after"], case
+                assert rows[start["_after"]]["mnemonic"] == "push" and not report["crossedStarts"], case
             # Either way no function runs into the next recorded one.
             assert int(found["_before"]["end"], 16) <= start["_after"], (case, marked, found["_before"]["end"])
 print("recorded data ranges verified:", ", ".join(CASES))

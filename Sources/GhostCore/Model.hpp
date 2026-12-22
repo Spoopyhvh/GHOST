@@ -140,10 +140,17 @@ struct Function {
   U start, end;
   Str name, source;
   Vec<U> blocks;
+  Str noCode = {}; // why a listed start has no valid code
+};
+// An instruction that covers a trusted function start and was kept whole.
+struct Crossing {
+  U start, instruction;
+  Str source, reason;
 };
 struct Analysis {
   Vec<Ins> ins, recursive;
   Vec<Function> funcs;
+  Vec<Crossing> crossings;
   bool truncated = false, recursiveTruncated = false;
 };
 Analysis analyze(const Image &, unsigned limit = 32768);

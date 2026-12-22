@@ -9,6 +9,7 @@ python3 tests/titan_arm_shifted.py
 python3 tests/titan_x86_movzx.py
 python3 tests/titan_padding_discovery.py
 python3 tests/data_in_code.py
+python3 tests/trusted_starts.py
 python3 tests/best_effort_registers.py
 python3 tests/best_effort.py
 python3 tests/best_effort_calls.py

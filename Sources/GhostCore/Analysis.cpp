@@ -355,6 +355,7 @@ Analysis analyze(const Image &m, unsigned limit) {
   require(raw, "decoder allocation failed");
   auto cleanup = [](cs_insn *p) { cs_free(p, 1); };
   std::unique_ptr<cs_insn, decltype(cleanup)> item(raw, cleanup);
+  const bool image64 = m.arch == "x86_64";
   std::map<U, const Symbol *> names;
   auto starts = m.starts;
   for (const auto &s : m.symbols) {
@@ -369,8 +370,25 @@ Analysis analyze(const Image &m, unsigned limit) {
   for (const auto &range : m.unwind)
     if (range.functionStart)
       starts.emplace(range.start, "unwind information");
+  // Starts that the linker, the compiler or a typed symbol states. Names of
+  // plain labels and call targets are not enough to restart decoding.
+  std::map<U, Str> trusted = m.starts;
+  for (const auto &range : m.unwind)
+    if (range.functionStart)
+      trusted.emplace(range.start, "unwind information");
+  for (const auto &s : m.symbols)
+    if (s.code == Symbol::Code::function ||
+        (s.code == Symbol::Code::candidate && s.kind == "export" && m.format == "Mach-O 64"))
+      trusted.emplace(s.va, "function symbol");
+  std::erase_if(trusted, [&](const auto &x) { return x.first % d.instructionAlignment; });
   std::map<U, U> regions;
-  std::set<U> straddles; // instructions that overlap the next recorded start
+  std::map<U, Str> noCode;
+  std::set<U> straddles, targets; // kept crossings; direct branch targets
+  auto prefix = [&](uint8_t byte) {
+    return byte == 0x66 || byte == 0x67 || byte == 0xf0 || byte == 0xf2 || byte == 0xf3 ||
+           byte == 0x26 || byte == 0x2e || byte == 0x36 || byte == 0x3e || byte == 0x64 || byte == 0x65 ||
+           (image64 && (byte & 0xf0) == 0x40);
+  };
   for (auto &s : m.sections) {
     if (!s.exec || !s.fileSize)
       continue;
@@ -378,70 +396,95 @@ Analysis analyze(const Image &m, unsigned limit) {
     auto p = bytes.data();
     size_t left = bytes.size();
     U va = s.va;
-    std::optional<U> trailingZero;
-    // Zero fill where control cannot continue decodes in pairs on x86. An odd
-    // final zero can consume the prologue at an independently recorded start.
-    // Mark the tail byte unknown and restart at the recorded entry.
-    auto resume = [&] {
-      if (!d.x86)
-        return;
-      // A recorded address inside the zero fill itself is not a function.
-      auto anchor = m.starts.lower_bound(va);
-      while (anchor != m.starts.end() && anchor->first - va < left && !p[anchor->first - va])
-        ++anchor;
-      if (anchor == m.starts.end())
-        return;
-      const U gap = anchor->first - va;
-      if ((gap & 1) && gap < left &&
-          std::all_of(p, p + gap, [](uint8_t byte) { return byte == 0; }))
-        trailingZero = anchor->first - 1;
+    // Whether execution can fall into the next instruction. After a call only
+    // zero fill stays doubtful: compilers put it there when the callee never
+    // returns.
+    bool live = true, afterCall = false;
+    auto unknown = [&](U size) {
+      const U off = m.sliceOffset + s.offset + (s.fileSize - left);
+      Str hex;
+      for (U i = 0; i < size; i++) {
+        hex += "0123456789abcdef"[p[i] >> 4];
+        hex += "0123456789abcdef"[p[i] & 15];
+      }
+      a.ins.push_back({va, off, unsigned(size), hex, ".unknown", "", "unknown"});
+      va += size;
+      p += size;
+      left -= size;
+      live = afterCall = false;
     };
+    U zeroEnd = 0; // end of a listed start that holds only zero bytes
     while (left && a.ins.size() < limit) {
-      U off = m.sliceOffset + s.offset + (s.fileSize - left);
-      // The linker recorded these bytes as data, usually a jump table.
-      if (auto data = m.dataInCode.upper_bound(va); data != m.dataInCode.begin() && (--data)->second > va) {
-        trailingZero.reset();
-        const size_t size = std::min<U>({4, data->second - va, left});
-        Str hex;
-        for (size_t i = 0; i < size; i++) {
-          hex += "0123456789abcdef"[p[i] >> 4];
-          hex += "0123456789abcdef"[p[i] & 15];
+      const auto here = trusted.find(va);
+      const auto next = trusted.upper_bound(va);
+      const U room = next == trusted.end() ? left : std::min<U>(left, next->first - va);
+      if (here != trusted.end()) {
+        live = true;
+        afterCall = false;
+        if (std::all_of(p, p + room, [](uint8_t byte) { return byte == 0; })) {
+          zeroEnd = va + room;
+          noCode.emplace(va, "only zero bytes up to the next listed start");
         }
-        a.ins.push_back({va, off, unsigned(size), hex, ".unknown", "", "unknown"});
-        va += size;
-        p += size;
-        left -= size;
-        resume();
+      } else if (targets.contains(va))
+        live = true, afterCall = false;
+      if (va < zeroEnd) {
+        unknown(std::min<U>(4, zeroEnd - va));
         continue;
       }
-      if ((!trailingZero || va != *trailingZero) &&
-          cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
-        auto row = normalize(d, *raw, m, off);
-        if (row.flow == "return" || row.flow == "jump" || row.flow == "trap" ||
-            (row.flow == "call" && imports::neverReturns(m, imports::callee(m, row))))
-          resume();
-        // Execution may reach this instruction, so its bytes stay together, but
-        // no function extends into the next recorded one.
-        if (const auto next = m.starts.upper_bound(row.va); d.x86 && next != m.starts.end() &&
-            next->first < row.va + row.size && row.bytes.compare(2 * (next->first - row.va), 2, "00"))
-          straddles.insert(row.va);
-        if (row.direct && row.flow == "call")
-          starts.emplace(row.target, "direct call");
-        a.ins.push_back(std::move(row));
-      } else {
-        trailingZero.reset();
-        unsigned skip = std::min<size_t>(d.instructionAlignment, left);
-        Str hex;
-        constexpr char chars[] = "0123456789abcdef";
-        for (unsigned i = 0; i < skip; i++) {
-          hex += chars[p[i] >> 4];
-          hex += chars[p[i] & 15];
-        }
-        a.ins.push_back({va, off, skip, hex, ".unknown", "", "unknown"});
-        va += skip;
-        p += skip;
-        left -= skip;
+      // The linker recorded these bytes as data, usually a jump table.
+      if (auto data = m.dataInCode.upper_bound(va); data != m.dataInCode.begin() && (--data)->second > va) {
+        if (here != trusted.end())
+          noCode.emplace(va, "the linker recorded these bytes as data");
+        unknown(std::min<U>({4, data->second - va, room}));
+        continue;
       }
+      const U off = m.sliceOffset + s.offset + (s.fileSize - left);
+      const U at = va;
+      const auto from = p;
+      const size_t before = left;
+      if (!cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
+        // Fixed-width code stays aligned, so there it is one unknown
+        // instruction in a real function.
+        if (here != trusted.end() && d.x86)
+          noCode.emplace(va, "these bytes do not decode as an instruction");
+        unknown(std::min<U>(d.instructionAlignment, left));
+        continue;
+      }
+      if (raw->size > room) {
+        const Str reason =
+            live && !afterCall
+                ? "execution falls through into this instruction, so its bytes stay together"
+            : std::all_of(from, from + room, prefix)
+                ? "the bytes before the start are prefixes of the same instruction"
+                : "";
+        if (reason.empty()) {
+          p = from;
+          left = before;
+          va = at;
+          if (here != trusted.end())
+            noCode.emplace(va, "the first instruction would run into the next listed start");
+          unknown(std::min<U>(4, room));
+          continue;
+        }
+        // No function extends into the next recorded one.
+        straddles.insert(at);
+        for (auto it = next; it != trusted.end() && it->first < va; ++it)
+          a.crossings.push_back({it->first, at, it->second, reason});
+      }
+      auto row = normalize(d, *raw, m, off);
+      const bool zero = std::all_of(from, from + raw->size, [](uint8_t byte) { return byte == 0; });
+      if (row.flow == "return" || row.flow == "jump" || row.flow == "trap" ||
+          (row.flow == "call" && imports::neverReturns(m, imports::callee(m, row))))
+        live = false;
+      else if (row.flow == "call")
+        afterCall = true;
+      else if (!zero)
+        afterCall = false;
+      if (row.direct && row.flow != "call")
+        targets.insert(row.target);
+      if (row.direct && row.flow == "call")
+        starts.emplace(row.target, "direct call");
+      a.ins.push_back(std::move(row));
     }
     if (va > s.va)
       regions[s.va] = va;
@@ -489,7 +532,8 @@ Analysis analyze(const Image &m, unsigned limit) {
                        std::prev(region)->second,
                        names.contains(va) ? names.at(va)->name : "",
                        source,
-                       {}});
+                       {},
+                       noCode.contains(va) ? noCode.at(va) : ""});
   }
   size_t k = 0;
   for (size_t n = 0; n < a.funcs.size(); n++) {

@@ -179,16 +179,17 @@ with tempfile.TemporaryDirectory(prefix="ghost-noreturn-") as folder:
     check(found[0], True, "_exit")
     check(found[1], False, "_puts")
 
-    # Without proof that the callee stops, the padding may execute and keeps
-    # its linear decoding, but the caller still ends before the next function.
+    # Without proof that the callee stops, the call may return into the
+    # padding. That byte is unknown and the next function decodes on its own.
     asm.write_text(".text\n.globl _first\n_first:\n pushq %rbp\n movq %rsp,%rbp\n callq _quits\n .byte 0\n"
                    ".globl _second\n_second:\n pushq %rbp\n movq %rsp,%rbp\n popq %rbp\n retq\n"
                    ".globl _quits\n_quits:\n pushq %rax\n callq _exit\n")
     run("clang", "-arch", "x86_64", "-dynamiclib", asm, "-o", lib)
     found = analyze(lib)
     first = found["_first"]
-    assert int(first["end"], 16) == int(first["address"], 16) + 9, first["end"]
-    assert any("continues past" in l["text"] for l in best(first)["lines"])
+    assert int(first["end"], 16) == int(first["address"], 16) + 10, first["end"]
+    assert any("__undecoded" in l["text"] and l["confidence"] == "unverified" for l in best(first)["lines"])
+    assert found["_second"]["address"] == first["end"] and found["_second"]["semantic"]["status"] == "modeled"
     assert call(first)["call"]["returns"] == "not known"
 
     # Unwind information that contradicts the code makes the offset unknown.

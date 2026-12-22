@@ -2417,6 +2417,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 [](auto &i, U v) { return i.va < v; });
   auto end = std::lower_bound(first, a.ins.end(), f.end,
                               [](auto &i, U v) { return i.va < v; });
+  if (!f.noCode.empty())
+    return @{
+      @"status" : @"partial",
+      @"limitations" : @[ ns("Listed start, no valid code: " + f.noCode + ".") ]
+    };
   if (f.blocks.size() > blockLimit || end - first > 512)
     return @{
       @"status" : @"budget",
