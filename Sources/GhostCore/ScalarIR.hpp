@@ -42,6 +42,8 @@ struct Op {
   Vec<Str> lowWrites;        // a call keeps only the low part of these
   Vec<Str> targetReads;      // registers that hold an indirect call target
   Vec<Effect> exact;         // modeled part of an operation, reads the old state
+  Str import;                // exact import name that a call reaches
+  bool noReturn = false;     // that import never returns
   bool exactFirst = false;   // print that part before the statement
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express

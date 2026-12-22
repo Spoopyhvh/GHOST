@@ -1,4 +1,4 @@
-#include "Model.hpp"
+#include "Imports.hpp"
 #include <capstone/capstone.h>
 #include <memory>
 namespace ghost {
@@ -366,7 +366,11 @@ Analysis analyze(const Image &m, unsigned limit) {
   }
   if (m.hasEntry)
     starts.emplace(m.entry, "entry point");
+  for (const auto &range : m.unwind)
+    if (range.functionStart)
+      starts.emplace(range.start, "unwind information");
   std::map<U, U> regions;
+  std::set<U> straddles; // instructions that overlap the next recorded start
   for (auto &s : m.sections) {
     if (!s.exec || !s.fileSize)
       continue;
@@ -375,23 +379,36 @@ Analysis analyze(const Image &m, unsigned limit) {
     size_t left = bytes.size();
     U va = s.va;
     std::optional<U> trailingZero;
+    // Zero fill where control cannot continue decodes in pairs on x86. An odd
+    // final zero can consume the prologue at an independently recorded start.
+    // Mark the tail byte unknown and restart at the recorded entry.
+    auto resume = [&] {
+      if (!d.x86)
+        return;
+      // A recorded address inside the zero fill itself is not a function.
+      auto anchor = m.starts.lower_bound(va);
+      while (anchor != m.starts.end() && anchor->first - va < left && !p[anchor->first - va])
+        ++anchor;
+      if (anchor == m.starts.end())
+        return;
+      const U gap = anchor->first - va;
+      if ((gap & 1) && gap < left &&
+          std::all_of(p, p + gap, [](uint8_t byte) { return byte == 0; }))
+        trailingZero = anchor->first - 1;
+    };
     while (left && a.ins.size() < limit) {
       U off = m.sliceOffset + s.offset + (s.fileSize - left);
       if ((!trailingZero || va != *trailingZero) &&
           cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
         auto row = normalize(d, *raw, m, off);
-        // Zero fill after a return decodes in pairs on x86. An odd final
-        // zero can consume the prologue at an independently recorded start.
-        // Mark the tail byte unknown and restart at the recorded entry.
-        if (d.x86 && row.flow == "return") {
-          const auto anchor = m.starts.lower_bound(va);
-          if (anchor != m.starts.end()) {
-            const U gap = anchor->first - va;
-            if ((gap & 1) && gap < left &&
-                std::all_of(p, p + gap, [](uint8_t byte) { return byte == 0; }))
-              trailingZero = anchor->first - 1;
-          }
-        }
+        if (row.flow == "return" || row.flow == "jump" || row.flow == "trap" ||
+            (row.flow == "call" && imports::neverReturns(m, imports::callee(m, row))))
+          resume();
+        // Execution may reach this instruction, so its bytes stay together, but
+        // no function extends into the next recorded one.
+        if (const auto next = m.starts.upper_bound(row.va); d.x86 && next != m.starts.end() &&
+            next->first < row.va + row.size && row.bytes.compare(2 * (next->first - row.va), 2, "00"))
+          straddles.insert(row.va);
         if (row.direct && row.flow == "call")
           starts.emplace(row.target, "direct call");
         a.ins.push_back(std::move(row));
@@ -463,6 +480,8 @@ Analysis analyze(const Image &m, unsigned limit) {
     auto &f = a.funcs[n];
     if (n + 1 < a.funcs.size())
       f.end = std::min(f.end, a.funcs[n + 1].start);
+    if (const auto cut = straddles.upper_bound(f.start); cut != straddles.end())
+      f.end = std::min(f.end, *cut);
     std::set<U> leaders{f.start};
     while (k < a.ins.size() && a.ins[k].va < f.start)
       k++;

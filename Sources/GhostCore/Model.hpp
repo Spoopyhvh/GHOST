@@ -60,6 +60,14 @@ struct Symbol {
   Code code = Code::candidate;
   std::optional<U> importNameVA;
 };
+// One function, or part of one, described by unwind information.
+struct UnwindRange {
+  U start = 0, end = 0;
+  Str source;
+  bool functionStart = true, dwarf = false;
+  struct Row { U pc; Str reg; int64_t cfa; }; // caller's pointer = reg + cfa
+  Vec<Row> rows;
+};
 struct Image {
   Reader file;
   Str format, arch, uuid;
@@ -82,6 +90,11 @@ struct Image {
       pendingFixups; // File offsets requiring relocation in an object file.
   Vec<Symbol> symbols;
   std::map<U, Str> starts;
+  bool relocatable = false;
+  Vec<UnwindRange> unwind; // sorted by start
+  // Exact import names by stub address, by pointer slot, and by the address
+  // of the relocated field in an object file.
+  std::map<U, Str> importStubs, importSlots, importCalls;
   void section(Section s) {
     require(sections.size() < 4096 && s.size <= UINT64_MAX - s.va,
             "section limits exceeded");

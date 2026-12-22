@@ -197,7 +197,7 @@ def bodies(report):
         omitted = {row["address"]: row for row in body["omitted"]}
         assert reachable <= own | set(omitted), (f["name"], sorted(reachable - own - set(omitted)))
         for row in omitted.values():
-            assert row["kind"] in ("dead", "folded", "no-effect") and row["reason"], (f["name"], row)
+            assert row["kind"] in ("dead", "folded", "no-effect", "unreached") and row["reason"], (f["name"], row)
             totals[row["kind"]] = totals.get(row["kind"], 0) + 1
         totals["reachable"] = totals.get("reachable", 0) + len(reachable)
         totals["printed"] = totals.get("printed", 0) + len(reachable - set(omitted))

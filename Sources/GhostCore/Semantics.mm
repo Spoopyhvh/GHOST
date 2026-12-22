@@ -1,6 +1,8 @@
 #include "Semantics.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
+#include "Imports.hpp"
+#include "Unwind.hpp"
 #include "IntegerExpression.hpp"
 #include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
@@ -52,6 +54,8 @@ struct Definition {
   // Best effort: byte distance from the stack pointer at function entry.
   enum StackState { undecided, atOffset, notKnown } stack = undecided;
   int64_t stackOffset = 0;
+  bool conflict = false; // contradicts unwind information, so nothing relies on it
+  Str stackReason;       // why a conflicting offset is unknown
 };
 struct Program {
   Vec<Block> blocks;
@@ -67,6 +71,13 @@ struct Program {
   bool bestEffort = false;
   Names read; // Best effort: definitions that a printed line reads.
   std::map<U, NSDictionary *> callDetails;
+  struct Conflict { U at; Str reg; int64_t found, expected; Str source; };
+  Vec<Conflict> conflicts;
+  // Calls and returns: checked, without unwind information, or with an
+  // offset that was unknown already.
+  unsigned stackAgreed = 0, stackNoEvidence = 0, stackNoOffset = 0;
+  std::map<U, Vec<const Ins *>> afterNoReturn; // by address of the call
+  Set beforeNoReturn; // blocks reachable if every call returned
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
   void issue(U va, Str message) {
@@ -876,6 +887,8 @@ struct Printer {
     if (p.bestEffort && (pointer || d.stack == Definition::atOffset)) {
       NSMutableDictionary *row = [lines.lastObject mutableCopy];
       row[@"stackOffset"] = d.stack == Definition::atOffset ? @(d.stackOffset) : NSNull.null;
+      if (d.stack != Definition::atOffset && !d.stackReason.empty())
+        row[@"stackOffsetReason"] = ns(d.stackReason);
       lines[lines.count - 1] = row;
     }
   }
@@ -965,7 +978,7 @@ struct Printer {
     }
     return true;
   }
-  static bool leaves(const Op &op) { return op.code.starts_with("leave."); }
+  static bool leaves(const Op &op) { return op.code.starts_with("leave.") || op.noReturn; }
   void flat() {
     for (int i = 0; i < (int)p.blocks.size(); i++)
       if (p.dom.visited[i]) {
@@ -1007,7 +1020,7 @@ struct Printer {
 };
 // Copy of a partially modeled function in which every operation outside the
 // model has explicit unknown results. It shares the block graph only.
-void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
+void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *end, bool arm,
                         const besteffort::Convention &abi) {
   const int n = q.blocks.size();
   std::map<U, const Ins *> at;
@@ -1155,6 +1168,8 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
         op.observed = true;
         // describeCalls adds the arguments, results and this comment.
         op.reason = source(i);
+        op.import = imports::callee(m, i);
+        op.noReturn = !op.import.empty() && imports::neverReturns(m, op.import);
         op.statement = "__call";
         if (arm ? i.mnemonic != "bl" : !besteffort::integerText(i.operands)) {
           Str target;
@@ -1186,7 +1201,18 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
                         op.predicateText.empty() &&
                         (op.code == "compare" || op.flagsClobbered ||
                          op.flagOutput != Flags::unchanged);
+      const bool ends = op.noReturn;
       block.ops.push_back(std::move(op));
+      if (ends) {
+        // The path stops here. Later bytes of the block are not executed.
+        auto &rest = q.afterNoReturn[i.va];
+        for (++it; it != end && it->va < stop; ++it)
+          rest.push_back(it);
+        for (int to : q.succ[b])
+          std::erase(q.pred[to], b);
+        q.succ[b].clear();
+        break;
+      }
     }
   }
   // Blocks that can leave get an exit edge. After an unresolved indirect jump
@@ -1205,7 +1231,7 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
-                                : op.code.starts_with("leave.") || op.code == "branch.open")
+                                : op.code.starts_with("leave.") || op.noReturn || op.code == "branch.open")
       edge(b, n);
     else if (q.succ[b].empty()) {
       block.trailer = "/* control continues past the decoded function end */";
@@ -1288,7 +1314,7 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
 }
 // Offsets from the stack pointer at entry. A value has one only when every
 // path and every step gives the same exact distance. Runs after dataflow.
-void trackStack(Program &q, bool arm) {
+void trackStack(Program &q, const Image &m, bool arm) {
   const Str pointer = arm ? "sp" : "rsp";
   auto constant = [&](const Str &arg) -> std::optional<U> {
     if (immediate(arg))
@@ -1315,6 +1341,8 @@ void trackStack(Program &q, bool arm) {
     return to > limit || to < -limit ? Value{Definition::notKnown, 0} : Value{Definition::atOffset, to};
   };
   auto evaluate = [&](const Definition &d) -> Value {
+    if (d.conflict)
+      return none;
     if (d.op == "input")
       return d.var == pointer ? Value{Definition::atOffset, 0} : none;
     if (d.op == "phi") {
@@ -1347,6 +1375,9 @@ void trackStack(Program &q, bool arm) {
     }
     return none;
   };
+  auto settle = [&] {
+  for (auto &d : q.defs)
+    d.stack = Definition::undecided, d.stackOffset = 0;
   // Each value moves from undecided to one offset to unknown, at most once.
   for (bool changed = true; changed;) {
     changed = false;
@@ -1364,6 +1395,72 @@ void trackStack(Program &q, bool arm) {
       }
     }
   }
+  };
+  // The first step after an entry value, a call or a merge that led here.
+  auto origin = [&](Str id) -> Definition & {
+    for (;;) {
+      auto &d = q.defs.at(q.index.at(id));
+      if (d.op != "copy" && d.op != "add" && d.op != "sub" && d.op != "address.u64")
+        return d;
+      auto from = std::find_if(d.args.begin(), d.args.end(), [&](const Str &arg) {
+        return !immediate(arg) && q.defs.at(q.index.at(arg)).stack == Definition::atOffset; });
+      if (from == d.args.end())
+        return d;
+      id = *from;
+    }
+  };
+  auto offset = [](int64_t n) { return std::to_string(n); };
+  // The compiler's unwind information holds at every call, and a function
+  // must return with the stack pointer it was given. Where the tracked value
+  // disagrees, one of its steps did not happen as printed.
+  for (bool again = true; again;) {
+    again = false;
+    q.stackAgreed = q.stackNoEvidence = q.stackNoOffset = 0;
+    settle();
+    for (size_t b = 0; b < q.blocks.size() && !again; b++) {
+      if (!q.dom.visited[b])
+        continue;
+      for (const auto &op : q.blocks[b].ops) {
+        std::optional<unwind::Expected> want;
+        if (op.code == "unknown.call")
+          want = unwind::atCall(m, op.address);
+        else if (op.code == "return" || op.code == "leave.return")
+          want = unwind::Expected{pointer, 0, "the calling convention"};
+        if (!want) {
+          q.stackNoEvidence += op.code == "unknown.call";
+          continue;
+        }
+        const auto at = std::find(op.args.begin(), op.args.end(), want->reg);
+        if (at == op.args.end())
+          continue;
+        const auto &id = q.uses.at(op.address)[at - op.args.begin()];
+        const auto &d = q.defs.at(q.index.at(id));
+        if (d.stack != Definition::atOffset || d.stackOffset == want->offset) {
+          ++(d.stack == Definition::atOffset ? q.stackAgreed : q.stackNoOffset);
+          continue;
+        }
+        q.conflicts.push_back({op.address, want->reg, d.stackOffset, want->offset, want->source});
+        auto &root = origin(id);
+        root.conflict = true;
+        root.stackReason = "conflicts with " + want->source + " at " + Str([addr(op.address) UTF8String]) +
+            ", which puts " + want->reg + " at " + offset(want->offset) + " and not " + offset(d.stackOffset);
+        again = true;
+        break;
+      }
+    }
+  }
+  for (bool changed = !q.conflicts.empty(); changed;) {
+    changed = false;
+    for (auto &d : q.defs)
+      if (d.stackReason.empty() && d.stack == Definition::notKnown)
+        for (const auto &arg : d.args)
+          if (!immediate(arg))
+            if (const auto &reason = q.defs.at(q.index.at(arg)).stackReason; !reason.empty()) {
+              d.stackReason = reason;
+              changed = true;
+              break;
+            }
+  }
 }
 // Trust, argument evidence and call text. Runs after dataflow.
 void describeCalls(Program &q, const besteffort::Convention &abi) {
@@ -1380,7 +1477,8 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     return d.op == "phi" || d.op == "call.keep" || d.op == "unknown.low";
   };
   for (auto &d : q.defs)
-    d.trust = d.op == "call.keep" ? trustInferred
+    d.trust = d.conflict ? trustUnverified
+              : d.op == "call.keep" ? trustInferred
               : d.op.starts_with("unknown.") ? trustUnverified : trustModeled;
   for (bool changed = true; changed;) {
     changed = false;
@@ -1575,8 +1673,15 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
                         @"reason" : @(a.reason), @"confidence" : @"inferred"}];
     }
     Str text = results.empty() ? "" : results.size() == 1 ? results[0] + " = " : "(" + join(results) + ") = ";
-    text += op.statement + "(" + arguments + "); /* " + op.reason + "; target effects unresolved, ";
-    if (abi.known()) {
+    text += op.statement + "(" + arguments + "); /* " + op.reason;
+    Str import = op.import;
+    for (size_t at; (at = import.find("*/")) != Str::npos;)
+      import[at] = '?';
+    if (!import.empty())
+      text += "; imported " + import;
+    text += op.noReturn ? "; does not return, inferred from the import name" : "; target effects unresolved, ";
+    if (op.noReturn) {
+    } else if (abi.known()) {
       text += abi.name + " convention inferred: " + (kept.empty() ? "" : join(kept) + " kept, ") +
               "other registers a call may change, flags and memory are unknown after this";
       if (auto rest = untouched.find(op.address); rest != untouched.end())
@@ -1585,6 +1690,8 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       text += "calling convention unknown: all registers, flags and memory are unknown after this";
     op.statement = text + " */";
     q.callDetails[op.address] = @{
+      @"import" : op.import.empty() ? NSNull.null : ns(op.import),
+      @"returns" : op.noReturn ? @"never, inferred" : @"not known",
       @"convention" : abi.known() ? ns(abi.name) : @"unknown",
       @"arguments" : rows,
       @"kept" : strings(kept),
@@ -1629,14 +1736,24 @@ NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
       [rows addObject:@{@"address" : addr(op.address), @"kind" : ns(kind), @"reason" : ns(reason)}];
     }
   }
+  for (size_t b = 0; b < q.blocks.size(); b++)
+    if (!q.dom.visited[b] && q.beforeNoReturn[b])
+      for (const auto &op : q.blocks[b].ops)
+        [rows addObject:@{@"address" : addr(op.address), @"kind" : @"unreached",
+                          @"reason" : @"Reached only through a call that does not return. Inferred from the import name."}];
+  for (const auto &[call, rest] : q.afterNoReturn)
+    for (const auto *i : rest)
+      [rows addObject:@{@"address" : addr(i->va), @"kind" : @"unreached",
+                        @"reason" : ns("Follows the call at " + Str([addr(call) UTF8String]) +
+                                       ", which does not return. Inferred from the import name.")}];
   return rows;
 }
-NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool arm,
+NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const Ins *end, bool arm,
                              const besteffort::Convention &abi) {
   const int n = q.blocks.size();
-  lowerForBestEffort(q, first, end, arm, abi);
+  lowerForBestEffort(q, m, first, end, arm, abi);
   q.dataflow();
-  trackStack(q, arm);
+  trackStack(q, m, arm);
   describeCalls(q, abi);
   Printer printer{q};
   Set reachable = q.dom.visited;
@@ -1661,12 +1778,27 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
       printer.line(block.va, "/* padding, not reached by any known edge */", "unreached");
       continue;
     }
-    printer.line(block.va, "/* block_" + std::to_string(b) + " is not reached by any known edge: */", "unreached", trustUnverified);
+    printer.line(block.va, "/* block_" + std::to_string(b) + " is " +
+                 (q.beforeNoReturn[b] ? "reached only through a call that does not return (inferred)"
+                                      : "not reached by any known edge") + ": */", "unreached", trustUnverified);
     for (auto i = lo; i != hi; ++i)
       printer.line(i->va, "/* " + i->mnemonic +
                    (i->needsRelocation ? " (operand needs relocation)" : i->operands.empty() ? "" : " " + i->operands) +
                    " */", "unreached", trustUnverified);
   }
+  for (const auto &[call, rest] : q.afterNoReturn) {
+    if (rest.empty() || !q.dom.visited[std::upper_bound(q.blocks.begin(), q.blocks.end(), call,
+            [](U va, const Block &block) { return va < block.va; }) - q.blocks.begin() - 1])
+      continue;
+    printer.line(rest.front()->va, "/* not reached, the call above does not return (inferred): */", "unreached", trustUnverified);
+    for (const auto *i : rest)
+      printer.line(i->va, "/* " + i->mnemonic + (i->mnemonic == ".unknown" ? " " + i->bytes : i->operands.empty() ? "" : " " + i->operands) +
+                   " */", "unreached", trustUnverified);
+  }
+  auto conflicts = array();
+  for (const auto &c : q.conflicts)
+    [conflicts addObject:@{@"address" : addr(c.at), @"register" : ns(c.reg), @"tracked" : @(c.found),
+                           @"expected" : @(c.expected), @"source" : ns(c.source)}];
   // Declare only the names the body shows.
   Names shown;
   for (NSDictionary *row in printer.lines) {
@@ -1701,6 +1833,9 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
     @"convention" : abi.known() ? ns(abi.name) : @"unknown",
     @"lines" : printer.lines,
     @"omitted" : omitted,
+    @"stackConflicts" : conflicts,
+    @"stackChecks" : @{@"agreed" : @(q.stackAgreed), @"noUnwindInformation" : @(q.stackNoEvidence),
+                       @"offsetUnknown" : @(q.stackNoOffset)},
     @"limitations" : @[
       @"Best-effort output. Names beginning with __ are operations GHOST does not model. Their results are unknown.",
       @"Memory contents are never assumed. Only x0 or rax is shown as a return value. Other result registers are not described.",
@@ -2026,6 +2161,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     Program q;
     q.succ = p.succ;
     q.pred = p.pred;
+    q.beforeNoReturn = p.dom.visited;
     for (const auto &block : p.blocks) {
       Block copy{block.va};
       copy.terminal = block.terminal;
@@ -2033,7 +2169,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       copy.fall = block.fall;
       q.blocks.push_back(std::move(copy));
     }
-    bestEffort = bestEffortBody(q, &*first, &*first + (end - first), arm,
+    bestEffort = bestEffortBody(q, m, &*first, &*first + (end - first), arm,
                                 besteffort::callingConvention(m.arch, m.format));
   }
   id digest = NSNull.null;
