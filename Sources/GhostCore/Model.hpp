@@ -12,6 +12,11 @@
 #include <string>
 #include <vector>
 namespace ghost {
+// Counts changes in decoding or function starts that can move a function
+// boundary. A saved report with another number, or none, came from an engine
+// whose functions may not match. 1: 9.x and early 10.0, not recorded.
+// 2: decoding restarts at trusted starts. 3: FEAT_PAuth_LR is decoded.
+inline constexpr int boundaryRevision = 3;
 using U = uint64_t;
 using Str = std::string;
 template <class T> using Vec = std::vector<T>;

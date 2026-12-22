@@ -281,6 +281,7 @@ struct Workbench: View {
   var body: some View {
     VStack(spacing: 0) {
       if isGuts { GutsMasthead() }
+      if studio.report?.outdated == true { OutdatedBar(studio: studio) }
       if let language = studio.report?.language {
         LanguageWorkspace(studio: studio, snapshot: language).id(studio.documentName)
       } else if let lua = studio.report?.lua {

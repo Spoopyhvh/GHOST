@@ -292,3 +292,24 @@ struct PartialHeader: View {
     }
   }
 }
+
+// A saved project whose functions an older engine found.
+struct OutdatedBar: View {
+  @ObservedObject var studio: Studio
+  @Environment(\.colorScheme) private var scheme
+  var body: some View {
+    HStack(alignment: .center, spacing: 12) {
+      Image(systemName: "clock.arrow.circlepath").foregroundStyle(LineTrust.unverified.color(scheme))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text("An older GHOST engine saved this project").font(.callout.bold())
+        Text(studio.reanalysisError ?? "Its functions may start or end elsewhere than in this version. Best-effort output is off until you analyze it again. Annotations and sharing are kept.")
+          .font(.caption).fixedSize(horizontal: false, vertical: true)
+      }.accessibilityElement(children: .combine)
+      Spacer(minLength: 8)
+      if studio.busy { ProgressView().controlSize(.small) }
+      Button("Analyze again") { studio.reanalyze() }.disabled(studio.busy)
+    }.padding(.horizontal, 12).padding(.vertical, 8)
+      .background(Color.secondary.opacity(0.10))
+  }
+}

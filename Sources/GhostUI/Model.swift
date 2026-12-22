@@ -132,6 +132,7 @@ struct Report: Decodable {
   let xrefs: [Ref]
   let lua: LuaSnapshot?
   let language: LanguageSnapshot?
+  let outdated: Bool?  // saved by an engine with other function boundaries
 }
 struct Project: Codable, Identifiable {
   let id, name: String
@@ -198,6 +199,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
   @Published var data = Data()
   @Published var documentName = ""
   @Published var savedID: String?
+  @Published var reanalysisError: String?
   let bestEffort = BestEffortLoader()
   // Changes whenever other bytes or another analysis of them are opened.
   private(set) var document = UUID()
@@ -231,7 +233,8 @@ private struct PrivacyState: Decodable { let offline: Bool }
   var instruction: Instruction? { decodedInstruction(at: active) }
   var offersBestEffort: Bool { ["arm64", "x86_64"].contains(report?.info.architecture) }
   func bestEffortRequest(for function: Routine) -> BestEffortRequest? {
-    guard let report, offersBestEffort else { return nil }
+    // Fresh lines do not belong beside the functions of an older engine.
+    guard let report, offersBestEffort, report.outdated != true else { return nil }
     let bounds = (firstInstruction(at: function.address), firstInstruction(at: function.end))
     return BestEffortRequest(
       key: BestEffortKey(document: document, address: function.address), end: function.end,
@@ -241,6 +244,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
   }
   private func opened(_ new: Report) {
     bestEffort.close()
+    reanalysisError = nil
     document = UUID()
     report = new
   }
@@ -428,7 +432,27 @@ private struct PrivacyState: Decodable { let offline: Bool }
     let (result, overflow) = offset.addingReportingOverflow(v - base)
     return overflow ? nil : Int(exactly: result)
   }
-  func reopen(_ project: Project) {
+  // The project keeps its identity, annotations and sharing.
+  func reanalyze() {
+    guard let id = savedID, report?.outdated == true, !busy else { return }
+    let project = Project(id: id, name: documentName, approved: 0), place = active
+    let token = UUID()
+    generation = token
+    busy = true
+    reanalysisError = nil
+    Task {
+      do {
+        _ = try await run("ghost-project", ["reanalyze", id])
+        if generation == token { reopen(project, at: place) }
+      } catch {
+        guard generation == token else { return }
+        busy = false
+        reanalysisError = error.localizedDescription
+        log(error.localizedDescription)
+      }
+    }
+  }
+  func reopen(_ project: Project, at place: String? = nil) {
     parser?.cancel()
     let token = UUID()
     generation = token
@@ -446,7 +470,8 @@ private struct PrivacyState: Decodable { let offline: Bool }
         savedID = project.id
         documentName = project.name
         analyzedID = project.id
-        active = r.info.entry ?? r.instructions.first?.address ?? ""
+        active = place.flatMap { decodedInstruction(at: $0)?.address }
+          ?? r.info.entry ?? r.instructions.first?.address ?? ""
         previous = []
         future = []
         log("Opened saved project " + project.name)

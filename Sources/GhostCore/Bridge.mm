@@ -840,6 +840,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     }];
   return @{
     @"schema" : @2,
+    @"boundaryRevision" : @(boundaryRevision),
     @"crossedStarts" : crossings,
     @"antiCheatTriage" : m.format.starts_with("PE") ? antiCheatTriage(m) : NSNull.null,
     @"metadata" : m.format == "Mach-O 64" ? machoMetadata(m) : NSNull.null,
@@ -913,6 +914,7 @@ static NSDictionary *singleFunction(const Image &m, unsigned limit, U address) {
   NSDictionary *semantic = scalar ? functionSemantics(m, a, f, flow.successors, true) : @{};
   return @{
     @"schema" : @1,
+    @"boundaryRevision" : @(boundaryRevision),
     @"architecture" : str(m.arch),
     @"address" : hex(f.start),
     @"end" : hex(f.end),

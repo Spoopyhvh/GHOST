@@ -1,5 +1,5 @@
 // Runs the app's own Studio, loader and engine without a window.
-// Arguments: a folder with GhostCLI, then fixture.dylib and large.o inside it.
+// Arguments: a folder with the tools and fixture.dylib, and an old project.
 import AppKit
 import Foundation
 
@@ -195,6 +195,28 @@ private func notice(_ state: BestEffortState) -> BestEffortNotice? {
     let old = final
     try await open("fixture.dylib")
     check(studio.document != old.document && loader.state(for: old).listing == nil, "result survived reopening")
+
+    // 7. A project saved by an older engine.
+    let project = Project(id: CommandLine.arguments[2], name: "fixture.dylib", approved: 1)
+    func wait() async throws {
+      let limit = Date().addingTimeInterval(30)
+      while studio.busy, Date() < limit { try await Task.sleep(for: .milliseconds(5)) }
+      check(!studio.busy, "still busy")
+    }
+    studio.reopen(project)
+    try await wait()
+    check(studio.savedID == project.id && studio.report?.outdated == true, "old project not detected: \(studio.logs)")
+    check(studio.report!.functions.allSatisfy { studio.bestEffortRequest(for: $0) == nil }, "fresh lines offered beside old functions")
+    studio.go(routine("_calls").address)
+    let place = studio.active
+    try await studio.writeNote(project: project.id, address: place, kind: "comment", text: "kept")
+    check(studio.report?.outdated == true, "a note hid the old engine")
+    studio.reanalyze()
+    try await wait()
+    check(studio.reanalysisError == nil && studio.report?.outdated != true && studio.active == place, "\(studio.logs)")
+    check(studio.report?.notes?.contains { $0.text == "kept" } == true, "annotation lost")
+    let again = await load("_calls").listing
+    check(again?.lines.map(\.text) == listing.lines.map(\.text), "best effort after reanalysis")
     print("PASS best-effort app: \(looks) looks at late results, \(answers.count) refused answers, "
       + "\(partials.count * 3) switches with \(runs) engine runs, longest main-thread pause \(Int(worst * 1000)) ms")
     exit(0)

@@ -19,6 +19,19 @@ folder.joinpath("a.c").write_text(
     "int outside(int x) { __asm__ volatile(\"\"); shared += x; return shared; }\n")
 PY
 clang -arch arm64 -O1 -fno-inline -dynamiclib "$work/a.c" "$work/a.s" -o "$work/fixture.dylib"
+# A saved project as an engine without boundary revisions left it.
+cp dist/ghost-project "$work/"
+export GHOST_STORE="$work/store"
+old=$("$work/ghost-project" approve "$work/fixture.dylib")
+python3 - "$work/store/projects.sqlite3" <<'PY'
+import json, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+for key, text in db.execute("SELECT id, report FROM projects").fetchall():
+    report = json.loads(text)
+    assert report.pop("boundaryRevision") and '"bestEffort"' not in text
+    db.execute("UPDATE projects SET report=? WHERE id=?", (json.dumps(report), key))
+db.commit()
+PY
 sources=$(ls Sources/GhostUI/*.swift | grep -v GhostApp.swift)
 swiftc -Onone -parse-as-library -target arm64-apple-macos14.0 $sources tests/best_effort_app.swift -o "$work/check"
-"$work/check" "$work"
+"$work/check" "$work" "$old"
