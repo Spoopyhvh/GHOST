@@ -22,7 +22,7 @@ Fully modeled functions get no readable view in this work. Their output does not
 New, owned by the readable view:
 
 - `Sources/GhostCore/Readable.hpp`, `Sources/GhostCore/Readable.mm`: the pass.
-- `tests/readable.py`: rules and evidence links. `tests/readable_execution.py`: behavior against the original lines and machine code.
+- `tests/readable.py`: rules and evidence links. `tests/readable_execution.py`: behavior against the original lines. `tests/readable_cli.py`: puts the readable lines in place of the original ones, so that the existing machine-code tests can run on them unchanged.
 - `docs/COORDINATION.md`.
 
 Existing, changed by the readable view:
@@ -56,6 +56,8 @@ These describe `semantic.bestEffort` at `f043414`. A backend change that breaks 
 6. A line whose `ir` is `unknown.clobber` makes all registers, flags and memory unknown, although its text names none of them.
 7. After `unknown.call`, only the registers in `call.kept` still hold their value. The registers in `call.unknownResults` are the ones that later lines read.
 
+An indirect call is `__call_indirect(TARGET)(ARGUMENTS);`. The view shows it as it is.
+
 Added by `4d60a7e` on the backend branch, not in the baseline:
 
 8. A full-width vector load is `memcpy(&NAME, (void *)(ADDRESS), 16);` and a store is `memcpy((void *)(ADDRESS), &NAME, 16);`, with `ir` `memory.load` or `memory.store`. The first writes `NAME`. The view shows these lines as they are, with their address and `stack` data, and moves nothing across them.
@@ -84,7 +86,7 @@ New statement forms are safe but not improved: a line the view cannot parse is s
       { "text": "if (p == 0) return 0;", "confidence": "modeled", "address": "0x18",
         "from": [31, 32], "why": "only when unverified" }
     ],
-    "hidden": [ { "line": 30, "reason": "Jump to the next line." } ],
+    "hidden": [ { "line": 30, "reason": "The next line is where this jump goes." } ],
     "names": [ { "shown": "var_10", "original": "*(uint64_t *)(sp + 8)" } ]
   }
 }
@@ -93,6 +95,7 @@ New statement forms are safe but not improved: a line the view cannot parse is s
 - `from` holds indexes into `bestEffort.lines`.
 - `confidence` is the weakest label among the lines in `from`.
 - `why` keeps the original reasons.
+- `names` is added in milestone 2.
 - If the pass cannot finish, `status` is `unavailable` with a `reason`, and the original lines are still there.
 
 ## Milestones
@@ -149,4 +152,5 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 
 | Milestone | Commit | Result |
 |---|---|---|
-| Document | the commit that adds this file | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
+| Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
+| 1. Pass, `--readable`, cleanup | the commit that adds `Readable.mm` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
