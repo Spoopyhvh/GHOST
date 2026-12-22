@@ -16,7 +16,7 @@ def run(*command):
 
 
 def analyze(path):
-    out = subprocess.run([CLI, path], check=True, capture_output=True, timeout=60).stdout
+    out = subprocess.run([CLI, path, "--best-effort"], check=True, capture_output=True, timeout=60).stdout
     report = json.loads(out)
     assert "error" not in report, report
     return {f["name"]: f for f in report["functions"]}

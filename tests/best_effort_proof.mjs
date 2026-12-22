@@ -49,7 +49,8 @@ try {
     execFileSync("/usr/bin/clang", ["-arch", arch, "-c", source, "-o", binary]);
     const read = (...extra) =>
       JSON.parse(execFileSync(cli, [binary, "auto", "0", "32768", ...extra], { maxBuffer: 64 * 1024 * 1024 }));
-    const full = read(), evidence = read("--evidence-only");
+    const full = read("--best-effort"), evidence = read("--evidence-only");
+    assert.deepEqual(read(), evidence);
     const bodies = full.functions.filter((f) => f.semantic.bestEffort);
     assert.deepEqual(bodies.map((f) => f.name).sort(), ["_calls", "_unknown"]);
     assert(!JSON.stringify(evidence).includes("bestEffort"));
@@ -75,7 +76,11 @@ try {
     // none. Modeled functions still verify and the others are still refused.
     const id = execFileSync(join(root, "dist", "ghost-project"), ["approve", binary], { env, encoding: "utf8" }).trim();
     db = new DatabaseSync(join(env.GHOST_STORE, "projects.sqlite3"));
-    const saved = JSON.parse(db.prepare("SELECT report FROM projects WHERE id=?").get(id).report);
+    const stored = JSON.parse(db.prepare("SELECT report FROM projects WHERE id=?").get(id).report);
+    // The app saves reports without best-effort output. Older or full exports
+    // may hold it, so check against a report that does.
+    assert(!JSON.stringify(stored).includes("bestEffort"));
+    const saved = { ...stored, functions: full.functions };
     assert(saved.functions.some((f) => f.semantic.bestEffort?.status === "available"));
     const verify = captureVerifier(db, (report, address) => report.functions.find((f) => f.address === address));
     for (const f of saved.functions)

@@ -237,7 +237,7 @@ def check(tmp, target, arm, source, convention):
     asm, obj = tmp / "in.s", tmp / "in.o"
     asm.write_text(source)
     run("clang", "-target", target, "-c", asm, "-o", obj)
-    found, totals = bodies(json.loads(run(CLI, obj)))
+    found, totals = bodies(json.loads(run(CLI, obj, "--best-effort")))
     fn = {name: Body(body) for name, body in found.items()}
     result, first, second = ("x0", "x0", "x1") if arm else ("rax", "rdi", "rsi")
     saved = "x19" if arm else "rbx"
@@ -329,7 +329,7 @@ def code_bytes(tmp, arch, source):
     asm, obj = tmp / "code.s", tmp / "code.o"
     asm.write_text(source)
     run("clang", "-arch", arch, "-c", asm, "-o", obj)
-    report = json.loads(run(CLI, obj))
+    report = json.loads(run(CLI, obj, "--best-effort"))
     assert not report["relocations"], report["relocations"]
     return bytes.fromhex("".join(i["bytes"] for i in report["instructions"]))
 
@@ -357,7 +357,7 @@ Lhelper: ret
     section = 152 + 240
     struct.pack_into("<IIII", image, section + 8, len(code), 0x1000, 512, 512)
     (tmp / "in.exe").write_bytes(image)
-    found, _ = bodies(json.loads(run(CLI, tmp / "in.exe")))
+    found, _ = bodies(json.loads(run(CLI, tmp / "in.exe", "--best-effort")))
     f = Body(next(b for b in found.values() if any("call" in line for line in b["lines"])))
     assert f.body["convention"] == "Microsoft x64", f.body["convention"]
     call = f.calls()[0]
@@ -375,7 +375,7 @@ def unknown_convention(tmp):
             ("arm64", ".p2align 2\n_start: mov x19,#7\n mov x1,#5\n bl Lhelper\n mov x0,x19\n ret\nLhelper: ret\n", "x19"),
             ("x86_64", ".intel_syntax noprefix\n_start: mov ebx,7\n mov esi,5\n call Lhelper\n mov rax,rbx\n ret\nLhelper: ret\n", "rbx")):
         (tmp / "raw.bin").write_bytes(code_bytes(tmp, arch, source))
-        found, _ = bodies(json.loads(run(CLI, tmp / "raw.bin", arch)))
+        found, _ = bodies(json.loads(run(CLI, tmp / "raw.bin", arch, "--best-effort")))
         f = Body(next(b for b in found.values() if any("call" in line for line in b["lines"])))
         call = f.calls()[0]
         assert f.body["convention"] == call["convention"] == "unknown", f.text
@@ -390,7 +390,7 @@ def open_exit(tmp):
                                    ("x86_64", ".intel_syntax noprefix\n_open: bswap rsi\n mov r9d,7\n", "r9")):
         asm.write_text(".globl _open\n" + source)
         run("clang", "-arch", arch, "-c", asm, "-o", obj)
-        body = bodies(json.loads(run(CLI, obj)))[0]["open"]
+        body = bodies(json.loads(run(CLI, obj, "--best-effort")))[0]["open"]
         assert f"{register} = " in Body(body).text and not body["omitted"], body
 
 
@@ -411,6 +411,6 @@ with tempfile.TemporaryDirectory(prefix="ghost-best-effort-calls-") as folder:
 # Compiler output, not only hand-written cases. Extra paths can be given.
 for path in sys.argv[1:] or [ROOT / "fixtures/joins-arm64.o", ROOT / "fixtures/joins-x64.o",
                              ROOT / "fixtures/branches-fat", CLI]:
-    for kind, n in bodies(json.loads(run(CLI, path)))[1].items():
+    for kind, n in bodies(json.loads(run(CLI, path, "--best-effort")))[1].items():
         total[kind] = total.get(kind, 0) + n
 print(f"PASS best-effort calls in {count + 5} functions; compiled inputs account for every instruction: {total}")

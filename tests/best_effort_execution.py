@@ -221,7 +221,7 @@ with tempfile.TemporaryDirectory(prefix="ghost-execution-") as folder:
             library = tmp / f"{arch}-{level}.dylib"
             made = run("clang", "-arch", arch, "-dynamiclib", "-fno-strict-aliasing", *arguments, "-o", library)
             assert made.returncode == 0, made.stderr
-            report = json.loads(run(CLI, library).stdout)
+            report = json.loads(run(CLI, library, "--best-effort").stdout)
             source, calls = ["#include <stdint.h>", f"#define ROUNDS {ROUNDS}", DRIVER], []
             for f in report["functions"]:
                 name = f["name"][1:]

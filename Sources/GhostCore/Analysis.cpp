@@ -348,7 +348,7 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
   }
   return row;
 }
-Analysis analyze(const Image &m, unsigned limit) {
+Analysis analyze(const Image &m, unsigned limit, bool recursive) {
   Analysis a;
   Decoder d(m);
   cs_insn *raw = cs_malloc(d.handle);
@@ -555,6 +555,8 @@ Analysis analyze(const Image &m, unsigned limit) {
     }
     f.blocks.assign(leaders.begin(), leaders.end());
   }
+  if (!recursive)
+    return a;
   // Decode reachable streams independently, including alternate x86 boundaries.
   std::map<U, const Section *> code;
   for (auto &sec : m.sections)

@@ -98,7 +98,7 @@ def lines(function):
 
 def offsets(tmp, arm, cases):
     pointer = "sp" if arm else "rsp"
-    report = json.loads(run(CLI, assemble(tmp, arm, {n: body for n, (_, body) in cases.items()})))
+    report = json.loads(run(CLI, assemble(tmp, arm, {n: body for n, (_, body) in cases.items()}), "--best-effort"))
     for f in report["functions"]:
         name = f["name"][1:]
         rows = [l for l in lines(f) if l["ir"] != "variable" and l["text"].strip().startswith(pointer + " = ")]
@@ -126,7 +126,7 @@ def unwind(tmp, triple, arm):
     for flags in (["-O0"], ["-O2"], ["-O2", "-fno-omit-frame-pointer"]):
         run("clang", "-target", triple, *flags, "-fasynchronous-unwind-tables", "-fno-stack-protector",
             "-c", source, "-o", obj)
-        report = json.loads(run(CLI, obj))
+        report = json.loads(run(CLI, obj, "--best-effort"))
         size = {i["address"]: i["size"] for i in report["instructions"]}
         after = {}
         for f in report["functions"]:
@@ -151,7 +151,7 @@ def unwind(tmp, triple, arm):
 
 def execute(tmp, arm, cases):
     obj = assemble(tmp, arm, cases)
-    report = json.loads(run(CLI, obj))
+    report = json.loads(run(CLI, obj, "--best-effort"))
     entry = "0x7ff7b0000010ull" if arm else "0x7ff7b0000008ull"
     values = {"x0" if arm else "rdi": "a", "sp" if arm else "rsp": entry}
     source = ["#include <stdint.h>", "#include <stdio.h>", "typedef uint64_t flags_t;"]

@@ -41,7 +41,7 @@ def analyze(tmp, functions):
     asm, obj = tmp / "in.s", tmp / "in.o"
     asm.write_text(".p2align 2\n" + "".join(f".globl _{n}\n_{n}: {body}\n" for n, body in functions.items()))
     subprocess.run(["clang", "-arch", "arm64e", "-c", asm, "-o", obj], check=True, timeout=60)
-    out = subprocess.run([CLI, obj], check=True, capture_output=True, timeout=60).stdout
+    out = subprocess.run([CLI, obj, "--best-effort"], check=True, capture_output=True, timeout=60).stdout
     report = json.loads(out)
     return report, {f["name"][1:]: f for f in report["functions"]}
 

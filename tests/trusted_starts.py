@@ -35,7 +35,7 @@ def link(tmp, arch, text, *flags):
 
 
 def analyze(path):
-    r = json.loads(run(CLI, path))
+    r = json.loads(run(CLI, path, "--best-effort"))
     spans = [(int(i["address"], 16), i["size"]) for i in r["instructions"]]
     assert all(a + n <= b for (a, n), (b, _) in zip(spans, spans[1:]))
     rows = {i["address"]: i for i in r["instructions"]}

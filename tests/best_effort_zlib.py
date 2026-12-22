@@ -109,7 +109,7 @@ def main():
                 obj, driver, exe = (tmp / f"{arch}-{level}{end}" for end in (".o", ".c", ""))
                 made = run("clang", "-arch", arch, "-" + level, "-I", ZLIB, "-c", ZLIB / "adler32.c", "-o", obj)
                 assert made.returncode == 0, made.stderr
-                found = {f["name"]: f for f in json.loads(run(CLI, obj).stdout)["functions"]}["_adler32_z"]
+                found = {f["name"]: f for f in json.loads(run(CLI, obj, "--best-effort").stdout)["functions"]}["_adler32_z"]
                 code, blocking, labels = body(found, arch)
                 row = {"arch": arch, "level": level, "status": found["semantic"]["status"], "labels": labels}
                 results.append(row)

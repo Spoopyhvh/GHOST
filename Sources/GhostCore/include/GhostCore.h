@@ -9,9 +9,12 @@ extern "C" {
 char *ghost_analyze(const uint8_t *bytes, size_t size, const char *mode,
                     unsigned slice);
 char *ghost_analyze_with_limit(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
-/* Same report without semantic.bestEffort. Proof capture uses this: it checks
-   modeled evidence only and has a short time limit. */
-char *ghost_analyze_evidence(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
+/* The same report with semantic.bestEffort on every function that is not fully
+   modeled. Proof, execution, signature and evidence code must not use it. */
+char *ghost_analyze_best_effort(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
+/* The best-effort body of the function that starts at address, equal to the one
+   in the full report. */
+char *ghost_best_effort_function(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit,uint64_t address);
 void ghost_free(char *document);
 #ifdef __cplusplus
 }

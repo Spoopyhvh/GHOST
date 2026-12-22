@@ -263,7 +263,7 @@ static char *encodeReport(NSDictionary *report) {
     return json;
   NSDictionary *dropped = @{
     @"status" : @"unavailable",
-    @"reason" : @"Best-effort output for this function was omitted because the report would exceed 64 MiB. Analyze with a smaller instruction budget to see it."
+    @"reason" : @"Best-effort output for this function was omitted because the report would exceed 64 MiB. Request it alone with --function."
   };
   const size_t droppedSize = SnapshotJSON::encodedSize(dropped);
   struct Body { NSMutableDictionary *semantic; size_t size; };
@@ -290,12 +290,96 @@ static char *encodeReport(NSDictionary *report) {
   ghost_free(json);
   return SnapshotJSON::encode(report);
 }
+static const Ins *endingAt(const Analysis &a, U end) {
+  auto next = std::lower_bound(a.ins.begin(), a.ins.end(), end,
+                               [](const Ins &i, U v) { return i.va < v; });
+  if (next == a.ins.begin() || (--next)->va + next->size != end)
+    return nullptr;
+  return &*next;
+}
+// Blocks and edges of one function, with recovered switch tables. The report
+// and a request for a single function both use this, so they cannot differ.
+struct FunctionFlow {
+  std::map<U, Vec<U>> successors;
+  NSMutableArray *switches = list(), *nodes = list(), *edges = list();
+};
+static FunctionFlow recoverFlow(const Image &m, const Analysis &a, Function &f) {
+  FunctionFlow flow;
+  auto &successors = flow.successors;
+  auto switches = flow.switches, nodes = flow.nodes, edges = flow.edges;
+  auto iter = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
+                               [](const Ins &i, U v) { return i.va < v; });
+  auto functionEnd = std::lower_bound(iter, a.ins.end(), f.end,
+                                      [](const Ins &i, U v) { return i.va < v; });
+  std::span<const Ins> code(iter, functionEnd);
+  std::map<U, std::map<U, Vec<unsigned>>> caseEdges;
+  std::set<U> defaults, leaders(f.blocks.begin(), f.blocks.end());
+  if (std::any_of(code.begin(), code.end(), [](const Ins &i) {
+    return i.flow == "jump" && i.indirectOperand;
+  })) {
+    std::set<U> starts;
+    for (const auto &ins : code)
+      if (ins.flow != "unknown") starts.insert(ins.va);
+    for (size_t n=0; n<code.size(); n++) {
+      auto sw = recoverSwitch(m, code, n, starts);
+      if (!sw) continue;
+      auto guard = std::lower_bound(code.begin(), code.end(), sw->guard,
+                                    [](const Ins &i,U va){ return i.va < va; });
+      defaults.insert(guard->va + guard->size);
+      auto cases = list();
+      for (size_t j=0; j<sw->targets.size(); j++) {
+        auto target = sw->targets[j];
+        if (target) {
+          leaders.insert(*target);
+          caseEdges[sw->dispatch][*target].push_back(static_cast<unsigned>(j));
+        }
+        [cases addObject:@{@"value": @(j), @"target": target ? hex(*target) : NSNull.null}];
+      }
+      [switches addObject:@{@"address": hex(sw->guard), @"dispatch": hex(sw->dispatch),
+        @"selector": str(sw->selector), @"table": hex(sw->table),
+        @"defaultTarget": hex(sw->fallback), @"cases": cases}];
+    }
+  }
+  f.blocks.assign(leaders.begin(), leaders.end());
+  for (size_t j = 0; j < f.blocks.size(); j++) {
+    U start = f.blocks[j],
+      end = j + 1 < f.blocks.size() ? f.blocks[j + 1] : f.end;
+    [nodes addObject:@{@"address" : hex(start), @"end" : hex(end)}];
+    const Ins *ending = endingAt(a, end);
+    if (!ending)
+      continue;
+    auto &last = *ending;
+    auto edge = [&](U to, NSString *kind) {
+      if (std::binary_search(f.blocks.begin(), f.blocks.end(), to)) {
+        successors[start].push_back(to);
+        [edges addObject:@{
+          @"from" : hex(start),
+          @"to" : hex(to),
+          @"kind" : kind
+        }];
+      }
+    };
+    if (last.direct && last.flow != "call")
+      edge(last.target, defaults.contains(last.va) ? @"default" : @"branch");
+    if (auto dispatch = caseEdges.find(last.va); dispatch != caseEdges.end()) {
+      for (const auto &[target, labels] : dispatch->second) {
+        auto values = list();
+        for (auto value : labels) [values addObject:@(value)];
+        successors[start].push_back(target);
+        [edges addObject:@{@"from":hex(start), @"to":hex(target), @"kind":@"case", @"values":values}];
+      }
+    }
+    if (last.flow == "next" || last.flow == "call" ||
+        last.flow == "conditional")
+      edge(end, @"fallthrough");
+  }
+  return flow;
+}
 static NSDictionary *snapshot(const Image &m, const Analysis &a,
                               unsigned budget, const char *mode, unsigned slice,
                               bool includeBestEffort) {
   auto sections = list(), symbols = list(), ins = list(), functions = list(),
        strings = list(), libs = list(), archs = list(), refs = list();
-  std::map<U, const Ins *> byEnd;
   SymbolNames symbolNames;
   size_t scanBudget = 32 * 1024 * 1024;
   for (auto &s : m.sections) {
@@ -358,7 +442,6 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
   for (auto &s : m.libraries)
     [libs addObject:str(s)];
   for (auto &i : a.ins) {
-    byEnd[i.va + i.size] = &i;
     NSMutableDictionary *row = [@{
       @"address" : hex(i.va),
       @"offset" : hex(i.offset),
@@ -418,75 +501,12 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     [recursive addObject:row];
   }
   for (auto f : a.funcs) {
+    auto [successors, switches, nodes, edges] = recoverFlow(m, a, f);
     auto iter = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                  [](const Ins &i, U v) { return i.va < v; });
     auto functionEnd = std::lower_bound(iter, a.ins.end(), f.end,
                                         [](const Ins &i, U v) { return i.va < v; });
     std::span<const Ins> code(iter, functionEnd);
-    auto switches = list();
-    std::map<U, std::map<U, Vec<unsigned>>> caseEdges;
-    std::set<U> defaults, leaders(f.blocks.begin(), f.blocks.end());
-    if (std::any_of(code.begin(), code.end(), [](const Ins &i) {
-      return i.flow == "jump" && i.indirectOperand;
-    })) {
-      std::set<U> starts;
-      for (const auto &ins : code)
-        if (ins.flow != "unknown") starts.insert(ins.va);
-      for (size_t n=0; n<code.size(); n++) {
-        auto sw = recoverSwitch(m, code, n, starts);
-        if (!sw) continue;
-        auto guard = std::lower_bound(code.begin(), code.end(), sw->guard,
-                                      [](const Ins &i,U va){ return i.va < va; });
-        defaults.insert(guard->va + guard->size);
-        auto cases = list();
-        for (size_t j=0; j<sw->targets.size(); j++) {
-          auto target = sw->targets[j];
-          if (target) {
-            leaders.insert(*target);
-            caseEdges[sw->dispatch][*target].push_back(static_cast<unsigned>(j));
-          }
-          [cases addObject:@{@"value": @(j), @"target": target ? hex(*target) : NSNull.null}];
-        }
-        [switches addObject:@{@"address": hex(sw->guard), @"dispatch": hex(sw->dispatch),
-          @"selector": str(sw->selector), @"table": hex(sw->table),
-          @"defaultTarget": hex(sw->fallback), @"cases": cases}];
-      }
-    }
-    f.blocks.assign(leaders.begin(), leaders.end());
-    auto nodes = list(), edges = list();
-    std::map<U, Vec<U>> successors;
-    for (size_t j = 0; j < f.blocks.size(); j++) {
-      U start = f.blocks[j],
-        end = j + 1 < f.blocks.size() ? f.blocks[j + 1] : f.end;
-      [nodes addObject:@{@"address" : hex(start), @"end" : hex(end)}];
-      auto it = byEnd.find(end);
-      if (it == byEnd.end())
-        continue;
-      auto &last = *it->second;
-      auto edge = [&](U to, NSString *kind) {
-        if (std::binary_search(f.blocks.begin(), f.blocks.end(), to)) {
-          successors[start].push_back(to);
-          [edges addObject:@{
-            @"from" : hex(start),
-            @"to" : hex(to),
-            @"kind" : kind
-          }];
-        }
-      };
-      if (last.direct && last.flow != "call")
-        edge(last.target, defaults.contains(last.va) ? @"default" : @"branch");
-      if (auto dispatch = caseEdges.find(last.va); dispatch != caseEdges.end()) {
-        for (const auto &[target, labels] : dispatch->second) {
-          auto values = list();
-          for (auto value : labels) [values addObject:@(value)];
-          successors[start].push_back(target);
-          [edges addObject:@{@"from":hex(start), @"to":hex(target), @"kind":@"case", @"values":values}];
-        }
-      }
-      if (last.flow == "next" || last.flow == "call" ||
-          last.flow == "conditional")
-        edge(end, @"fallthrough");
-    }
     Vec<U> pending{f.start};
     std::set<U> reached;
     while (!pending.empty()) {
@@ -578,7 +598,8 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
         @"text" : str(line.text)
       }];
     }
-    auto last = byEnd.at(f.end);
+    auto last = endingAt(a, f.end);
+    require(last, "function end lacks an instruction");
     U length = f.end - f.start;
     auto bytes = m.file.range(
         last->offset - m.sliceOffset + last->size - length, length);
@@ -862,8 +883,53 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     @"xrefs" : refs
   };
 }
+// One function by its start address, with the body of the full export. A
+// function that the report's instruction budget cuts off or does not reach is
+// decoded again with a larger budget, because only one body is printed.
+static constexpr unsigned requestInstructionLimit = 1u << 19;
+static NSDictionary *singleFunction(const Image &m, unsigned limit, U address) {
+  auto a = analyze(m, limit, false);
+  auto find = [&] {
+    return std::find_if(a.funcs.begin(), a.funcs.end(),
+                        [&](const Function &f) { return f.start == address; });
+  };
+  auto cutOff = [&](auto at) {
+    return a.truncated && !a.ins.empty() &&
+           (at == a.funcs.end() ? address >= a.ins.back().va + a.ins.back().size
+                                : at->end == a.ins.back().va + a.ins.back().size);
+  };
+  auto found = find();
+  const bool beyond = cutOff(found);
+  if (beyond) {
+    a = analyze(m, requestInstructionLimit, false);
+    found = find();
+  }
+  if (found == a.funcs.end())
+    return @{@"error" : cutOff(found) ? @"The instruction budget ends before this address."
+                                      : @"No function starts at this address."};
+  Function f = *found;
+  const bool scalar = m.arch == "arm64" || m.arch == "x86_64" || m.arch == "x86";
+  auto flow = recoverFlow(m, a, f);
+  NSDictionary *semantic = scalar ? functionSemantics(m, a, f, flow.successors, true) : @{};
+  return @{
+    @"schema" : @1,
+    @"architecture" : str(m.arch),
+    @"address" : hex(f.start),
+    @"end" : hex(f.end),
+    @"name" : f.name.empty() ? [@"sub_" stringByAppendingString:[hex(f.start) substringFromIndex:2]] : str(f.name),
+    @"status" : semantic[@"status"] ?: @"unsupported",
+    @"beyondReportBudget" : @(beyond),
+    @"bestEffort" : semantic[@"bestEffort"] ?: @{
+      @"status" : @"unavailable",
+      @"reason" : [semantic[@"status"] isEqual:@"modeled"]
+          ? @"This function is fully modeled. Its lines are in the analysis report."
+          : @"Best-effort output covers ARM64 and x86-64 only."
+    }
+  };
+}
+template <class F> // builds the result from the parsed image
 static char *analyzeBytes(const uint8_t *bytes, size_t size, const char *mode,
-                          unsigned slice, unsigned limit, bool includeBestEffort) {
+                          unsigned slice, unsigned limit, F report) {
   @autoreleasepool {
     NSDictionary *result;
     try {
@@ -872,8 +938,7 @@ static char *analyzeBytes(const uint8_t *bytes, size_t size, const char *mode,
       auto image = parse({{bytes, size}}, mode ? mode : "auto", slice);
       require(limit > 0 && limit <= 65536,
               "instruction budget must be between 1 and 65536");
-      result = snapshot(image, analyze(image, limit), limit, mode ? mode : "auto", slice,
-                        includeBestEffort);
+      result = report(image);
     } catch (const std::exception &e) {
       result = @{@"error" : str(e.what())};
     }
@@ -883,12 +948,23 @@ static char *analyzeBytes(const uint8_t *bytes, size_t size, const char *mode,
 extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
                                           const char *mode, unsigned slice,
                                           unsigned limit) {
-  return analyzeBytes(bytes, size, mode, slice, limit, true);
+  return analyzeBytes(bytes, size, mode, slice, limit, [&](const Image &m) {
+    return snapshot(m, analyze(m, limit), limit, mode ? mode : "auto", slice, false);
+  });
 }
-extern "C" char *ghost_analyze_evidence(const uint8_t *bytes, size_t size,
-                                        const char *mode, unsigned slice,
-                                        unsigned limit) {
-  return analyzeBytes(bytes, size, mode, slice, limit, false);
+extern "C" char *ghost_analyze_best_effort(const uint8_t *bytes, size_t size,
+                                           const char *mode, unsigned slice,
+                                           unsigned limit) {
+  return analyzeBytes(bytes, size, mode, slice, limit, [&](const Image &m) {
+    return snapshot(m, analyze(m, limit), limit, mode ? mode : "auto", slice, true);
+  });
+}
+extern "C" char *ghost_best_effort_function(const uint8_t *bytes, size_t size,
+                                            const char *mode, unsigned slice,
+                                            unsigned limit, uint64_t address) {
+  return analyzeBytes(bytes, size, mode, slice, limit, [&](const Image &m) {
+    return singleFunction(m, limit, address);
+  });
 }
 void ghost_free(char *p) { free(p); }
 

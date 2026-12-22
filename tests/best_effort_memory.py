@@ -153,7 +153,7 @@ def assemble(tmp, arch, functions):
     asm.write_text(".text\n" + head + "".join(f".globl _{n}\n_{n}: {body}\n" for n, body in functions.items()))
     run("clang", "-arch", arch, *(["-march=armv8.4-a"] if arch == "arm64" else []), "-dynamiclib",
         "-undefined", "dynamic_lookup", asm, "-o", out)
-    return {f["name"][1:]: f for f in json.loads(run(CLI, out))["functions"]}
+    return {f["name"][1:]: f for f in json.loads(run(CLI, out, "--best-effort"))["functions"]}
 
 
 def rows(function):
@@ -261,7 +261,7 @@ above: sub rsp,72
 ext: ret
 """)
     run("clang", "-target", "x86_64-apple-macos14", "-c", asm, "-o", obj)
-    report = json.loads(run(CLI, obj))
+    report = json.loads(run(CLI, obj, "--best-effort"))
     code = bytes.fromhex("".join(i["bytes"] for i in report["instructions"]))
     # The object has no relocated bytes except calls to its own local function.
     listing = subprocess.run(["nm", obj], check=True, capture_output=True, text=True).stdout
@@ -278,7 +278,7 @@ ext: ret
         struct.pack_into("<IIII", image, 152 + 240 + 8, len(patched), 0x1000, 512, 512)
         struct.pack_into("<I", image, 152 + 16, 0x1000 + symbols[name])
         (tmp / "in.exe").write_bytes(image)
-        functions = json.loads(run(CLI, tmp / "in.exe"))["functions"]
+        functions = json.loads(run(CLI, tmp / "in.exe", "--best-effort"))["functions"]
         function = next(f for f in functions if int(f["address"], 16) & 0xfff == symbols[name])
         assert function["semantic"]["bestEffort"]["convention"] == "Microsoft x64"
         lines = rows(function)

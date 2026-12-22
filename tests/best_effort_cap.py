@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="ghost-cap-") as temp:
     source.write_text(".intel_syntax noprefix\n" + "".join(body))
     subprocess.run(["clang", "-arch", "x86_64", "-c", source, "-o", obj], check=True, timeout=60)
     with ThreadPoolExecutor(2) as pool:
-        runs = list(pool.map(lambda _: subprocess.run([CLI, obj, "auto", "0", "65536"], check=True,
+        runs = list(pool.map(lambda _: subprocess.run([CLI, obj, "auto", "0", "65536", "--best-effort"], check=True,
                                                       capture_output=True, timeout=60).stdout, range(2)))
 
 assert runs[0] == runs[1], "the cap must choose the same bodies on every run"

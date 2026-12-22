@@ -153,5 +153,6 @@ struct Analysis {
   Vec<Crossing> crossings;
   bool truncated = false, recursiveTruncated = false;
 };
-Analysis analyze(const Image &, unsigned limit = 32768);
+// The recursive listing serves the report only.
+Analysis analyze(const Image &, unsigned limit = 32768, bool recursive = true);
 } // namespace ghost

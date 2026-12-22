@@ -227,7 +227,7 @@ def functions(tmp, arch, source):
     asm, obj = tmp / f"{arch}.s", tmp / f"{arch}.o"
     asm.write_text(source)
     run("clang", "-arch", arch, "-c", asm, "-o", obj)
-    report = json.loads(run(CLI, obj))
+    report = json.loads(run(CLI, obj, "--best-effort"))
     instructions = {i["address"] for i in report["instructions"]}
     for f in report["functions"]:
         for line in f["semantic"].get("bestEffort", {}).get("lines", []):

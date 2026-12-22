@@ -110,7 +110,7 @@ def verify(tmp, arch, cases):
                    "".join(f".globl _f_{n}\n_f_{n}:\n{body}\n" for n, body in cases.items()))
     made = run("clang", "-arch", arch, "-c", asm, "-o", obj)
     assert made.returncode == 0, made.stderr
-    report = json.loads(run(CLI, obj).stdout)
+    report = json.loads(run(CLI, obj, "--best-effort").stdout)
     names = ("x0", "x1", "x2", "x3", "sp") if arch == "arm64" else ("rdi", "rsi", "rdx", "rcx", "rsp")
     known = dict(zip(names, ("a", "b", "c", "d", "(uint64_t)(stack + 128)")))
     source, calls = [f"#define RANDOM 6000", PRELUDE], []
@@ -140,7 +140,7 @@ def text(tmp, arch, body):
     asm, obj = tmp / "t.s", tmp / "t.o"
     asm.write_text((".p2align 2\n" if arch == "arm64" else ".intel_syntax noprefix\n") + f".globl _t\n_t:\n{body}\n")
     assert run("clang", "-arch", arch, "-c", asm, "-o", obj).returncode == 0
-    return json.loads(run(CLI, obj).stdout)["functions"][0]["semantic"]["bestEffort"]["lines"]
+    return json.loads(run(CLI, obj, "--best-effort").stdout)["functions"][0]["semantic"]["bestEffort"]["lines"]
 
 
 with tempfile.TemporaryDirectory(prefix="ghost-arithmetic-") as folder:
