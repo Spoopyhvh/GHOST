@@ -8,6 +8,9 @@ python3 tests/native_widths.py
 python3 tests/titan_arm_shifted.py
 python3 tests/titan_x86_movzx.py
 python3 tests/titan_padding_discovery.py
+python3 tests/best_effort_registers.py
+python3 tests/best_effort.py
+python3 tests/best_effort_cap.py
 node tests/titan_types.mjs
 node tests/titan_layout.mjs
 node tests/titan_signatures.mjs

@@ -249,6 +249,47 @@ struct SymbolNames {
     return decoded;
   }
 };
+// GhostCLI consumers read at most this many bytes (maxBuffer in
+// server/store.mjs and server/proof-capture.mjs). The margin covers the
+// trailing newline.
+static constexpr size_t reportByteLimit = 64 * 1024 * 1024 - 4096;
+// Drop whole best-effort bodies, never part of one, until the report fits.
+// Functions are visited in address order and a body stays if it still fits,
+// so equal input always gives equal output.
+static char *encodeReport(NSDictionary *report) {
+  char *json = SnapshotJSON::encode(report);
+  const size_t total = json ? std::strlen(json) : 0;
+  if (total <= reportByteLimit)
+    return json;
+  NSDictionary *dropped = @{
+    @"status" : @"unavailable",
+    @"reason" : @"Best-effort output for this function was omitted because the report would exceed 64 MiB. Analyze with a smaller instruction budget to see it."
+  };
+  const size_t droppedSize = SnapshotJSON::encodedSize(dropped);
+  struct Body { NSMutableDictionary *semantic; size_t size; };
+  Vec<Body> bodies;
+  size_t used = total;
+  for (NSDictionary *function in report[@"functions"]) {
+    NSMutableDictionary *semantic = function[@"semantic"];
+    NSDictionary *body = semantic[@"bestEffort"];
+    if (![body[@"status"] isEqual:@"available"])
+      continue;
+    const size_t size = SnapshotJSON::encodedSize(body);
+    if (size <= droppedSize)
+      continue;
+    bodies.push_back({semantic, size});
+    used -= size - droppedSize;
+  }
+  for (const auto &body : bodies) {
+    const size_t extra = body.size - droppedSize;
+    if (used <= reportByteLimit && extra <= reportByteLimit - used)
+      used += extra;
+    else
+      body.semantic[@"bestEffort"] = dropped;
+  }
+  ghost_free(json);
+  return SnapshotJSON::encode(report);
+}
 static NSDictionary *snapshot(const Image &m, const Analysis &a,
                               unsigned budget, const char *mode, unsigned slice) {
   auto sections = list(), symbols = list(), ins = list(), functions = list(),
@@ -824,7 +865,7 @@ extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
     } catch (const std::exception &e) {
       result = @{@"error" : str(e.what())};
     }
-    return SnapshotJSON::encode(result);
+    return encodeReport(result);
   }
 }
 void ghost_free(char *p) { free(p); }

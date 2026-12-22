@@ -1,4 +1,5 @@
 #pragma once
+#include "Model.hpp"
 #import <Foundation/Foundation.h>
 #include <algorithm>
 #include <array>
@@ -206,6 +207,11 @@ class SnapshotJSON {
   }
 
 public:
+  static size_t encodedSize(NSDictionary *value) {
+    SnapshotJSON writer;
+    require(writer.append(value), "report value cannot be encoded");
+    return writer.output.count;
+  }
   static char *encode(NSDictionary *snapshot) {
     try {
       SnapshotJSON writer;
