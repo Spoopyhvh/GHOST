@@ -14,6 +14,11 @@ inline Str flagKind(Flags flags) {
   }
   return "unchanged";
 }
+struct Effect {
+  Str dest, code;
+  Vec<Str> args;
+  unsigned bits;
+};
 struct Op {
   U address;
   Str code = "opaque", dest;
@@ -36,6 +41,8 @@ struct Op {
   Vec<Str> keptWrites;       // a call keeps these if it follows the convention
   Vec<Str> lowWrites;        // a call keeps only the low part of these
   Vec<Str> targetReads;      // registers that hold an indirect call target
+  Vec<Effect> exact;         // modeled part of an operation, reads the old state
+  bool exactFirst = false;   // print that part before the statement
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express
 };
@@ -172,7 +179,10 @@ inline Flags x86Flags(const Str &op) {
   if (op == "and" || op == "or" || op == "xor") return Flags::x86Logic;
   return Flags::unchanged;
 }
-inline Op decode(const Ins &i, bool arm, bool wide = false) {
+// `stackPointer` also decodes arithmetic on SP and RSP as ordinary 64-bit
+// arithmetic. Only the best-effort pass asks for it.
+inline Op decode(const Ins &i, bool arm, bool wide = false, bool stackPointer = false) {
+  const bool armStack = stackPointer && arm && wide, x86Stack = stackPointer && !arm && wide;
   Op op{i.va};
   op.armCondition = arm;
   if (i.needsRelocation) {
@@ -191,13 +201,20 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
   for (size_t p = 0; p < i.operands.size();) {
     auto end = i.operands.find(", ", p);
     raw.push_back(i.operands.substr(p, end - p));
-    args.push_back(operand(raw.back(), arm, wide));
+    args.push_back(armStack && raw.back() == "sp" ? "sp" : operand(raw.back(), arm, wide));
     if (end == Str::npos)
       break;
     p = end + 2;
   }
-  if (wide && !raw.empty() && isWideRegister(raw[0], arm))
+  if (wide && !raw.empty() && (isWideRegister(raw[0], arm) || (armStack && raw[0] == "sp")))
     op.valueBits = 64;
+  // The only shift that an immediate operand of ADD or SUB can have.
+  if (armStack && raw.size() == 4 && raw[3] == "lsl #12" && immediate(args[2]) &&
+      (i.mnemonic == "add" || i.mnemonic == "sub" || i.mnemonic == "adds" || i.mnemonic == "subs")) {
+    args[2] = "#" + std::to_string(std::stoull(args[2].substr(1)) << 12);
+    args.pop_back();
+    raw.pop_back();
+  }
   const auto &m = i.mnemonic;
   auto linkRegister = [](const Str &r) {
     return r == "lr" || r == "x30" || r == "w30";
@@ -231,7 +248,7 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     };
     auto base = project(e.base), index = project(e.index);
     auto dest = operand(e.dest, false, wide);
-    if (!base.empty() && !index.empty() && dest != "esp" && dest != "rsp" &&
+    if (!base.empty() && !index.empty() && dest != "esp" && (dest != "rsp" || (x86Stack && e.dest == "rsp")) &&
         !dest.empty() &&
         (e.scale == 1 || e.scale == 2 || e.scale == 4 || e.scale == 8)) {
       op.valueBits = wide && isWideRegister(e.dest, false) ? 64 : 32;
@@ -281,7 +298,8 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       return set("stack.adjust", "", {});
     }
   }
-  if (!arm && !args.empty() && (args[0] == "esp" || args[0] == "rsp"))
+  if (!arm && !args.empty() && (args[0] == "esp" || args[0] == "rsp") &&
+      !(x86Stack && raw[0] == "rsp"))
     return op;
   if (i.flow == "return" && m == "ret" && i.operands.empty()) {
     op.valueBits = wide ? 64 : 32;
@@ -395,7 +413,8 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
   // left shift. SP addressing is deliberately handled by the stack model.
   if (arm && wide && (m == "add" || m == "sub") && raw.size() == 4 &&
       !args[0].empty() && !immediate(args[0]) && !args[1].empty() && !args[2].empty() &&
-      raw[0][0] == 'x' && raw[1][0] == 'x' && raw[2][0] == 'w') {
+      (raw[0][0] == 'x' || args[0] == "sp") && (raw[1][0] == 'x' || args[1] == "sp") &&
+      raw[2][0] == 'w') {
     const auto space = raw[3].find(' ');
     const Str ext = raw[3].substr(0, space);
     if (ext == "sxtw" || ext == "uxtw") {
@@ -414,10 +433,11 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     const auto base = baseOps.find(m);
     const bool left = raw[3].starts_with("lsl #");
     const bool right = raw[3].starts_with("lsr #");
-    const bool sameWidth = raw[0][0] == raw[1][0] && raw[1][0] == raw[2][0];
+    auto width = [](const Str &r) { return r == "sp" ? 'x' : r[0]; };
+    const bool sameWidth = width(raw[0]) == width(raw[1]) && width(raw[1]) == width(raw[2]);
     if (base != baseOps.end() && (left || right) && sameWidth &&
         !args[1].empty() && !args[2].empty() &&
-        !register64(raw[1], true).empty() && !register64(raw[2], true).empty()) {
+        (args[1] == "sp" || !register64(raw[1], true).empty()) && !register64(raw[2], true).empty()) {
       auto shift = operand(raw[3].substr(4), true, wide);
       if (immediate(shift) && std::stoull(shift.substr(1)) < op.valueBits)
         return set(base->second + (left ? ".lsl" : ".lsr"), args[0],
@@ -508,11 +528,6 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     return set(a->second, args[0], {args[1], args[2]});
   return op;
 }
-struct Effect {
-  Str dest, code;
-  Vec<Str> args;
-  unsigned bits;
-};
 inline bool logical(Flags flags) {
   return flags == Flags::armLogic || flags == Flags::x86Logic;
 }
@@ -529,6 +544,7 @@ inline Vec<Effect> effects(const Op &op) {
     result.push_back({reg, "call.keep", {reg}, 64});
   for (const auto &reg : op.lowWrites)
     result.push_back({reg, "unknown.low", {reg}, 64});
+  result.insert(result.end(), op.exact.begin(), op.exact.end());
   if (op.definesFlags)
     result.push_back({"flags", "unknown.flags", op.args, 64});
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
@@ -555,6 +571,8 @@ inline Vec<Str> writes(const Op &op) {
   Vec<Str> out = op.unknownWrites;
   out.insert(out.end(), op.keptWrites.begin(), op.keptWrites.end());
   out.insert(out.end(), op.lowWrites.begin(), op.lowWrites.end());
+  for (const auto &effect : op.exact)
+    out.push_back(effect.dest);
   if (op.definesFlags)
     out.push_back("flags");
   if (op.code == "compare" || op.flagOutput != Flags::unchanged)

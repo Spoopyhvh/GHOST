@@ -49,6 +49,9 @@ struct Definition {
   U value = 0;
   bool used = false;
   unsigned trust = trustModeled; // best-effort pass only
+  // Best effort: byte distance from the stack pointer at function entry.
+  enum StackState { undecided, atOffset, notKnown } stack = undecided;
+  int64_t stackOffset = 0;
 };
 struct Program {
   Vec<Block> blocks;
@@ -736,6 +739,9 @@ struct Printer {
   void statements(int i) {
     for (auto &op : p.blocks[i].ops) {
       if (!op.statement.empty()) {
+        if (op.exactFirst)
+          for (const auto &effect : op.exact)
+            assign(op, effect, 64);
         line(op.address, op.statement, op.code, trustUnverified);
         shown.insert(op.address);
         if (auto call = p.callDetails.find(op.address); call != p.callDetails.end()) {
@@ -748,6 +754,9 @@ struct Printer {
             line(op.address, r + " = __low" + std::to_string(op.valueBits) + "(" + r +
                  "); /* only the low " + std::to_string(op.valueBits) +
                  " bits are kept across the call, by convention */", "unknown.low", trustUnverified);
+        if (!op.exactFirst)
+          for (const auto &effect : op.exact)
+            assign(op, effect, 64);
         continue;
       }
       const auto bits = op.valueBits;
@@ -762,94 +771,111 @@ struct Printer {
         shown.insert(op.address);
         continue;
       }
-      for (auto effect : effects(op)) {
-        const auto &d = p.defs.at(p.index.at(
-            effect.dest + "_" + std::to_string(op.address)));
-        if (!d.used)
-          continue;
-        shown.insert(op.address);
-        const Str opcode = effect.code;
-        if (p.bestEffort && (opcode == "add" || opcode == "sub") && effect.args.size() == 2)
-          if (const auto below = negativeOffset(effect.args[1], effect.bits)) {
-            effect.code = opcode == "add" ? "sub" : "add";
-            effect.args[1] = "#" + std::to_string(*below);
-          }
-        if (opcode == "unknown.write") {
-          line(op.address, effect.dest + " = __unknown(); /* written by the branch below */", opcode, trustUnverified);
-          continue;
-        }
-        if (opcode == "unknown.flags") {
-          Str sources;
-          for (const auto &source : effect.args)
-            sources += (sources.empty() ? "" : ", ") +
-                       (negativeOffset(source, bits)
-                            ? "-" + std::to_string(*negativeOffset(source, bits))
-                            : cValue(source, bits));
-          line(op.address, "flags = __flags_" + op.code + "(" + sources + ");",
-               opcode, trustUnverified);
-          continue;
-        }
-        auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
-        Str expression = arg(0);
-        const auto tree = integerExpression(effect);
-        if (d.state == Definition::constant)
-          expression = cLiteral(d.value, bits);
-        else if (p.bestEffort && opcode.starts_with("address."))
-          expression = addressText(effect);
-        else if (tree)
-          expression = tree->render(effect);
-        else if (opcode == "select")
-          expression = condition(op) + " ? " + arg(0) + " : " + arg(1);
-        else if (opcode == "setcc8")
-          expression = "(" + arg(0) + " & ~" + cLiteral(0xff, bits) +
-                       ") | (" + condition(op) + " ? 1u : 0u)";
-        else if (opcode == "or8")
-          expression = arg(0) + " | " + widthCast(arg(1), 8);
-        else if (opcode == "or.low8")
-          expression = widthCast(arg(0) + " | " + arg(1), 8);
-        else if (opcode == "extract.byte")
-          expression = widthCast("(" + widthCast(arg(0), bits) + " >> " + arg(1) + ")", 8);
-        else if (opcode == "assemble.bytes") {
-          expression = widthCast(arg(0), bits);
-          for (unsigned byte = 1; byte < effect.args.size(); byte++)
-            expression += " | (" + widthCast(arg(byte), bits) + " << " +
-                          std::to_string(8 * byte) + ")";
-        }
-        else if (extension(opcode)) {
-          const auto sign = signBit(extensionBits(opcode));
-          expression =
-              "(" + expression + " & " + cLiteral(sign * 2 - 1, bits) + ")";
-          if (opcode.starts_with("s"))
-            expression = "((" + expression + " ^ " + cLiteral(sign, bits) +
-                         ") - " + cLiteral(sign, bits) + ")";
-        } else if (opcode == "address.low32" || opcode == "address.u64")
-          expression =
-              arg(0) + " + " + arg(1) + " * " + arg(2) + " + " + arg(3);
-        else if (opcode == "insert16")
-          expression = "(" + arg(0) + " & ~(" + cLiteral(0xffff, bits) +
-                       " << " + arg(2) + ")) | (" + arg(1) + " << " + arg(2) +
-                       ")";
-        else if (opcode == "ashr") {
-          const auto sign = cLiteral(signBit(bits), bits);
-          expression = "((" + widthCast(arg(0), bits) + " ^ " + sign +
-                       ") >> " + arg(1) + ") - (" + sign + " >> " + arg(1) + ")";
-        } else if (effect.args.size() == 2)
-          expression = (opcode == "shr" ? widthCast(arg(0), bits) : expression) +
-                       " " + binary(opcode) + " " + arg(1);
-        if (p.wide && bits == 32)
-          expression = widthCast(expression, bits);
-        line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust);
-        if (tree && !p.bestEffort) {
-          NSMutableDictionary *statement = [lines.lastObject mutableCopy];
-          statement[@"expressionDefinition"] = ns(d.id);
-          statement[@"expressionBits"] = @(tree->bits);
-          lines[lines.count - 1] = statement;
-        }
-      }
+      for (const auto &effect : effects(op))
+        assign(op, effect, bits);
     }
     if (const auto &b = p.blocks[i];
         !b.trailer.empty() && b.ops.back().code != "branch.open")
       line(b.ops.back().address, b.trailer, "unresolved", trustUnverified);
+  }
+  void assign(const Op &op, Effect effect, unsigned bits) {
+    const auto suffix = bits == 64 ? ".u64" : ".u32";
+    const auto &d = p.defs.at(p.index.at(
+        effect.dest + "_" + std::to_string(op.address)));
+    // A printed statement always shows its exact part too.
+    if (!d.used && op.statement.empty())
+      return;
+    shown.insert(op.address);
+    const Str opcode = effect.code;
+    if (p.bestEffort && (opcode == "add" || opcode == "sub") && effect.args.size() == 2)
+      if (const auto below = negativeOffset(effect.args[1], effect.bits)) {
+        effect.code = opcode == "add" ? "sub" : "add";
+        effect.args[1] = "#" + std::to_string(*below);
+      }
+    if (opcode == "unknown.write") {
+      line(op.address, effect.dest + " = __unknown(); /* written by the branch below */", opcode, trustUnverified);
+      return;
+    }
+    if (opcode == "unknown.flags") {
+      Str sources;
+      for (const auto &source : effect.args)
+        sources += (sources.empty() ? "" : ", ") +
+                   (negativeOffset(source, bits)
+                        ? "-" + std::to_string(*negativeOffset(source, bits))
+                        : cValue(source, bits));
+      line(op.address, "flags = __flags_" + op.code + "(" + sources + ");",
+           opcode, trustUnverified);
+      return;
+    }
+    auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
+    Str expression = arg(0);
+    const auto tree = integerExpression(effect);
+    if (d.state == Definition::constant)
+      expression = cLiteral(d.value, bits);
+    else if (p.bestEffort && opcode.starts_with("address."))
+      expression = addressText(effect);
+    else if (p.bestEffort && bits == 64 && (effect.code == "add" || effect.code == "sub") &&
+             effect.args.size() == 2 && !immediate(effect.args[0])) {
+      // Every variable is 64 bits wide here, so no cast is needed.
+      const auto &by = effect.args[1];
+      expression = effect.args[0] + " " + binary(effect.code) + " " + (immediate(by) ? by.substr(1) : by);
+    }
+    else if (tree)
+      expression = tree->render(effect);
+    else if (opcode == "select")
+      expression = condition(op) + " ? " + arg(0) + " : " + arg(1);
+    else if (opcode == "setcc8")
+      expression = "(" + arg(0) + " & ~" + cLiteral(0xff, bits) +
+                   ") | (" + condition(op) + " ? 1u : 0u)";
+    else if (opcode == "or8")
+      expression = arg(0) + " | " + widthCast(arg(1), 8);
+    else if (opcode == "or.low8")
+      expression = widthCast(arg(0) + " | " + arg(1), 8);
+    else if (opcode == "extract.byte")
+      expression = widthCast("(" + widthCast(arg(0), bits) + " >> " + arg(1) + ")", 8);
+    else if (opcode == "assemble.bytes") {
+      expression = widthCast(arg(0), bits);
+      for (unsigned byte = 1; byte < effect.args.size(); byte++)
+        expression += " | (" + widthCast(arg(byte), bits) + " << " +
+                      std::to_string(8 * byte) + ")";
+    }
+    else if (extension(opcode)) {
+      const auto sign = signBit(extensionBits(opcode));
+      expression =
+          "(" + expression + " & " + cLiteral(sign * 2 - 1, bits) + ")";
+      if (opcode.starts_with("s"))
+        expression = "((" + expression + " ^ " + cLiteral(sign, bits) +
+                     ") - " + cLiteral(sign, bits) + ")";
+    } else if (opcode == "address.low32" || opcode == "address.u64")
+      expression =
+          arg(0) + " + " + arg(1) + " * " + arg(2) + " + " + arg(3);
+    else if (opcode == "insert16")
+      expression = "(" + arg(0) + " & ~(" + cLiteral(0xffff, bits) +
+                   " << " + arg(2) + ")) | (" + arg(1) + " << " + arg(2) +
+                   ")";
+    else if (opcode == "ashr") {
+      const auto sign = cLiteral(signBit(bits), bits);
+      expression = "((" + widthCast(arg(0), bits) + " ^ " + sign +
+                   ") >> " + arg(1) + ") - (" + sign + " >> " + arg(1) + ")";
+    } else if (effect.args.size() == 2)
+      expression = (opcode == "shr" ? widthCast(arg(0), bits) : expression) +
+                   " " + binary(opcode) + " " + arg(1);
+    if (p.wide && bits == 32)
+      expression = widthCast(expression, bits);
+    line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust);
+    if (tree && !p.bestEffort) {
+      NSMutableDictionary *statement = [lines.lastObject mutableCopy];
+      statement[@"expressionDefinition"] = ns(d.id);
+      statement[@"expressionBits"] = @(tree->bits);
+      lines[lines.count - 1] = statement;
+    }
+    // The stack pointer always says where it is, or that this is unknown.
+    const bool pointer = effect.dest == "sp" || effect.dest == "rsp";
+    if (p.bestEffort && (pointer || d.stack == Definition::atOffset)) {
+      NSMutableDictionary *row = [lines.lastObject mutableCopy];
+      row[@"stackOffset"] = d.stack == Definition::atOffset ? @(d.stackOffset) : NSNull.null;
+      lines[lines.count - 1] = row;
+    }
   }
   bool region(int i, int stop) {
     int n = p.blocks.size();
@@ -1030,11 +1056,24 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
     next.unknownWrites = registers.writes;
     auto written = registers.writes;
     std::stable_partition(written.begin(), written.end(), [](const Str &r) { return r != "flags"; });
+    // The base register update is exact. Only the memory access is unknown.
+    const auto update = besteffort::baseUpdate(i, arm);
+    if (update) {
+      std::erase(written, update->dest);
+      std::erase(next.unknownWrites, update->dest);
+      if (std::find(next.args.begin(), next.args.end(), update->source) == next.args.end())
+        next.args.push_back(update->source);
+      const bool down = update->delta < 0;
+      next.exact.push_back({update->dest, down ? "sub" : "add",
+                            {update->source, "#" + std::to_string(std::abs(update->delta))}, 64});
+      next.exactFirst = update->first;
+    }
+    const auto text = update && update->access ? *update->access
+        : besteffort::intrinsicText(i, registers.reads, arm, update.has_value());
     const auto results = join(written);
-    const auto text = besteffort::intrinsicText(i, registers.reads, arm);
     next.statement =
-        (registers.writes.empty() ? ""
-         : registers.writes.size() == 1 ? results + " = "
+        (written.empty() ? ""
+         : written.size() == 1 ? results + " = "
                                         : "(" + results + ") = ") +
         text.name + "(" + join(text.args) + "); /* " +
         source(i) + " */";
@@ -1048,7 +1087,7 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
     for (; it != end && it->va < stop; ++it) {
       const auto &i = *it;
       at[i.va] = &i;
-      auto op = decode(i, arm, true);
+      auto op = decode(i, arm, true, true);
       const auto comment = " /* " + source(i) + " */";
       auto leave = [&](Str kind, Str statement) {
         op = Op{i.va};
@@ -1236,6 +1275,85 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
       for (int j : q.succ[i])
         if (j < n && q.dom.paths[i][j])
           q.loops[j] |= naturalLoop(j, i, q.pred, q.dom);
+}
+// Offsets from the stack pointer at entry. A value has one only when every
+// path and every step gives the same exact distance. Runs after dataflow.
+void trackStack(Program &q, bool arm) {
+  const Str pointer = arm ? "sp" : "rsp";
+  auto constant = [&](const Str &arg) -> std::optional<U> {
+    if (immediate(arg))
+      return std::stoull(arg.substr(1));
+    const auto &d = q.defs.at(q.index.at(arg));
+    if (d.state == Definition::constant)
+      return d.value;
+    return {};
+  };
+  struct Value { Definition::StackState state; int64_t offset; };
+  const Value none{Definition::notKnown, 0};
+  auto of = [&](const Str &arg) -> Value {
+    if (immediate(arg))
+      return {Definition::notKnown, 0};
+    const auto &d = q.defs.at(q.index.at(arg));
+    return {d.stack, d.stackOffset};
+  };
+  auto move = [&](Value v, U by) -> Value {
+    if (v.state != Definition::atOffset)
+      return v;
+    // Beyond any real frame an offset is more likely a wrapped number.
+    const auto to = static_cast<int64_t>(U(v.offset) + by);
+    constexpr int64_t limit = int64_t{1} << 31;
+    return to > limit || to < -limit ? Value{Definition::notKnown, 0} : Value{Definition::atOffset, to};
+  };
+  auto evaluate = [&](const Definition &d) -> Value {
+    if (d.op == "input")
+      return d.var == pointer ? Value{Definition::atOffset, 0} : none;
+    if (d.op == "phi") {
+      Value merged{Definition::undecided, 0};
+      for (const auto &arg : d.args) {
+        const auto v = of(arg);
+        if (v.state == Definition::undecided)
+          continue;
+        if (v.state == Definition::notKnown ||
+            (merged.state == Definition::atOffset && merged.offset != v.offset))
+          return none;
+        merged = v;
+      }
+      return merged;
+    }
+    if (d.operationBits != 64 || d.args.empty())
+      return none;
+    if ((d.op == "copy" || d.op == "call.keep") && d.args.size() == 1)
+      return of(d.args[0]);
+    if ((d.op == "add" || d.op == "sub") && d.args.size() == 2) {
+      if (const auto by = constant(d.args[1]))
+        return move(of(d.args[0]), d.op == "add" ? *by : U{0} - *by);
+      if (const auto by = constant(d.args[0]); by && d.op == "add")
+        return move(of(d.args[1]), *by);
+    }
+    if (d.op == "address.u64") {
+      const auto index = constant(d.args[1]), scale = constant(d.args[2]), disp = constant(d.args[3]);
+      if (index && scale && disp)
+        return move(of(d.args[0]), *index * *scale + *disp);
+    }
+    return none;
+  };
+  // Each value moves from undecided to one offset to unknown, at most once.
+  for (bool changed = true; changed;) {
+    changed = false;
+    for (auto &d : q.defs) {
+      if (d.stack == Definition::notKnown)
+        continue;
+      auto v = evaluate(d);
+      if (d.stack == Definition::atOffset &&
+          (v.state != Definition::atOffset || v.offset != d.stackOffset))
+        v = none;
+      if (v.state != d.stack) {
+        d.stack = v.state;
+        d.stackOffset = v.offset;
+        changed = true;
+      }
+    }
+  }
 }
 // Trust, argument evidence and call text. Runs after dataflow.
 void describeCalls(Program &q, const besteffort::Convention &abi) {
@@ -1508,6 +1626,7 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
   const int n = q.blocks.size();
   lowerForBestEffort(q, first, end, arm, abi);
   q.dataflow();
+  trackStack(q, arm);
   describeCalls(q, abi);
   Printer printer{q};
   Set reachable = q.dom.visited;

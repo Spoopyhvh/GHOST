@@ -250,7 +250,7 @@ def check(tmp, target, arm, source, convention):
     assert f.evidence()[second] == "likely" and f.evidence()[first] == "possible"
     assert all(a["confidence"] == "inferred" and a["reason"] for a in f.calls()[0]["arguments"])
     assert f.find("return")["confidence"] == "unverified"
-    assert f.find("x19 = __ldr64(" if arm else "(rsp, rbx) = __pop64(")["confidence"] == "unverified"  # reloaded from the stack
+    assert f.find("x19 = __ldr64(" if arm else "rbx = __load64(rsp, 0)")["confidence"] == "unverified"  # reloaded from the stack
 
     # Same constant in a saved and in a caller-saved register before the call.
     f = fn["constant"]
@@ -287,19 +287,20 @@ def check(tmp, target, arm, source, convention):
     f = fn["wrapper"]
     order = [line["text"].strip() for line in f.lines]
     if arm:
-        assert order[-2].startswith("sp = ") and "+" in order[-2] and "32" in order[-2], f.text
+        assert order[-2].startswith("sp = ") and order[-2] == "sp = sp + 32;", f.text
         assert "__str64(x3, sp, 8);" in f.text and "(x29, x30) = __ldp64(sp, 16);" in f.text
         assert f.evidence() == {"x0": "possible", "x1": "possible", "x2": "possible", "x3": "likely"}
     else:
         assert "rcx = rbp - 8;" in f.text and "__mov_store64(rbp, -8, rcx);" in f.text, f.text
-        assert "(rsp, flags) = __add64(rsp, 16);" in f.text and "(rsp, rbp) = __pop64(rsp);" in f.text
+        assert "rsp = rsp + 16;" in f.text and "rbp = __load64(rsp, 0);" in f.text
+        assert order[-2] == "rsp = rsp + 8;", f.text
         assert f.evidence() == {"rdi": "possible", "rsi": "possible", "rdx": "possible", "rcx": "likely"}
     assert f"{saved} = " in fn["moved"].text, fn["moved"].text
 
     # Offsets, index scaling, widths and conditions reach the arguments.
     if arm:
-        for text in ('x0 = __str64(x1, x0, -16, "pre-index");', "x2 = __ldursb_to32(x0, -1);",
-                     '(x3, x0) = __ldrb(x0, 1, "post-index");'):
+        for text in ("__str64(x1, x0, -16);", "x0 = x0 - 16;", "x2 = __ldursb_to32(x0, -1);",
+                     "x3 = __ldrb(x0, 0);", "x0 = x0 + 1;"):
             assert text in fn["pre"].text, fn["pre"].text
         for text in ('x0 = __ldr64(x1, x2, "lsl #3");', 'x1 = __ldr64(x1, x2, "sxtw #3");',
                      'x0 = __csinc64(x0, x1, "ne", flags);'):
@@ -309,7 +310,7 @@ def check(tmp, target, arm, source, convention):
     else:
         for text in ("rax = __mov_load64(rdi, rsi * 8, -16);", "rax = rax + rsi * 4 - 8;"):
             assert text in fn["scaled"].text, fn["scaled"].text
-        assert re.search(r"rax = .*rax\) - .*24ull", fn["scaled"].text), fn["scaled"].text
+        assert "rax = rax - 24;" in fn["scaled"].text, fn["scaled"].text
         assert "rax = __movzx_load8to32(rdi, 1);" in fn["high"].text, fn["high"].text
         assert "__mov_store8(rdi, -1, rax >> 8);" in fn["high"].text, fn["high"].text
 

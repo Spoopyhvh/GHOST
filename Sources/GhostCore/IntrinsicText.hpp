@@ -67,7 +67,65 @@ inline unsigned registerBits(const Str &r, bool arm) {
   if (r[0] != 'r' || (isdigit(r[1]) && r.back() == 'w')) return 16;
   return 64;
 }
-inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm) {
+// The exact part of an instruction that moves its base register: PUSH, POP,
+// LEAVE and A64 pre- or post-index writeback. The memory access itself uses
+// the value from before the instruction.
+struct BaseUpdate {
+  Str dest, source;
+  int64_t delta;
+  bool first = false; // print before the access, which overwrites the source
+  std::optional<IntrinsicText> access; // clearer than the original mnemonic
+};
+inline std::optional<BaseUpdate> baseUpdate(const Ins &i, bool arm) {
+  if (i.needsRelocation) return {};
+  const auto operands = splitOperands(i.operands);
+  if (arm) {
+    const bool pair = i.mnemonic == "ldp" || i.mnemonic == "stp" || i.mnemonic == "ldpsw";
+    if (!pair && !i.mnemonic.starts_with("ldr") && !i.mnemonic.starts_with("str")) return {};
+    const size_t at = pair ? 2 : 1;
+    if (operands.size() <= at || operands[at][0] != '[') return {};
+    const auto &memory = operands[at];
+    const auto close = memory.find(']');
+    if (close == Str::npos) return {};
+    const auto parts = splitOperands(memory.substr(1, close - 1));
+    std::optional<int64_t> delta;
+    if (memory.ends_with("!") && parts.size() == 2 && operands.size() == at + 1)
+      delta = integerText(parts[1]);
+    else if (close + 1 == memory.size() && parts.size() == 1 && operands.size() == at + 2)
+      delta = integerText(operands[at + 1]);
+    if (!delta || parts.empty()) return {};
+    const auto base = carrier(parts[0], true);
+    if (base.kind != Carrier::value || (parts[0] != "sp" && registerBits(parts[0], true) != 64)) return {};
+    // Writeback to a transferred register is unpredictable.
+    for (size_t k = 0; k < at; k++)
+      if (const auto c = carrier(operands[k], true);
+          c.kind == Carrier::unknown || (c.kind == Carrier::value && c.name == base.name))
+        return {};
+    return BaseUpdate{base.name, base.name, *delta, false, {}};
+  }
+  if (i.mnemonic == "leave" && i.operands.empty() && !i.bytes.starts_with("66"))
+    return BaseUpdate{"rsp", "rbp", 8, true, IntrinsicText{"__load64", {"rbp", "0"}}};
+  const bool push = i.mnemonic == "push";
+  if ((!push && i.mnemonic != "pop") || operands.size() != 1) return {};
+  const auto &operand = operands[0];
+  if (operand.find('[') != Str::npos) {
+    // POP computes an RSP-based address after the increment.
+    if (!operand.starts_with("qword ptr") || (!push && operand.find("rsp") != Str::npos)) return {};
+    return BaseUpdate{"rsp", "rsp", push ? -8 : 8, false, {}};
+  }
+  Str value;
+  if (const auto c = carrier(operand, false); c.kind == Carrier::value && registerBits(operand, false) == 64)
+    value = c.name;
+  else if (const auto n = integerText(operand); push && n && !i.bytes.starts_with("66"))
+    value = numberText(*n);
+  else
+    return {};
+  if (push) return BaseUpdate{"rsp", "rsp", -8, false, IntrinsicText{"__store64", {"rsp", "-8", value}}};
+  if (value == "rsp") return {}; // the loaded value replaces the increment
+  return BaseUpdate{"rsp", "rsp", 8, false, IntrinsicText{"__load64", {"rsp", "0"}}};
+}
+inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm,
+                                   bool separateUpdate = false) {
   static const Str pending = "__unrelocated";
   IntrinsicText out;
   std::set<Str> shown;
@@ -102,7 +160,7 @@ inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm
       out.args.push_back(parts.empty() ? quote(text) : scalar(parts[0]));
       if (parts.size() < 2) out.args.push_back(i.needsRelocation ? pending : "0");
       for (size_t p = 1; p < parts.size(); p++) out.args.push_back(scalar(parts[p]));
-      if (text.ends_with("!")) out.args.push_back(quote("pre-index"));
+      if (text.ends_with("!") && !separateUpdate) out.args.push_back(quote("pre-index"));
       return;
     }
     static const std::map<Str, unsigned> sizes = {{"byte", 8}, {"word", 16}, {"dword", 32},
@@ -161,8 +219,11 @@ inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm
     if (text.find('[') != Str::npos && text.find(']') != Str::npos && (!arm || text[0] == '[')) {
       address(text);
       if (arm && !text.ends_with("!") && p + 1 < operands.size()) {
-        out.args.back() = scalar(operands[++p]);
-        out.args.push_back(quote("post-index"));
+        ++p;
+        if (!separateUpdate) {
+          out.args.back() = scalar(operands[p]);
+          out.args.push_back(quote("post-index"));
+        }
       }
     } else
       out.args.push_back(scalar(text));
