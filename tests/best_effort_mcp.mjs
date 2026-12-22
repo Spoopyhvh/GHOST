@@ -115,7 +115,7 @@ try {
     assert(!bestEffort.lines);
     assert.equal(JSON.parse(manage("inspect", id)).outdated, true);
     const other = manage("save", file, "auto", "0", "4096");
-    assert.throws(() => manage("diff", id, at("_calls"), other, at("_calls")), /older GHOST engine/);
+    assert.throws(() => manage("diff", id, at("_calls"), other, at("_calls")), /Different GHOST engine versions/);
     assert.equal(manage("reanalyze", id), id);
     const fresh = JSON.parse(manage("inspect", id));
     assert(!("outdated" in fresh) && fresh.notes.some((n) => n.text === "kept"));

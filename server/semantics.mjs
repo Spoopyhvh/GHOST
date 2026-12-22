@@ -1,3 +1,4 @@
+import { requireSameEngine } from "./engine-revision.mjs";
 import { writeApprovedNote } from "./privacy.mjs";
 import { diffIntervals } from "./diff.mjs";
 // Results from GhostCore's versioned snapshot. Older rows are readable as-is.
@@ -261,6 +262,7 @@ export function registerAnalysisTools(
     (a, r) => {
       const first = findFunction(r, a.address),
         right = load(a.other);
+      requireSameEngine([{ id: a.project, report: r }, { id: a.other, report: right }]);
       const sameISA = r.info.architecture === right.info.architecture;
       const items = [];
       for (const candidate of right.functions) {
@@ -309,8 +311,9 @@ export function registerAnalysisTools(
       view: z.enum(["assembly", "pseudocode"]).default("assembly"),
     },
     (a, r) => {
-      const right = load(a.other),
-        f = findFunction(r, a.address),
+      const right = load(a.other);
+      requireSameEngine([{ id: a.project, report: r }, { id: a.other, report: right }]);
+      const f = findFunction(r, a.address),
         g = findFunction(right, a.otherAddress);
       return diffIntervals(r, f, right, g, a.offset, a.limit, a.view);
     },

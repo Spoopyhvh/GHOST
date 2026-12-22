@@ -1,3 +1,4 @@
+import { requireSameEngine } from "./engine-revision.mjs";
 import { captureVerifier, proofRevision } from "./proof-capture.mjs";
 import { compareMemory } from "../Sources/GhostProof/memory.mjs";
 import { memoryProofOutputSchema } from "../Sources/GhostProof/memory-schema.mjs";
@@ -59,6 +60,7 @@ export function registerProofTools(
     (a, r) => {
       const other = load(a.other);
       try {
+        requireSameEngine([{ id: a.project, report: r }, { id: a.other, report: other }]);
         if ([r, other].some((report) => report.info?.engineRevision !== proofRevision))
           throw Error("Reanalyze and save both inputs with the current native engine before comparing their return values.");
         const verify = verifyTrustedInput ?? captureVerifier(db, findFunction);

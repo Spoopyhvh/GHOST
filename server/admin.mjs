@@ -1,7 +1,7 @@
 import {reanalyzeCapture} from "./proof-capture.mjs";
 import {partialResult,recoveredLines} from "./partial-result.mjs";
 import {isDeepStrictEqual} from "node:util";
-import { outdated } from "./engine-revision.mjs";
+import { outdated, requireSameEngine } from "./engine-revision.mjs";
 import { declarationView, checkLayoutEdit } from "./declaration-view.mjs";
 import { decideGrant, holdAllGrants, listGrantReview, revokeProject } from "./grant-review.mjs";
 import { indexAtlas } from "./atlas.mjs";
@@ -106,8 +106,7 @@ try {
       );
     else {
       const right = report(args[2]);
-      if (outdated(left) !== outdated(right))
-        throw Error("One of these projects was saved by an older GHOST engine. Open it and analyze it again before comparing.");
+      requireSameEngine([{ id: args[0], report: left }, { id: args[2], report: right }]);
       const f = left.functions.find((f) => f.address === args[1]),
         g = right.functions.find((f) => f.address === args[3]);
       const offset = Number(args[4] ?? 0);

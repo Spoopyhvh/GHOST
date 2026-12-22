@@ -27,6 +27,7 @@ python3 tests/best_effort_request.py
 node tests/best_effort_proof.mjs
 node tests/best_effort_readers.mjs
 node tests/best_effort_mcp.mjs
+node tests/engine_versions_mcp.mjs
 node tests/titan_types.mjs
 node tests/titan_layout.mjs
 node tests/titan_signatures.mjs
