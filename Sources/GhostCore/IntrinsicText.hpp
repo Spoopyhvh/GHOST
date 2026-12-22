@@ -209,7 +209,8 @@ inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm
     results = 0; // The operand is the target.
   else if (arm)
     results = is({"ldp", "ldpsw"}) ? 2
-              : m.starts_with("st") || is({"cmp", "cmn", "tst", "ccmp", "ccmn", "fcmp",
+              : m.starts_with("st") || (m.starts_with("pac") && m != "pacga") ||
+                    starts({"aut", "xpac", "bti"}) || is({"cmp", "cmn", "tst", "ccmp", "ccmn", "fcmp",
                                            "fccmp", "bfi", "bfxil", "movk", "nop"}) ? 0 : 1;
   else if (!memoryFirst)
     results = starts({"mov", "cvt", "sqrt", "cmov", "set"}) || is({"bsf", "bsr", "lea", "pop"}) ||

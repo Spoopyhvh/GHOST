@@ -767,7 +767,9 @@ struct Printer {
         const auto &d = p.defs.at(p.index.at(defs[0]));
         if (d.state == Definition::constant)
           v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
-        line(op.address, "return " + v + ";", Str("return") + suffix, d.trust);
+        line(op.address, "return " + v + ";" +
+             (p.bestEffort && !op.reason.empty() ? " /* " + op.reason + " */" : ""),
+             Str("return") + suffix, d.trust);
         shown.insert(op.address);
         continue;
       }
@@ -1019,10 +1021,12 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
     return text;
   };
   auto source = [](const Ins &i) {
-    return i.mnemonic == ".unknown" ? "undecoded bytes " + i.bytes
+    const Str text = i.mnemonic == ".unknown" ? "undecoded bytes " + i.bytes
            : i.needsRelocation     ? i.mnemonic + " (operand needs relocation)"
            : i.operands.empty()    ? i.mnemonic
                                    : i.mnemonic + " " + i.operands;
+    return besteffort::canFailAuthentication(i.mnemonic)
+               ? text + "; can trap if authentication fails" : text;
   };
   auto join = [](const Vec<Str> &list) {
     Str text;
@@ -1101,7 +1105,13 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
       } else if (i.flow == "trap") {
         leave("trap", "__trap();" + comment);
       } else if (i.flow == "return") {
-        if (op.code != "return")
+        if (arm && (i.mnemonic == "retaa" || i.mnemonic == "retab")) {
+          op = Op{i.va};
+          op.code = "return";
+          op.args = {"x0"};
+          op.valueBits = 64;
+          op.reason = source(i);
+        } else if (op.code != "return")
           leave("return", "return /* value unresolved */;" + comment);
       } else if (i.flow == "jump") {
         if (!i.direct || block.taken < 0) {

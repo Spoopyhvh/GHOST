@@ -139,6 +139,14 @@ static void normalizeRISCV(const cs_insn &ins, Ins &row, bool rv32) {
   }
   row.direct = true;
 }
+// A64 branches that authenticate their target first. Capstone 5 puts the
+// jumps in its conditional group and ERETAA/ERETAB in no group.
+static bool authenticatedJump(const Str &m) {
+  return m == "braa" || m == "brab" || m == "braaz" || m == "brabz";
+}
+static bool authenticatedCall(const Str &m) {
+  return m == "blraa" || m == "blrab" || m == "blraaz" || m == "blrabz";
+}
 static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U off) {
   const auto h = decoder.handle;
   const bool arm = decoder.arm64, x86 = decoder.x86;
@@ -158,8 +166,11 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
   else if (cs_insn_group(h, &i, CS_GRP_CALL))
     row.flow = "call";
   else if (cs_insn_group(h, &i, CS_GRP_RET) ||
-           cs_insn_group(h, &i, CS_GRP_IRET))
+           cs_insn_group(h, &i, CS_GRP_IRET) ||
+           (arm && (row.mnemonic == "eretaa" || row.mnemonic == "eretab")))
     row.flow = "return";
+  else if (arm && authenticatedJump(row.mnemonic))
+    row.flow = "jump";
   else if (cs_insn_group(h, &i, CS_GRP_JUMP)) {
     row.flow =
         (row.mnemonic == "jmp" || row.mnemonic == "b" || row.mnemonic == "br")
@@ -173,8 +184,10 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
       (row.flow == "jump" || row.flow == "conditional" || row.flow == "call")) {
     if (arm) {
       auto &d = i.detail->arm64;
-      row.indirectOperand = (i.id == ARM64_INS_BR || i.id == ARM64_INS_BLR) &&
-                            d.op_count == 1 &&
+      row.indirectOperand = (((i.id == ARM64_INS_BR || i.id == ARM64_INS_BLR) &&
+                              d.op_count == 1) ||
+                             (d.op_count && (authenticatedJump(row.mnemonic) ||
+                                             authenticatedCall(row.mnemonic)))) &&
                             d.operands[0].type == ARM64_OP_REG;
       if (d.op_count && d.operands[d.op_count - 1].type == ARM64_OP_IMM) {
         row.direct = true;

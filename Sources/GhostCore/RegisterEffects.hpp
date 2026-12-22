@@ -1,6 +1,7 @@
 #pragma once
 #include "Model.hpp"
 #include <algorithm>
+#include <optional>
 namespace ghost::besteffort {
 // Architectural register effects for instructions outside the integer model.
 // Capstone's access lists are wrong for some instructions without being empty
@@ -93,7 +94,54 @@ struct RegisterEffects {
   bool known = false; // false: every register may be read and written
   Vec<Str> reads, writes;
 };
+// A64 pointer authentication, from the architecture and not from Capstone,
+// which has wrong lists for the 1716 forms, PACGA and LDRAA/LDRAB.
+inline std::optional<RegisterEffects> pointerAuthentication(const Ins &i) {
+  static const std::set<Str> link = {"paciasp", "pacibsp", "autiasp", "autibsp"},
+      linkZero = {"paciaz", "pacibz", "autiaz", "autibz", "xpaclri"},
+      fixed = {"pacia1716", "pacib1716", "autia1716", "autib1716"},
+      modifier = {"pacia", "pacib", "pacda", "pacdb", "autia", "autib", "autda", "autdb"},
+      zero = {"paciza", "pacizb", "pacdza", "pacdzb", "autiza", "autizb", "autdza", "autdzb",
+              "xpaci", "xpacd"};
+  const auto &m = i.mnemonic;
+  if (m == "bti") return RegisterEffects{true, {}, {}};
+  if (link.contains(m)) return RegisterEffects{true, {"x30", "sp"}, {"x30"}};
+  if (linkZero.contains(m)) return RegisterEffects{true, {"x30"}, {"x30"}};
+  if (fixed.contains(m)) return RegisterEffects{true, {"x17", "x16"}, {"x17"}};
+  const bool load = m == "ldraa" || m == "ldrab";
+  const size_t count = m == "pacga" ? 3 : modifier.contains(m) || load ? 2 : zero.contains(m) ? 1 : 0;
+  if (!count) return {};
+  Vec<Carrier> named;
+  Str word;
+  for (char c : i.operands.substr(0, i.operands.find('#')) + ",")
+    if (std::isalnum(static_cast<unsigned char>(c)))
+      word += c;
+    else if (!word.empty()) {
+      named.push_back(carrier(word, true));
+      word.clear();
+    }
+  if (named.size() != count || std::any_of(named.begin(), named.end(), [](const Carrier &c) {
+        return c.kind == Carrier::unknown; }))
+    return RegisterEffects{};
+  RegisterEffects out{true, {}, {}};
+  for (size_t k = m == "pacga" || load ? 1 : 0; k < count; k++)
+    if (named[k].kind == Carrier::value &&
+        std::find(out.reads.begin(), out.reads.end(), named[k].name) == out.reads.end())
+      out.reads.push_back(named[k].name);
+  if (named[0].kind == Carrier::value) out.writes.push_back(named[0].name);
+  if (load && i.operands.ends_with("!") && named[1].name != named[0].name)
+    out.writes.push_back(named[1].name);
+  return out;
+}
+// These authenticate an address. With FEAT_FPAC a mismatch traps.
+inline bool canFailAuthentication(const Str &m) {
+  return m.starts_with("aut") || m == "ldraa" || m == "ldrab" || m == "retaa" || m == "retab" ||
+         m.starts_with("braa") || m.starts_with("brab") || m.starts_with("blraa") ||
+         m.starts_with("blrab") || m == "eretaa" || m == "eretab";
+}
 inline RegisterEffects registerEffects(const Ins &i, bool arm) {
+  if (arm)
+    if (const auto special = pointerAuthentication(i)) return *special;
   if (!(arm ? armChecked : x86Checked).contains(i.mnemonic))
     return {};
   RegisterEffects out;
