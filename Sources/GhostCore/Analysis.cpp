@@ -165,7 +165,10 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
         (row.mnemonic == "jmp" || row.mnemonic == "b" || row.mnemonic == "br")
             ? "jump"
             : "conditional";
-  }
+  } else if (x86 && (row.mnemonic == "loop" || row.mnemonic == "loope" ||
+                     row.mnemonic == "loopne"))
+    // Capstone does not place these conditional branches in its jump group.
+    row.flow = "conditional";
   if ((arm || x86) &&
       (row.flow == "jump" || row.flow == "conditional" || row.flow == "call")) {
     if (arm) {
