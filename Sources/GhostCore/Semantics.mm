@@ -2874,6 +2874,86 @@ NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
                                        ", which does not return. Inferred from the import name.")}];
   return rows;
 }
+// A storage view with explicit gaps. Packed fields preserve unaligned offsets
+// without claiming the source object was packed or ended at the last access.
+static NSString *recordDeclaration(NSString *type, NSArray *fields) {
+  NSMutableString *out = [NSMutableString stringWithFormat:@"%@ {\n", type];
+  int64_t cursor = 0;
+  for (NSDictionary *field in fields) {
+    const auto offset = [field[@"offset"] longLongValue];
+    const auto bytes = [field[@"bytes"] unsignedIntValue];
+    if (offset > cursor)
+      [out appendFormat:@"    uint8_t gap_%llx[%lld];\n", (unsigned long long)cursor, offset - cursor];
+    if (bytes == 16)
+      [out appendFormat:@"    uint8_t %@[16];\n", field[@"name"]];
+    else
+      [out appendFormat:@"    uint%u_t %@;\n", bytes * 8, field[@"name"]];
+    cursor = offset + bytes;
+  }
+  [out appendString:@"} __attribute__((packed));"];
+  return out;
+}
+
+// Keep integer register positions even when a preceding argument is unused.
+// Implicit liveness at calls and exits is not a read by the function itself.
+static NSDictionary *inferSignature(const Program &q, const besteffort::Convention &abi,
+                                    NSArray *candidates, NSString *name) {
+  std::map<Str, std::set<U>> reads;
+  auto returnSites = array();
+  bool wroteResult = true;
+  for (size_t b = 0; b < q.blocks.size(); ++b) {
+    if (!q.dom.visited[b]) continue;
+    for (const auto &op : q.blocks[b].ops) {
+      if (op.code == "return") {
+        [returnSites addObject:addr(q.shownAt(op.address))];
+        const auto &args = q.uses.at(op.address);
+        if (args.empty() || args.front().starts_with("in_") ||
+            (q.index.contains(args.front()) && q.defs.at(q.index.at(args.front())).trust == trustUnverified))
+          wroteResult = false;
+        continue;
+      }
+      if (op.code.starts_with("leave.") || op.code == "unknown.clobber" || op.code == "unknown.call")
+        continue;
+      for (const auto &id : q.uses.at(op.address))
+        if (id.starts_with("in_") && q.read.contains(id))
+          reads[id.substr(3)].insert(q.shownAt(op.address));
+    }
+  }
+  std::map<Str, NSString *> pointers;
+  for (NSDictionary *candidate in candidates)
+    pointers[[candidate[@"register"] UTF8String]] = candidate[@"type"];
+  auto parameters = array(), parts = array();
+  bool contiguous = true;
+  for (size_t k = 0; k < abi.integers.size(); ++k) {
+    const auto &reg = abi.integers[k];
+    if (!reads.contains(reg) && !pointers.contains(reg)) continue;
+    if (parameters.count != k) contiguous = false;
+    auto sites = array();
+    for (U va : reads[reg]) [sites addObject:addr(va)];
+    NSString *type = pointers.contains(reg) ? [pointers.at(reg) stringByAppendingString:@" *"] : @"uint64_t";
+    NSString *arg = [NSString stringWithFormat:@"arg%zu", k];
+    [parameters addObject:@{@"argumentIndex": @(k), @"register": ns(reg), @"name": arg,
+                            @"type": type, @"readAt": sites}];
+    [parts addObject:[NSString stringWithFormat:@"%@%@%@", type, pointers.contains(reg) ? @"" : @" ", arg]];
+  }
+  const bool vectorInput = std::any_of(abi.vectors.begin(), abi.vectors.end(),
+                                      [&](const Str &v) { return reads.contains(v); });
+  id prototype = NSNull.null;
+  auto blockers = array();
+  if (!returnSites.count) [blockers addObject:@"No ordinary return was observed."];
+  else if (!wroteResult) [blockers addObject:@"The return register may be unchanged or unverified."];
+  if (!parameters.count) [blockers addObject:@"No integer register inputs were established."];
+  if (!contiguous) [blockers addObject:@"There are gaps in the observed argument registers."];
+  if (vectorInput) [blockers addObject:@"Vector register inputs require a richer signature."];
+  if (!blockers.count)
+    prototype = [NSString stringWithFormat:@"uint64_t %@(%@);", name, [parts componentsJoinedByString:@", "]];
+  return @{@"name": name, @"confidence": @"inferred", @"convention": ns(abi.name),
+           @"parameters": parameters, @"returnRegister": ns(abi.results.front()),
+           @"prototype": prototype, @"vectorInput": @(vectorInput),
+           @"returnSites": returnSites, @"blockers": blockers,
+           @"limitations": @[@"Integer widths and the return type are ABI carrier assumptions. Stack, hidden, unused and variadic arguments may be missing."]};
+}
+
 // Follow full-width copies and confirmed stack reloads to an entry argument.
 static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention &abi, FieldNames &names) {
   struct Field {
@@ -2921,6 +3001,7 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
       }
     }
   }
+  NSString *name = [NSString stringWithFormat:@"ghost_%llx", (unsigned long long)q.blocks.front().va];
   auto candidates = array();
   for (size_t k = 0; k < abi.integers.size(); ++k) {
     const auto &reg = abi.integers[k];
@@ -2946,10 +3027,13 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
                                @"bytes": item[@"bytes"], @"register": ns(reg)};
       for (const auto *use : field.uses) names.emplace(use, label);
     }
-    [candidates addObject:@{@"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
+    NSString *type = [NSString stringWithFormat:@"struct %@_arg%zu", name, k];
+    [candidates addObject:@{@"type": type, @"declaration": recordDeclaration(type, fields),
+                              @"minimumBytes": @(next), @"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
                               @"kind": @"pointer", @"fields": fields}];
   }
   return @{@"status": @"available", @"candidates": candidates,
+           @"signature": inferSignature(q, abi, candidates, name),
            @"limitations": @[@"Fixed offsets may refer to an array or buffer. Widths describe accesses, not declared types."]};
 }
 

@@ -1,0 +1,96 @@
+"""Compile inferred declarations and compare an inferred body with native C."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+CLI = os.environ.get("GHOST_TEST_CLI", Path(__file__).resolve().parents[1] / "dist/GhostCLI")
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    for arch in ("arm64", "x86_64"):
+        arm = arch == "arm64"
+        asm, obj = root / "test.s", root / "test.o"
+        asm.write_text((".p2align 2\n" if arm else ".intel_syntax noprefix\n") + f"""
+.globl _sparse, _gap, _idle, _vectors
+_sparse:
+ {"ldur x8,[x0,#1]" if arm else "mov rax,[rdi+1]"}
+ {"ldrh w0,[x0,#16]" if arm else "movzx eax,word ptr [rdi+16]"}
+ ret
+_gap:
+ {"add x0,x2,#1" if arm else "lea rax,[rdx+1]"}
+ ret
+_idle:
+ ret
+_vectors:
+ {"ldp q0,q1,[x0]" if arm else "movups xmm0,[rdi]"}
+ {"nop" if arm else "movups xmm1,[rdi+16]"}
+ ret
+""")
+        def run(*args):
+            subprocess.run(args, check=True)
+        def report(*args):
+            return json.loads(subprocess.check_output([CLI, obj, *args]))
+        def inspect(name):
+            address = next(f["address"] for f in report()["functions"] if f["name"].lstrip("_") == name)
+            return report("--types", address)
+        run("clang", "-arch", arch, "-c", asm, "-o", obj)
+        sparse = inspect("sparse")
+        layout, = sparse["candidates"]
+        assert layout["minimumBytes"] == 18
+        signature = inspect("gap")["signature"]
+        assert [p["argumentIndex"] for p in signature["parameters"]] == [2], signature
+        assert signature["prototype"] is None and signature["blockers"]
+        idle = inspect("idle")["signature"]
+        assert not idle["parameters"] and idle["prototype"] is None
+        vector, = inspect("vectors")["candidates"]
+        assert "uint8_t field_0[16]" in vector["declaration"]
+
+        src = root / "update.c"
+        src.write_text("""
+struct record { unsigned id; unsigned long count; unsigned short tag; };
+unsigned long update(unsigned long input, struct record *p) {
+    p->id = input;
+    return p->count + p->tag;
+}
+""")
+        run("clang", "-arch", arch, "-O2", "-c", src, "-o", obj)
+        info = inspect("update")
+        record, = info["candidates"]
+        signature = info["signature"]
+        value, ptr = signature["parameters"]
+        assert value["type"] == "uint64_t" and ptr["type"] == record["type"] + " *"
+        assert signature["returnRegister"] == ("x0" if arm else "rax")
+        assert signature["confidence"] == "inferred" and signature["prototype"].endswith(";")
+        assert not signature["blockers"] and len(signature["returnSites"]) == 1
+        assert value["readAt"] and ptr["readAt"]
+        code = ["#include <stdint.h>", "#include <stddef.h>"]
+        # Separate translation units may both have a function at address zero.
+        for layout in (sparse["candidates"][0], vector):
+            test = root / "layout.c"
+            test.write_text("\n".join(code + [layout["declaration"]] + [
+                f'_Static_assert(offsetof({layout["type"]}, {f["name"]}) == {f["offset"]}, "offset");'
+                for f in layout["fields"]]))
+            run("clang", "-arch", arch, "-fsyntax-only", test)
+        code += [record["declaration"], signature["prototype"][:-1] + " {",
+                 "uint64_t frame[16], in_rsp=(uintptr_t)(frame+8), in_rbp=0;",
+                 "uint64_t in_x0=arg0, in_rdi=arg0, in_x1=(uintptr_t)arg1, in_rsi=(uintptr_t)arg1;"]
+        code += [l["text"] for l in info["bestEffort"]["lines"]]
+        code.append("}")
+        code.append("""
+struct record { unsigned id; unsigned long count; unsigned short tag; };
+extern unsigned long update(unsigned long, struct record *);
+int main(void) {
+    for (unsigned long i=0; i<1024; i++) {
+        struct record a = {0, i*0x9e3779b97f4a7c15UL, (unsigned short)(i*311)};
+        TYPE b = {.field_0=0, .field_8=a.count, .field_10=a.tag};
+        if (update(i, &a) != NAME(i, &b)) return 1;
+        if (a.id != b.field_0 || a.count != b.field_8 || a.tag != b.field_10) return 2;
+    }
+}
+""".replace("TYPE", record["type"]).replace("NAME", signature["name"]))
+        test, exe = root / "body.c", root / "body"
+        test.write_text("\n".join(code))
+        run("clang", "-arch", arch, "-O1", test, obj, "-o", exe)
+        run(exe)
+        print(arch, "PASS inferred declarations, signature gaps and 1024 native comparisons")
