@@ -17,6 +17,9 @@ char *ghost_analyze_best_effort(const uint8_t *bytes,size_t size,const char *mod
 /* The best-effort body of the function that starts at address, equal to the one
    in the full report. */
 char *ghost_best_effort_function(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit,uint64_t address);
+/* The document that ghost_best_effort_function returned, with a shorter form of
+   its lines in bestEffort.readable. Nothing else in it changes. */
+char *ghost_readable_function(const char *document);
 void ghost_free(char *document);
 #ifdef __cplusplus
 }

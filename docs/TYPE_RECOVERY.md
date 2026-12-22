@@ -32,3 +32,14 @@ dist/GhostCLI sample --types 0x100001000 |
 For example, `*(uint64_t *)(x0 + 16) = x1;` may appear as `arg0->field_10 = x1;`. The name refers to the entry argument even if the access uses a copy of that pointer. The field object gives the original register, offset and width. The original row retains its own confidence and address. The replacement is labeled inferred or, if its source was unverified, unverified. Two accesses from a paired instruction can have the same address.
 
 Scalar fields represent unsigned storage of the indicated width. Signed loads explicitly cast the field before extending it. Full vector transfers retain their memcpy form to avoid introducing alignment assumptions. The field syntax is pseudocode and requires a matching declaration to compile.
+
+## Combined readable preview
+
+On the integration/typed-readable branch, the CLI also runs the readable pass on the field view. Use this command to print the result.
+
+```sh
+dist/GhostCLI sample --types 0x100001000 |
+  jq -r '.bestEffort.readable.lines[].text'
+```
+
+Follow a readable line's zero-based `from` indices into `bestEffort.lines`. A field line there carries its original instruction and text in `original`. The separate `--readable` option still starts from ordinary best-effort output. This preview uses the committed milestone 1 readable pass.

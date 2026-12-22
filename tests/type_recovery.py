@@ -46,6 +46,14 @@ with tempfile.TemporaryDirectory() as tmp:
         def fields(name):
             body = report("--types", funcs[name]["address"])["bestEffort"]
             assert body["status"] == "available"
+            readable = body["readable"]
+            assert readable["status"] == "available"
+            for i, src in enumerate(body["lines"]):
+                if "field" not in src:
+                    continue
+                shown, = [l for l in readable["lines"] if i in l["from"]]
+                assert src["field"]["expression"] in shown["text"]
+                assert shown["confidence"] == src["confidence"]
             changed = [l for l in body["lines"] if "original" in l]
             for line in changed:
                 assert line["confidence"] in ("inferred", "unverified")
@@ -99,7 +107,7 @@ unsigned long update(unsigned value, struct record *p) {
         # declared layout. Check both the return and every member after a store.
         view = report("--types", funcs["update"]["address"])["bestEffort"]
         assert len([l for l in view["lines"] if "field" in l]) == 3
-        body = "\n".join(l["text"] for l in view["lines"])
+        body = "\n".join(l["text"] for l in view["readable"]["lines"])
         check = root / "check.c"
         check.write_text(source.read_text().split("unsigned long update")[0] + """
 #include <stdint.h>
