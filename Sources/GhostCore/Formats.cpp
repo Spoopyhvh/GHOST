@@ -27,6 +27,7 @@ static void macho(Image &m) {
   r.range(32, length);
   require(count <= 65536, "load command count limit");
   U off = 32, sym = 0, entryOff = 0, starts = 0, indirect = 0, indirectCount = 0;
+  U tables = 0, tablesSize = 0;
   m.relocatable = n(12) == MH_OBJECT;
   struct Pointers { U va, size, first, step; bool stubs; };
   Vec<Pointers> pointers;
@@ -93,6 +94,9 @@ static void macho(Image &m) {
       if (c.num(68,4) || c.num(76,4)) linked = false;
       indirect = c.num(56, 4);
       indirectCount = c.num(60, 4);
+    } else if (cmd == LC_DATA_IN_CODE) {
+      tables = c.num(8, 4);
+      tablesSize = c.num(12, 4);
     } else if (cmd == LC_UUID) {
       const char *digits = "0123456789abcdef";
       auto bytes = c.range(8, 16);
@@ -189,6 +193,22 @@ static void macho(Image &m) {
           if (auto name = import(n(indirect + 4 * (s.first + i))); !name.empty())
             (s.stubs ? m.importStubs : m.importSlots)[s.va + i * s.step] = name;
   }
+  // File offset, length, kind. An entry outside a code section, or overlapping
+  // another one, is ignored. Object files use other offsets.
+  if (!m.relocatable && tablesSize <= r.data.size() && tables <= r.data.size() - tablesSize)
+    for (U at = tables; at + 8 <= tables + tablesSize && m.dataInCode.size() < 100000; at += 8) {
+      const U from = n(at), bytes = r.num(at + 4, 2), step = m.arch == "arm64" ? 4 : 1;
+      for (const auto &s : m.sections)
+        if (s.exec && bytes && from >= s.offset && from - s.offset < s.fileSize &&
+            bytes <= s.fileSize - (from - s.offset) && (from - s.offset) % step == 0 && bytes % step == 0) {
+          const U va = s.va + (from - s.offset);
+          const auto next = m.dataInCode.lower_bound(va);
+          if ((next == m.dataInCode.end() || next->first >= va + bytes) &&
+              (next == m.dataInCode.begin() || std::prev(next)->second <= va))
+            m.dataInCode.emplace(va, va + bytes);
+          break;
+        }
+    }
   if (starts) {
     auto data = r.range(n(starts + 8), n(starts + 12));
     U va = m.base, delta = 0;

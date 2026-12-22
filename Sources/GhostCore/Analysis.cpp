@@ -398,6 +398,22 @@ Analysis analyze(const Image &m, unsigned limit) {
     };
     while (left && a.ins.size() < limit) {
       U off = m.sliceOffset + s.offset + (s.fileSize - left);
+      // The linker recorded these bytes as data, usually a jump table.
+      if (auto data = m.dataInCode.upper_bound(va); data != m.dataInCode.begin() && (--data)->second > va) {
+        trailingZero.reset();
+        const size_t size = std::min<U>({4, data->second - va, left});
+        Str hex;
+        for (size_t i = 0; i < size; i++) {
+          hex += "0123456789abcdef"[p[i] >> 4];
+          hex += "0123456789abcdef"[p[i] & 15];
+        }
+        a.ins.push_back({va, off, unsigned(size), hex, ".unknown", "", "unknown"});
+        va += size;
+        p += size;
+        left -= size;
+        resume();
+        continue;
+      }
       if ((!trailingZero || va != *trailingZero) &&
           cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
         auto row = normalize(d, *raw, m, off);

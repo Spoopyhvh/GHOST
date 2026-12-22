@@ -92,6 +92,7 @@ struct Image {
   std::map<U, Str> starts;
   bool relocatable = false;
   Vec<UnwindRange> unwind; // sorted by start
+  std::map<U, U> dataInCode; // data inside code sections: start, end
   // Exact import names by stub address, by pointer slot, and by the address
   // of the relocated field in an object file.
   std::map<U, Str> importStubs, importSlots, importCalls;
