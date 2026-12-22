@@ -19,3 +19,16 @@ The analysis follows reachable, typed memory operations to the argument value at
 A buffer or array can look like a record. Access width can also reflect compiler optimizations. All candidates are inferred. The report does not alter standard decompilation or participate in execution, proofs or signatures.
 
 Run `python3 tests/type_recovery.py` with GHOST_TEST_CLI set to the built CLI. The fixtures cover both architectures and compare recovered offsets against a compiled C record with static layout assertions.
+
+## Reading field expressions
+
+The same request includes the function's pseudocode in `bestEffort.lines`. To print only inferred accesses with their evidence, run
+
+```sh
+dist/GhostCLI sample --types 0x100001000 |
+  jq -r '.bestEffort.lines[] | select(.field) | [.address, .original.text, .text] | @tsv'
+```
+
+For example, `*(uint64_t *)(x0 + 16) = x1;` may appear as `arg0->field_10 = x1;`. The name refers to the entry argument even if the access uses a copy of that pointer. The field object gives the original register, offset and width. The original row retains its own confidence and address. The replacement is labeled inferred or, if its source was unverified, unverified. Two accesses from a paired instruction can have the same address.
+
+Scalar fields represent unsigned storage of the indicated width. Signed loads explicitly cast the field before extending it. Full vector transfers retain their memcpy form to avoid introducing alignment assumptions. The field syntax is pseudocode and requires a matching declaration to compile.

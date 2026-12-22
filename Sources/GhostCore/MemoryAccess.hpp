@@ -50,13 +50,15 @@ struct Access {
     return text;
   }
   // One C statement. Use memcpy for full vectors, including unaligned addresses.
-  Str text() const {
+  Str text(const Str &member = {}) const {
     if (bytes == 16) {
       const Str ptr = "(void *)(" + addressText() + ")";
       return "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) + ", 16);";
     }
     const Str bits = std::to_string(8 * bytes);
-    const Str place = "*(" + Str(sign ? "" : "u") + "int" + bits + "_t *)(" + addressText() + ")";
+    const Str type = Str(sign ? "" : "u") + "int" + bits + "_t";
+    const Str place = member.empty() ? "*(" + type + " *)(" + addressText() + ")"
+        : sign ? "(" + type + ")" + member : member;
     if (store) {
       if (value[0] == '#') {
         const U n = std::stoull(value.substr(1)), mask = bytes == 8 ? ~U{0} : (U{1} << (8 * bytes)) - 1;

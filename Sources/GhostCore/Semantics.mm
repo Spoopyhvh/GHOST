@@ -751,12 +751,16 @@ struct Program {
     }
   }
 };
+// A pair instruction can have two different fields at the same address.
+// Access objects remain stable from layout inference through printing.
+using FieldNames = std::map<const besteffort::Access *, NSDictionary *>;
 struct Printer {
   const Program &p;
   NSMutableArray *lines = array();
   Set emitted;
   std::set<U> shown; // Best effort: instructions with their own line.
   int indent = 0;
+  FieldNames fields;
   // Why a best-effort line is unverified: its own operation, or the nearest
   // unknown value that it depends on. `from` is the value the line shows.
   Str why(U va, const Str &ir, const Str &from) const {
@@ -961,6 +965,15 @@ struct Printer {
         text += " at " + Str([addr(p.shownAt(loaded->storedAt)) UTF8String]) + (loaded->inferred ? ", inferred */" : " */");
       }
       line(op.address, text, access.store ? "memory.store" : "memory.load", trust, from);
+      if (const auto it = fields.find(&access); it != fields.end()) {
+        NSDictionary *original = lines.lastObject;
+        NSMutableDictionary *row = [original mutableCopy];
+        row[@"original"] = original;
+        row[@"field"] = it->second;
+        row[@"text"] = ns(Str(indent * 2, ' ') + access.text([it->second[@"expression"] UTF8String]));
+        if (trust != trustUnverified) row[@"confidence"] = @"inferred";
+        lines[lines.count - 1] = row;
+      }
       const auto slot = access.store ? p.storeSlots.find(op.address) : p.storeSlots.end();
       const std::optional<int64_t> at = loaded ? loaded->slot
           : slot != p.storeSlots.end() && slot->second ? std::optional(*slot->second + access.at.offset) : std::nullopt;
@@ -2861,20 +2874,12 @@ NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
                                        ", which does not return. Inferred from the import name.")}];
   return rows;
 }
-// Trace address bases through full-width copies and confirmed stack reloads.
-// Other loads, arithmetic,
-// call clobbers and joins cannot establish an entry argument's identity.
-static NSDictionary *inferLayouts(Program &q, const Image &m, const Ins *first,
-                                  const Ins *end, bool arm) {
-  const auto abi = besteffort::callingConvention(m.arch, m.format);
-  if (!abi.known()) return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
-  lowerForBestEffort(q, m, first, end, arm, abi);
-  q.dataflow();
-  trackStack(q, m, arm);
-  trackMemory(q, arm, abi);
+// Follow full-width copies and confirmed stack reloads to an entry argument.
+static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention &abi, FieldNames &names) {
   struct Field {
     unsigned bytes;
     NSMutableArray *evidence;
+    Vec<const besteffort::Access *> uses;
   };
   std::map<Str, std::map<int64_t, Field>> layouts;
   Names ambiguous;
@@ -2910,6 +2915,7 @@ static NSDictionary *inferLayouts(Program &q, const Image &m, const Ins *first,
         auto &field = layouts[reg][at.offset];
         if (!field.evidence) field = {access.bytes, array()};
         if (field.bytes != access.bytes) ambiguous.insert(reg);
+        field.uses.push_back(&access);
         [field.evidence addObject:@{@"address": addr(q.shownAt(op.address)),
                                     @"access": access.store ? @"write" : @"read"}];
       }
@@ -2930,8 +2936,17 @@ static NSDictionary *inferLayouts(Program &q, const Image &m, const Ins *first,
                           @"expression": [NSString stringWithFormat:@"arg%zu->%@", k, name],
                           @"evidence": field.evidence}];
     }
-    if (fields.count == layout.size())
-      [candidates addObject:@{@"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
+    if (fields.count != layout.size()) continue;
+    for (NSDictionary *item in fields) {
+      const auto &field = layout.at([item[@"offset"] longLongValue]);
+      // Keep unaligned vector transfers as memcpy. Only scalar lvalues can
+      // be replaced without changing the transfer or alignment assumptions.
+      if (field.bytes > 8) continue;
+      NSDictionary *label = @{@"expression": item[@"expression"], @"offset": item[@"offset"],
+                               @"bytes": item[@"bytes"], @"register": ns(reg)};
+      for (const auto *use : field.uses) names.emplace(use, label);
+    }
+    [candidates addObject:@{@"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
                               @"kind": @"pointer", @"fields": fields}];
   }
   return @{@"status": @"available", @"candidates": candidates,
@@ -2939,7 +2954,7 @@ static NSDictionary *inferLayouts(Program &q, const Image &m, const Ins *first,
 }
 
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const Ins *end, bool arm,
-                             const besteffort::Convention &abi) {
+                             const besteffort::Convention &abi, bool typesOnly) {
   const int n = q.blocks.size();
   lowerForBestEffort(q, m, first, end, arm, abi);
   q.dataflow();
@@ -2947,6 +2962,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
   trackMemory(q, arm, abi);
   describeCalls(q, abi);
   Printer printer{q};
+  NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;
   Set reachable = q.dom.visited;
   reachable.reset(n);
   const bool structured = printer.region(0, n) && printer.emitted == reachable;
@@ -3018,7 +3034,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
                    (q.inputs.contains(r) ? " = in_" + r : "") + ";", "variable");
     }
   [printer.lines addObjectsFromArray:body];
-  return @{
+  NSDictionary *result = @{
     @"status" : @"available",
     @"style" : structured ? @"structured" : @"labels",
     @"convention" : abi.known() ? ns(abi.name) : @"unknown",
@@ -3034,6 +3050,10 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
       @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Unchanged vector registers and special conventions are not described."
     ]
   };
+  if (!layouts) return result;
+  NSMutableDictionary *report = [layouts mutableCopy];
+  report[@"bestEffort"] = result;
+  return report;
 }
 } // namespace
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
@@ -3366,9 +3386,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       copy.fall = block.fall;
       q.blocks.push_back(std::move(copy));
     }
-    if (typesOnly) return inferLayouts(q, m, &*first, &*first + (end - first), arm);
-    bestEffort = bestEffortBody(q, m, &*first, &*first + (end - first), arm,
-                                besteffort::callingConvention(m.arch, m.format));
+    const auto abi = besteffort::callingConvention(m.arch, m.format);
+    if (typesOnly && !abi.known())
+      return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
+    bestEffort = bestEffortBody(q, m, &*first, &*first + (end - first), arm, abi, typesOnly);
+    if (typesOnly) return bestEffort;
   }
   id digest = NSNull.null;
   if (p.complete) {
