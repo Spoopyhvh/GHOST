@@ -513,6 +513,10 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
     return {};
   }
   // x86. The first operand is both a source and the destination.
+  if (m == "cwde") {
+    const auto value = from.read("ax");
+    return value && write("eax", extend(*value, 32)) ? finish() : Vec<Op>{};
+  }
   const unsigned bits = registerBits(0);
   if (!bits || bits > 64) return {};
   auto same = [&](size_t k) -> std::optional<Exact> {
@@ -525,6 +529,15 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
     const auto test = when(m.substr(3));
     return test && write(parts[0], resize(*test, 8)) ? finish() : Vec<Op>{};
   }
+  if (m == "mov" && parts.size() == 2) {
+    const auto value = same(1);
+    return value && write(parts[0], *value) ? finish() : Vec<Op>{};
+  }
+  if ((m == "movzx" || m == "movsx" || m == "movsxd") && parts.size() == 2) {
+    const auto value = from.read(parts[1]);
+    if (!value || value->bits > bits) return {};
+    return write(parts[0], m == "movzx" ? resize(*value, bits) : extend(*value, bits)) ? finish() : Vec<Op>{};
+  }
   if (m.starts_with("cmov") && parts.size() == 2) {
     const auto value = same(1), old = same(0);
     if (!value || !old) return {};
@@ -534,6 +547,7 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
   const auto l = same(0);
   if (!l || isNumber(*l)) return {};
   if (parts.size() == 1) {
+    if (m == "not") return write(parts[0], invert(*l)) ? finish() : Vec<Op>{};
     if (m == "neg") {
       compare(Flags::subtract, number(0, bits), *l);
       return write(parts[0], sub(number(0, bits), *l)) ? finish() : Vec<Op>{};
@@ -616,6 +630,16 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
     if (m == "cmp") compare(Flags::subtract, *l, *r);
     else compare(Flags::x86Logic, parts[0] == parts[1] ? *l : both(*l, *r), number(0, bits));
     return finish();
+  }
+  if (m == "add" || m == "sub") {
+    compare(m == "add" ? Flags::add : Flags::subtract, *l, *r);
+    return write(parts[0], m == "add" ? add(*l, *r) : sub(*l, *r)) ? finish() : Vec<Op>{};
+  }
+  if (m == "and" || m == "or" || m == "xor") {
+    const auto out = m == "and" ? both(*l, *r) : m == "or" ? either(*l, *r)
+        : parts[0] == parts[1] ? number(0, bits) : differ(*l, *r);
+    compare(Flags::x86Logic, out, number(0, bits));
+    return write(parts[0], out) ? finish() : Vec<Op>{};
   }
   return {};
 }

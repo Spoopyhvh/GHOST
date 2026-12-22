@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = os.environ.get("GHOST_TEST_CLI", ROOT / "dist/GhostCLI")
 # Cases whose instructions are not modeled yet.
 NOT_YET = "|".join((
-    r"(mov|add|sub|and|or|xor)(8|16)(_|$)|not|mov[sz]xd?\d|high_|cwde|merge_width_(e|ne|b|ae|be|a|l|ge|le|g|s|ns)$",
     r"(adc|sbb|adcs|sbcs|ngc|ngcs|bts|btr|btc)\d|wide_|.*_adc$",
     r"m_",
 ))
