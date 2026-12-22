@@ -9,6 +9,9 @@ extern "C" {
 char *ghost_analyze(const uint8_t *bytes, size_t size, const char *mode,
                     unsigned slice);
 char *ghost_analyze_with_limit(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
+/* Same report without semantic.bestEffort. Proof capture uses this: it checks
+   modeled evidence only and has a short time limit. */
+char *ghost_analyze_evidence(const uint8_t *bytes,size_t size,const char *mode,unsigned slice,unsigned limit);
 void ghost_free(char *document);
 #ifdef __cplusplus
 }

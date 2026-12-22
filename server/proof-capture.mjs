@@ -26,7 +26,9 @@ export function reanalyzeCapture(db,id,report,timeout=30000) {
   const prefix = mode + "|" + sliceKey + "|" + (budget === 32768 ? "" : "budget=" + budget + "|");
   if (id !== createHash("sha256").update(prefix).update(source).digest("hex"))
     throw Error("Native proof profile does not match the saved capture identity.");
-  const check = spawnSync(cli, ["-", mode, String(slice), String(budget)], {
+  // Best-effort output is never evidence. Leaving it out also keeps this
+  // re-lift inside its time limit.
+  const check = spawnSync(cli, ["-", mode, String(slice), String(budget), "--evidence-only"], {
     input: source, timeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024,
   });
   if (check.error || check.status !== 0)

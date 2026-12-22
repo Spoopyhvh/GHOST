@@ -291,7 +291,8 @@ static char *encodeReport(NSDictionary *report) {
   return SnapshotJSON::encode(report);
 }
 static NSDictionary *snapshot(const Image &m, const Analysis &a,
-                              unsigned budget, const char *mode, unsigned slice) {
+                              unsigned budget, const char *mode, unsigned slice,
+                              bool includeBestEffort) {
   auto sections = list(), symbols = list(), ins = list(), functions = list(),
        strings = list(), libs = list(), archs = list(), refs = list();
   std::map<U, const Ins *> byEnd;
@@ -586,7 +587,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     NSMutableString *hash = [NSMutableString string];
     for (auto b : digest)
       [hash appendFormat:@"%02x", b];
-    auto semantic = scalarModel ? functionSemantics(m, a, f, successors) : @{
+    auto semantic = scalarModel ? functionSemantics(m, a, f, successors, includeBestEffort) : @{
       @"status" : @"unsupported",
       @"limitations" : @[
         @"This architecture currently supports disassembly without a scalar lift."
@@ -850,9 +851,8 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     @"xrefs" : refs
   };
 }
-extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
-                                          const char *mode, unsigned slice,
-                                          unsigned limit) {
+static char *analyzeBytes(const uint8_t *bytes, size_t size, const char *mode,
+                          unsigned slice, unsigned limit, bool includeBestEffort) {
   @autoreleasepool {
     NSDictionary *result;
     try {
@@ -861,12 +861,23 @@ extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
       auto image = parse({{bytes, size}}, mode ? mode : "auto", slice);
       require(limit > 0 && limit <= 65536,
               "instruction budget must be between 1 and 65536");
-      result = snapshot(image, analyze(image, limit), limit, mode ? mode : "auto", slice);
+      result = snapshot(image, analyze(image, limit), limit, mode ? mode : "auto", slice,
+                        includeBestEffort);
     } catch (const std::exception &e) {
       result = @{@"error" : str(e.what())};
     }
     return encodeReport(result);
   }
+}
+extern "C" char *ghost_analyze_with_limit(const uint8_t *bytes, size_t size,
+                                          const char *mode, unsigned slice,
+                                          unsigned limit) {
+  return analyzeBytes(bytes, size, mode, slice, limit, true);
+}
+extern "C" char *ghost_analyze_evidence(const uint8_t *bytes, size_t size,
+                                        const char *mode, unsigned slice,
+                                        unsigned limit) {
+  return analyzeBytes(bytes, size, mode, slice, limit, false);
 }
 void ghost_free(char *p) { free(p); }
 

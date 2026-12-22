@@ -1186,6 +1186,7 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
+                                bool includeBestEffort,
                                 NSDictionary *__strong &bestEffort) {
   auto first = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                 [](auto &i, U v) { return i.va < v; });
@@ -1495,7 +1496,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       @"reachable" : @(p.dom.visited.test(i))
     }];
   }
-  if (!p.complete && (arm || m.arch == "x86_64")) {
+  if (includeBestEffort && !p.complete && (arm || m.arch == "x86_64")) {
     Program q;
     q.succ = p.succ;
     q.pred = p.pred;
@@ -1587,10 +1588,12 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
 }
 NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
-                                const std::map<U, Vec<U>> &successors) {
+                                const std::map<U, Vec<U>> &successors,
+                                bool includeBestEffort) {
   NSDictionary *bestEffort = nil;
-  NSDictionary *result = modeledSemantics(m, a, f, successors, bestEffort);
-  if ([result[@"status"] isEqual:@"modeled"])
+  NSDictionary *result = modeledSemantics(m, a, f, successors,
+                                          includeBestEffort, bestEffort);
+  if (!includeBestEffort || [result[@"status"] isEqual:@"modeled"])
     return result;
   if (!bestEffort) {
     const bool supported = m.arch == "arm64" || m.arch == "x86_64";
