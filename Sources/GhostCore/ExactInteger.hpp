@@ -134,6 +134,7 @@ struct FlagValues {
   std::array<std::optional<Exact>, 4> value; // carry, zero, sign, overflow
   unsigned keeps = 0;                        // flags left as they were
   std::optional<Exact> unchangedIf;          // a shift by zero changes nothing
+  std::optional<unsigned> otherwise;         // CCMP: these flags when its condition is false
   unsigned defined() const {
     unsigned mask = 0;
     for (unsigned k = 0; k < 4; k++)
@@ -290,6 +291,8 @@ inline Effect packFlags(FlagValues f, unsigned wanted, bool arm) {
       all = either(all, shift(Exact::shl, resize(*f.value[k], 64), flagPlace(k, arm)));
   if (const unsigned keep = f.keeps & wanted)
     all = either(all, both(from.variable("flags"), number(flagMask(keep, arm), 64)));
+  if (f.otherwise)
+    all = choose({Exact::condition, 1}, all, number(*f.otherwise & flagMask(wanted, arm), 64));
   if (f.unchangedIf) all = choose(*f.unchangedIf, from.variable("flags"), all);
   if (from.args.empty()) return {"flags", "copy", {"#" + std::to_string(evaluate(all, {}).value_or(0))}, 64};
   return {"flags", "integer-flags", from.args, 64, std::make_shared<Exact>(all)};
@@ -510,6 +513,17 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
           : m.ends_with("inv") ? invert(*b) : sub(number(0, bits), *b);
       return write(parts[0], one ? choose(*test, changed, *a) : choose(*test, *a, changed)) ? finish() : Vec<Op>{};
     }
+    if ((m == "ccmp" || m == "ccmn") && parts.size() == 4) {
+      const auto l = same(0), r = imm(1) ? std::optional(number(U(*imm(1)), bits)) : same(1);
+      const auto other = imm(2);
+      if (!l || !r || !other || *other < 0 || *other > 15) return {};
+      if (!when(parts[3])) return {};
+      op.flagsClobbered = true;
+      op.flagValues = std::make_shared<FlagValues>();
+      op.flagValues->value = compareFlags(m == "ccmp" ? Flags::subtract : Flags::add, *l, *r, true);
+      op.flagValues->otherwise = unsigned(*other);
+      return finish();
+    }
     const bool withCarry = m == "adc" || m == "adcs" || m == "sbc" || m == "sbcs" || m == "ngc" || m == "ngcs";
     if (withCarry && i.size >= 2) {
       const bool unary = m.starts_with("ngc"), adds = m.starts_with("adc");
@@ -653,13 +667,14 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
   if (parts.size() != 2) return {};
   const auto r = same(1);
   if (!r) return {};
-  if ((m == "bts" || m == "btr" || m == "btc") && bits > 8) {
+  if ((m == "bt" || m == "bts" || m == "btr" || m == "btc") && bits > 8) {
     const auto at = both(*r, number(bits - 1, bits));
     const auto mask = shift(N::shl, number(1, bits), at);
     op.flagsClobbered = true;
     op.flagValues = std::make_shared<FlagValues>();
     op.flagValues->value[0] = resize(both(shift(N::shr, *l, at), number(1, bits)), 1);
     op.flagValues->keeps = flagZero; // sign and overflow are undefined
+    if (m == "bt") return finish();
     const auto out = m == "bts" ? either(*l, mask) : m == "btr" ? both(*l, invert(mask)) : differ(*l, mask);
     return write(parts[0], out) ? finish() : Vec<Op>{};
   }

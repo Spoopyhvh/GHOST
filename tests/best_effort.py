@@ -72,7 +72,7 @@ _unused: mov w9,#41
  mov w0,#0
  ret
 _flags_unknown: cmp w0,#1
- ccmp w1,#5,#0,ne
+ fcmp d0,d1
  b.eq 1f
  mov w0,#2
  ret
@@ -171,7 +171,7 @@ _unused: mov r9d,41
  mov eax,0
  ret
 _flags_unknown: cmp edi,1
- bt esi,3
+ ucomisd xmm0,xmm1
  jb 1f
  mov eax,2
  ret

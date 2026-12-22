@@ -1786,6 +1786,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       swap(op.args);
       for (auto &effect : op.exact)
         swap(effect.args);
+      if (op.conditional && op.flagValues)
+        swap(op.flagValues->args);
     });
   }
   // Print `flags` as a value when something reads its bits.

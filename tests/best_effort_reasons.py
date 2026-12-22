@@ -29,7 +29,7 @@ ARM = {
         (1, "__trap", "Execution stops here. What the system does next is unknown.")]),
 }
 X86 = {
-    "flags": ("cmpb $3,%dil\n jne 1f\n movl $1,%eax\n retq\n1: movl $2,%eax\n retq", [
+    "flags": ("ucomisd %xmm1,%xmm0\n jne 1f\n movl $1,%eax\n retq\n1: movl $2,%eax\n retq", [
         (1, "if (", "Depends on|GHOST does not model this condition exactly.")]),
     "call": ("callq _ext\n addq $1,%rax\n retq", [
         (1, "rax = rax + 1", "Depends on rax, which the call at {0} may change.")]),

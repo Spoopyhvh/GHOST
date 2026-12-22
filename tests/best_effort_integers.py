@@ -69,6 +69,10 @@ def arm():
         for m in ("adds", "subs", "ands", "bics"):
             sets[f"{m}{bits}"] = f"{m} {c},{a},{b}"
             sets[f"{m}{bits}_over"] = f"{m} {a},{a},{b},lsl #1"
+        for n, (m, second) in enumerate((("ccmp", b), ("ccmn", b), ("ccmp", "#7"), ("ccmn", "#31"))):
+            for flags, first in ((0, "ne"), (4, "eq"), (2, "hi"), (9, "lt"), (15, "mi")):
+                sets[f"{m}{bits}_{n}_{flags}"] = f"cmp {c},{r}3\n {m} {a},{second},#{flags},{first}"
+        sets[f"ccmp{bits}_twice"] = f"cmp {a},#0\n ccmp {b},#0,#4,ne\n ccmp {c},{a},#8,ge"
         sets[f"negs{bits}"] = f"negs {c},{b}"
         for m in ("adcs", "sbcs"):
             sets[f"{m}{bits}"] = f"cmp x2,x3\n {m} {a},{a},{b}"
@@ -133,7 +137,7 @@ def x86():
                 sets[f"{m}{bits}_cl"] = f"{start}cmp rsi,rdx\n {m} {a},{b},cl", no_overflow
                 memory[f"{m}{bits}_to"] = f"{m} {SIZE[bits]} ptr [rdi+8],{c},7"
         if bits > 8:
-            for m in ("bts", "btr", "btc"):
+            for m in ("bt", "bts", "btr", "btc"):
                 sets[f"{m}{bits}"] = f"{start}cmp rsi,rdx\n {m} {a},{b}", ["e", "ne", "b", "ae", "be", "a"]
                 sets[f"{m}{bits}_number"] = f"{start}{m} {a},{bits - 2}", ["b", "ae"]
             for cc in every:
