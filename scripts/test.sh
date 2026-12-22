@@ -10,6 +10,7 @@ python3 tests/titan_x86_movzx.py
 python3 tests/titan_padding_discovery.py
 python3 tests/best_effort_registers.py
 python3 tests/best_effort.py
+python3 tests/best_effort_calls.py
 python3 tests/best_effort_cap.py
 node tests/best_effort_proof.mjs
 node tests/titan_types.mjs

@@ -1,4 +1,5 @@
 """The 64 MiB report cap drops whole best-effort bodies, deterministically."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -22,8 +23,9 @@ with tempfile.TemporaryDirectory(prefix="ghost-cap-") as temp:
                     (middle + " add r9,r10\n") * (200 if n % 4 != 3 else 40) + " mov rax,r9\n ret\n")
     source.write_text(".intel_syntax noprefix\n" + "".join(body))
     subprocess.run(["clang", "-arch", "x86_64", "-c", source, "-o", obj], check=True, timeout=60)
-    runs = [subprocess.run([CLI, obj, "auto", "0", "65536"], check=True, capture_output=True, timeout=60).stdout
-            for _ in range(2)]
+    with ThreadPoolExecutor(2) as pool:
+        runs = list(pool.map(lambda _: subprocess.run([CLI, obj, "auto", "0", "65536"], check=True,
+                                                      capture_output=True, timeout=60).stdout, range(2)))
 
 assert runs[0] == runs[1], "the cap must choose the same bodies on every run"
 assert len(runs[0]) <= LIMIT, len(runs[0])
@@ -39,7 +41,7 @@ for f in json.loads(runs[0])["functions"]:
         texts = [line["text"] for line in b["lines"]]
         # Whole bodies only: every unsupported instruction and the return.
         opaque = sum(row["op"] == "opaque" for row in s["ir"])
-        assert sum("__bswap(" in t for t in texts) == opaque and texts[-1] == "return rax;", f["name"]
+        assert sum("__bswap64(r9);" in t for t in texts) == opaque and texts[-1] == "return rax;", f["name"]
         kept.append(f["name"])
     else:
         assert set(b) == {"status", "reason"} and "64 MiB" in b["reason"], b

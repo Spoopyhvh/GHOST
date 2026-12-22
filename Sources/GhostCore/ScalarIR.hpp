@@ -33,6 +33,9 @@ struct Op {
   bool observed = false;     // always live and always printed
   bool definesFlags = false; // also produces the raw architectural flags
   Vec<Str> unknownWrites;    // each receives a new unknown SSA value
+  Vec<Str> keptWrites;       // a call keeps these if it follows the convention
+  Vec<Str> lowWrites;        // a call keeps only the low part of these
+  Vec<Str> targetReads;      // registers that hold an indirect call target
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express
 };
@@ -522,6 +525,10 @@ inline Vec<Effect> effects(const Op &op) {
   Vec<Effect> result;
   for (const auto &reg : op.unknownWrites)
     result.push_back({reg, "unknown.write", {}, 64});
+  for (const auto &reg : op.keptWrites)
+    result.push_back({reg, "call.keep", {reg}, 64});
+  for (const auto &reg : op.lowWrites)
+    result.push_back({reg, "unknown.low", {reg}, 64});
   if (op.definesFlags)
     result.push_back({"flags", "unknown.flags", op.args, 64});
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
@@ -546,6 +553,8 @@ inline Vec<Effect> effects(const Op &op) {
 }
 inline Vec<Str> writes(const Op &op) {
   Vec<Str> out = op.unknownWrites;
+  out.insert(out.end(), op.keptWrites.begin(), op.keptWrites.end());
+  out.insert(out.end(), op.lowWrites.begin(), op.lowWrites.end());
   if (op.definesFlags)
     out.push_back("flags");
   if (op.code == "compare" || op.flagOutput != Flags::unchanged)

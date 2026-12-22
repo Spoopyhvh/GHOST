@@ -1,6 +1,8 @@
 #include "Semantics.hpp"
+#include "CallingConvention.hpp"
 #include "Flow.hpp"
 #include "IntegerExpression.hpp"
+#include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
@@ -32,7 +34,11 @@ struct Block {
   Versions last;
   int taken = -1, fall = -1;
   Str trailer; // Best-effort note after the last statement.
+  Names exits; // Best effort: registers that code past an open exit can read.
 };
+// How far a best-effort line can be relied on. A line is never better than
+// the values it uses.
+enum Trust : unsigned { trustModeled, trustInferred, trustUnverified };
 struct Definition {
   Str id, op, var;
   U va;
@@ -42,6 +48,7 @@ struct Definition {
   enum State { bottom, constant, unknown } state = bottom;
   U value = 0;
   bool used = false;
+  unsigned trust = trustModeled; // best-effort pass only
 };
 struct Program {
   Vec<Block> blocks;
@@ -55,6 +62,8 @@ struct Program {
   bool byteStack = false;
   bool wide = false;
   bool bestEffort = false;
+  Names read; // Best effort: definitions that a printed line reads.
+  std::map<U, NSDictionary *> callDetails;
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
   void issue(U va, Str message) {
@@ -465,7 +474,7 @@ struct Program {
         if (!dom.visited[i])
           continue;
         auto &b = blocks[i];
-        Names out, in = b.gen;
+        Names out = b.exits, in = b.gen;
         for (int to : succ[i])
           if (to < n)
             out.insert(blocks[to].liveIn.begin(), blocks[to].liveIn.end());
@@ -480,6 +489,7 @@ struct Program {
       }
     }
     inputs = blocks[0].liveIn;
+    Vec<Str> escaping;
     for (auto &r : inputs)
       definition("in_" + r, "input", r, blocks[0].va);
     for (int i = 0; i < n; i++) {
@@ -519,6 +529,8 @@ struct Program {
         for (const auto &r : writes(op))
           env[r] = r + "_" + std::to_string(op.address);
       }
+      for (const auto &r : b.exits)
+        escaping.push_back(env.at(r));
     }
     // Sparse monotone lattice. Each value can change at most twice.
     Vec<Vec<size_t>> users(defs.size());
@@ -647,7 +659,7 @@ struct Program {
         queue.insert(queue.end(), users[i].begin(), users[i].end());
       }
     }
-    Vec<Str> needed;
+    Vec<Str> needed = std::move(escaping);
     for (const auto &b : blocks)
       for (const auto &op : b.ops)
         if (op.code == "return" || op.code == "branch" || op.observed) {
@@ -671,18 +683,71 @@ struct Printer {
   const Program &p;
   NSMutableArray *lines = array();
   Set emitted;
+  std::set<U> shown; // Best effort: instructions with their own line.
   int indent = 0;
-  void line(U va, Str text, Str ir) {
-    [lines addObject:@{
+  void line(U va, Str text, Str ir, unsigned trust = trustModeled) {
+    NSDictionary *row = @{
       @"address" : addr(va),
       @"text" : ns(Str(indent * 2, ' ') + text),
       @"ir" : ns(ir)
-    }];
+    };
+    if (p.bestEffort) {
+      NSMutableDictionary *labeled = [row mutableCopy];
+      labeled[@"confidence"] = trust == trustModeled ? @"modeled"
+          : trust == trustInferred ? @"inferred" : @"unverified";
+      row = labeled;
+    }
+    [lines addObject:row];
+  }
+  // Trust in the condition of a branch. Printing it accounts for the branch.
+  unsigned test(const Op &op) {
+    if (!p.bestEffort)
+      return trustModeled;
+    shown.insert(op.address);
+    if (!op.predicateText.empty())
+      return trustUnverified;
+    unsigned trust = trustModeled;
+    for (const auto &id : p.uses.at(op.address))
+      if (!immediate(id))
+        trust = std::max(trust, p.defs.at(p.index.at(id)).trust);
+    return trust;
+  }
+  // Offsets print as signed numbers in best-effort output only. The value is
+  // the same modulo the operation width.
+  static std::optional<U> negativeOffset(const Str &arg, unsigned bits) {
+    if (!immediate(arg))
+      return {};
+    const U magnitude = truncate(U{0} - std::stoull(arg.substr(1)), bits);
+    if (!magnitude || magnitude > (U{1} << 30))
+      return {};
+    return magnitude;
+  }
+  static Str addressText(const Effect &e) {
+    Str text = immediate(e.args[0]) && e.args[0] == "#0" ? "" : cValue(e.args[0], e.bits);
+    if (e.args[1] != "#0")
+      text += (text.empty() ? "" : " + ") + cValue(e.args[1], e.bits) +
+              (e.args[2] == "#1" ? "" : " * " + e.args[2].substr(1));
+    const auto below = negativeOffset(e.args[3], e.bits);
+    if (text.empty())
+      return cValue(e.args[3], e.bits);
+    return below ? text + " - " + std::to_string(*below)
+           : e.args[3] == "#0" ? text : text + " + " + e.args[3].substr(1);
   }
   void statements(int i) {
     for (auto &op : p.blocks[i].ops) {
       if (!op.statement.empty()) {
-        line(op.address, op.statement, op.code);
+        line(op.address, op.statement, op.code, trustUnverified);
+        shown.insert(op.address);
+        if (auto call = p.callDetails.find(op.address); call != p.callDetails.end()) {
+          NSMutableDictionary *row = [lines.lastObject mutableCopy];
+          row[@"call"] = call->second;
+          lines[lines.count - 1] = row;
+        }
+        for (const auto &r : op.lowWrites)
+          if (p.read.contains(r + "_" + std::to_string(op.address)))
+            line(op.address, r + " = __low" + std::to_string(op.valueBits) + "(" + r +
+                 "); /* only the low " + std::to_string(op.valueBits) +
+                 " bits are kept across the call, by convention */", "unknown.low", trustUnverified);
         continue;
       }
       const auto bits = op.valueBits;
@@ -693,25 +758,35 @@ struct Printer {
         const auto &d = p.defs.at(p.index.at(defs[0]));
         if (d.state == Definition::constant)
           v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
-        line(op.address, "return " + v + ";", Str("return") + suffix);
+        line(op.address, "return " + v + ";", Str("return") + suffix, d.trust);
+        shown.insert(op.address);
         continue;
       }
-      for (const auto &effect : effects(op)) {
+      for (auto effect : effects(op)) {
         const auto &d = p.defs.at(p.index.at(
             effect.dest + "_" + std::to_string(op.address)));
         if (!d.used)
           continue;
-        const auto &opcode = effect.code;
+        shown.insert(op.address);
+        const Str opcode = effect.code;
+        if (p.bestEffort && (opcode == "add" || opcode == "sub") && effect.args.size() == 2)
+          if (const auto below = negativeOffset(effect.args[1], effect.bits)) {
+            effect.code = opcode == "add" ? "sub" : "add";
+            effect.args[1] = "#" + std::to_string(*below);
+          }
         if (opcode == "unknown.write") {
-          line(op.address, effect.dest + " = __unknown(); /* written by the branch below */", opcode);
+          line(op.address, effect.dest + " = __unknown(); /* written by the branch below */", opcode, trustUnverified);
           continue;
         }
         if (opcode == "unknown.flags") {
           Str sources;
           for (const auto &source : effect.args)
-            sources += (sources.empty() ? "" : ", ") + cValue(source, bits);
+            sources += (sources.empty() ? "" : ", ") +
+                       (negativeOffset(source, bits)
+                            ? "-" + std::to_string(*negativeOffset(source, bits))
+                            : cValue(source, bits));
           line(op.address, "flags = __flags_" + op.code + "(" + sources + ");",
-               opcode);
+               opcode, trustUnverified);
           continue;
         }
         auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
@@ -719,6 +794,8 @@ struct Printer {
         const auto tree = integerExpression(effect);
         if (d.state == Definition::constant)
           expression = cLiteral(d.value, bits);
+        else if (p.bestEffort && opcode.starts_with("address."))
+          expression = addressText(effect);
         else if (tree)
           expression = tree->render(effect);
         else if (opcode == "select")
@@ -761,8 +838,8 @@ struct Printer {
                        " " + binary(opcode) + " " + arg(1);
         if (p.wide && bits == 32)
           expression = widthCast(expression, bits);
-        line(op.address, effect.dest + " = " + expression + ";", opcode + suffix);
-        if (tree) {
+        line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust);
+        if (tree && !p.bestEffort) {
           NSMutableDictionary *statement = [lines.lastObject mutableCopy];
           statement[@"expressionDefinition"] = ns(d.id);
           statement[@"expressionBits"] = @(tree->bits);
@@ -772,7 +849,7 @@ struct Printer {
     }
     if (const auto &b = p.blocks[i];
         !b.trailer.empty() && b.ops.back().code != "branch.open")
-      line(b.ops.back().address, b.trailer, "unresolved");
+      line(b.ops.back().address, b.trailer, "unresolved", trustUnverified);
   }
   bool region(int i, int stop) {
     int n = p.blocks.size();
@@ -796,14 +873,14 @@ struct Printer {
           statements(i);
           indent--;
           line(op.address,
-               "} while (" + (taken ? pred : "!(" + pred + ")") + ");", "loop");
+               "} while (" + (taken ? pred : "!(" + pred + ")") + ");", "loop", test(op));
         } else {
           line(b.va, "while (1) {", "loop");
           indent++;
           statements(i);
           line(op.address,
                "if (" + (taken ? "!(" + pred + ")" : pred) + ") break;",
-               "branch");
+               "branch", test(op));
           if (!region(body, i))
             return false;
           indent--;
@@ -831,7 +908,7 @@ struct Printer {
         if (b.taken == merge || b.fall == merge) {
           const bool negate = b.taken == merge;
           auto predicate = condition(op);
-          line(op.address, "if (" + (negate ? "!(" + predicate + ")" : predicate) + ") {", "branch");
+          line(op.address, "if (" + (negate ? "!(" + predicate + ")" : predicate) + ") {", "branch", test(op));
           ++indent;
           if (!region(negate ? b.fall : b.taken, merge))
             return false;
@@ -840,7 +917,7 @@ struct Printer {
           i = merge;
           continue;
         }
-        line(op.address, "if (" + condition(op) + ") {", "branch");
+        line(op.address, "if (" + condition(op) + ") {", "branch", test(op));
         indent++;
         if (!region(b.taken, merge))
           return false;
@@ -873,20 +950,23 @@ struct Printer {
                "if (" + condition(op) + ") " +
                    (b.taken < 0 ? "__leave_function(); /* target unresolved */"
                                 : "goto block_" + std::to_string(b.taken) + ";"),
-               "branch");
+               "branch", std::max(test(op), b.taken < 0 ? trustUnverified + 0u : 0u));
         if (op.code == "branch.open" && !b.trailer.empty())
-          line(op.address, b.trailer, "unresolved");
+          line(op.address, b.trailer, "unresolved", trustUnverified);
         if (op.code == "branch")
           line(op.address,
                "if (" + condition(op) + ") goto block_" +
                    std::to_string(b.taken) + ";",
-               "branch");
+               "branch", test(op));
         const int next = op.code == "jump" ? b.taken : b.fall;
-        if (op.code != "return" && !(p.bestEffort && (next < 0 || leaves(op))))
+        if (op.code != "return" && !(p.bestEffort && (next < 0 || leaves(op)))) {
+          if (op.code == "jump")
+            shown.insert(op.address);
           line(op.address,
                "goto block_" +
                    std::to_string(next) + ";",
                "jump");
+        }
       }
   }
   void prologue() {
@@ -899,7 +979,8 @@ struct Printer {
 };
 // Copy of a partially modeled function in which every operation outside the
 // model has explicit unknown results. It shares the block graph only.
-void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
+void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm,
+                        const besteffort::Convention &abi) {
   const int n = q.blocks.size();
   std::map<U, const Ins *> at;
   q.bestEffort = q.wide = q.complete = true;
@@ -947,12 +1028,15 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
     next.code = "unknown.intrinsic";
     next.args = registers.reads;
     next.unknownWrites = registers.writes;
-    const auto results = join(registers.writes);
+    auto written = registers.writes;
+    std::stable_partition(written.begin(), written.end(), [](const Str &r) { return r != "flags"; });
+    const auto results = join(written);
+    const auto text = besteffort::intrinsicText(i, registers.reads, arm);
     next.statement =
         (registers.writes.empty() ? ""
          : registers.writes.size() == 1 ? results + " = "
                                         : "(" + results + ") = ") +
-        "__" + safe(i.mnemonic) + "(" + join(registers.reads) + "); /* " +
+        text.name + "(" + join(text.args) + "); /* " +
         source(i) + " */";
     unknownFlags(next.unknownWrites);
     op = next;
@@ -1020,8 +1104,19 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
         op.unknownWrites = {"flags", "cmp_l", "cmp_r"};
         op.reason.clear();
         op.observed = true;
-        op.statement = "__call(); /* " + source(i) +
-            "; target effects unresolved, all registers, flags and memory are unknown after this */";
+        // describeCalls adds the arguments, results and this comment.
+        op.reason = source(i);
+        op.statement = "__call";
+        if (arm ? i.mnemonic != "bl" : !besteffort::integerText(i.operands)) {
+          Str target;
+          for (const auto &part : besteffort::intrinsicText(i, {}, arm).args) {
+            target += (target.empty() ? "" : ", ") + part;
+            const auto r = part.substr(0, part.find(' '));
+            if (besteffort::carrier(r, arm).kind == besteffort::Carrier::value)
+              op.targetReads.push_back(r);
+          }
+          op.statement += "_indirect(" + target + ")";
+        }
       } else if (op.code == "frame.establish") {
         op.code = "copy";
         op.dest = "rbp";
@@ -1092,13 +1187,42 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
+  // An argument register can hold an entry value that the function never names.
+  if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {
+        return std::any_of(block.ops.begin(), block.ops.end(),
+                           [](const Op &op) { return op.code == "unknown.call"; });
+      }))
+    mentioned.insert(abi.integers.begin(), abi.integers.end());
+  // Code outside the decoded function can read any register.
+  for (auto &block : q.blocks)
+    if (!block.trailer.empty() || block.ops.back().code == "branch.open")
+      for (const auto &r : mentioned)
+        if (r != "cmp_l" && r != "cmp_r")
+          block.exits.insert(r);
+  auto internal = [](const Str &r) { return r == "cmp_l" || r == "cmp_r" || r == "flags"; };
   for (auto &block : q.blocks)
     for (auto &op : block.ops) {
+      if (op.code == "return") {
+        // The caller still sees these. The stack pointer, the return address
+        // and saved registers must never look unused.
+        const Str front = op.args.front(), link = "x30";
+        for (const auto &r : mentioned)
+          if (r != front && !internal(r) &&
+              (!abi.known() || abi.kept.contains(r) || abi.keptLow.contains(r) || (arm && r == link) ||
+               std::find(abi.results.begin(), abi.results.end(), r) != abi.results.end()))
+            op.args.push_back(r);
+        continue;
+      }
       const bool clobber = op.code == "unknown.clobber" || op.code == "unknown.call";
       if (!clobber && (op.code.compare(0, 6, "leave.") || op.code == "leave.trap"))
         continue;
       for (const auto &r : mentioned) {
-        if (clobber && std::find(op.unknownWrites.begin(), op.unknownWrites.end(), r) ==
+        if (op.code == "unknown.call" && abi.kept.contains(r))
+          op.keptWrites.push_back(r);
+        else if (op.code == "unknown.call" && abi.keptLow.contains(r)) {
+          op.lowWrites.push_back(r);
+          op.valueBits = abi.lowBits;
+        } else if (clobber && std::find(op.unknownWrites.begin(), op.unknownWrites.end(), r) ==
                            op.unknownWrites.end())
           op.unknownWrites.push_back(r);
         // Comparison operands are internal. A call does not take flags.
@@ -1113,10 +1237,278 @@ void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
         if (j < n && q.dom.paths[i][j])
           q.loops[j] |= naturalLoop(j, i, q.pred, q.dom);
 }
-NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool arm) {
+// Trust, argument evidence and call text. Runs after dataflow.
+void describeCalls(Program &q, const besteffort::Convention &abi) {
   const int n = q.blocks.size();
-  lowerForBestEffort(q, first, end, arm);
+  auto eachOp = [&](auto visit) {
+    for (int b = 0; b < n; b++)
+      if (q.dom.visited[b])
+        for (auto &op : q.blocks[b].ops)
+          visit(op);
+  };
+  auto def = [&](const Str &id) -> Definition & { return q.defs.at(q.index.at(id)); };
+  auto written = [](const Str &r, U va) { return r + "_" + std::to_string(va); };
+  auto carries = [](const Definition &d) {
+    return d.op == "phi" || d.op == "call.keep" || d.op == "unknown.low";
+  };
+  for (auto &d : q.defs)
+    d.trust = d.op == "call.keep" ? trustInferred
+              : d.op.starts_with("unknown.") ? trustUnverified : trustModeled;
+  for (bool changed = true; changed;) {
+    changed = false;
+    for (auto &d : q.defs)
+      for (const auto &arg : d.args)
+        if (!immediate(arg) && def(arg).trust > d.trust) {
+          d.trust = def(arg).trust;
+          changed = true;
+        }
+  }
+  std::set<U> calls;
+  eachOp([&](const Op &op) {
+    if (op.code == "unknown.call")
+      calls.insert(op.address);
+  });
+  auto argument = [&](const Op &op, const Str &r) -> Str {
+    const auto at = std::find(op.args.begin(), op.args.end(), r);
+    return at == op.args.end() ? "" : q.uses.at(op.address)[at - op.args.begin()];
+  };
+  auto read = [&](Str id) {
+    Vec<Str> pending{std::move(id)};
+    while (!pending.empty()) {
+      const auto next = pending.back();
+      pending.pop_back();
+      if (next.empty() || immediate(next) || !q.read.insert(next).second)
+        continue;
+      if (const auto &d = def(next); carries(d))
+        pending.insert(pending.end(), d.args.begin(), d.args.end());
+    }
+  };
+  // Only what a printed line reads. The conservative inputs of calls and
+  // returns keep values visible but say nothing about their purpose.
+  eachOp([&](const Op &op) {
+    if (op.code == "unknown.call") {
+      for (const auto &r : op.targetReads)
+        read(argument(op, r));
+    } else if (op.code == "return") {
+      read(q.uses.at(op.address).front());
+    } else if (op.code == "unknown.intrinsic" || op.code == "branch" || op.code == "branch.open") {
+      for (const auto &id : q.uses.at(op.address))
+        read(id);
+    } else if (op.observed) {
+      if (abi.known())
+        read(argument(op, abi.results.front()));
+    } else
+      for (const auto &effect : effects(op))
+        if (const auto &d = def(written(effect.dest, op.address)); d.used)
+          for (const auto &id : d.args)
+            read(id);
+  });
+  struct Argument { Str reg, id; bool likely; const char *reason; };
+  std::map<U, Vec<Argument>> found;
+  std::map<U, Str> untouched;
+  const Names direct = q.read;
+  eachOp([&](const Op &op) {
+    if (op.code != "unknown.call" || !abi.known())
+      return;
+    auto &arguments = found[op.address];
+    enum { none, entry, possible, likely };
+    struct Grades {
+      Vec<int> grade;
+      Vec<Str> ids;
+      Vec<const char *> reasons;
+      int highest = -1;
+    };
+    auto judge = [&](const Vec<Str> &order) {
+      Grades out;
+      for (const auto &r : order) {
+        const auto id = argument(op, r);
+        bool set = false, shared = false, fromEntry = false, result = false, lost = false;
+        Names seen;
+        Vec<Str> pending;
+        if (!id.empty())
+          pending.push_back(id);
+        while (!pending.empty()) {
+          const auto next = pending.back();
+          pending.pop_back();
+          if (immediate(next) || !seen.insert(next).second)
+            continue;
+          const auto &d = def(next);
+          if (d.op == "input")
+            fromEntry = true;
+          else if (carries(d))
+            pending.insert(pending.end(), d.args.begin(), d.args.end());
+          else if (calls.contains(d.va))
+            (d.var == abi.results.front() ? result : lost) = true;
+          else if (auto at = std::find_if(q.blocks.begin(), q.blocks.end(), [&](const Block &block) {
+                     return std::any_of(block.ops.begin(), block.ops.end(), [&](const Op &o) {
+                       return o.address == d.va && o.code == "unknown.clobber"; });
+                   }); at != q.blocks.end())
+            lost = true;
+          else {
+            set = true;
+            shared |= direct.contains(next);
+          }
+        }
+        const bool mixed = fromEntry || result || lost;
+        int g = none;
+        const char *reason = "";
+        if (set && !mixed && !shared)
+          g = likely, reason = "set before this call and not used for anything else";
+        else if (set)
+          g = possible, reason = mixed ? "set before this call on some paths only"
+                                       : "set before this call but also used elsewhere";
+        else if (result && !lost && !fromEntry)
+          g = possible, reason = "still holds the result register of an earlier call";
+        else if (fromEntry && !lost && !result)
+          g = entry, reason = "still holds its value from function entry";
+        if (g >= possible)
+          out.highest = out.grade.size();
+        out.grade.push_back(g);
+        out.ids.push_back(id);
+        out.reasons.push_back(reason);
+      }
+      return out;
+    };
+    auto integers = judge(abi.integers), vectors = judge(abi.vectors);
+    if (abi.positional) {
+      // One slot holds one argument, in either register. A register that was
+      // set outweighs an untouched one. If both were set, neither is certain.
+      integers.highest = vectors.highest = std::max(integers.highest, vectors.highest);
+      for (size_t k = 0; k < abi.vectors.size(); k++) {
+        int &a = integers.grade[k], &b = vectors.grade[k];
+        if (a >= possible && b >= possible) {
+          if (a == likely)
+            integers.reasons[k] = "shares its argument slot with another register that was set";
+          if (b == likely)
+            vectors.reasons[k] = "shares its argument slot with another register that was set";
+          a = b = possible;
+        } else if (b >= possible)
+          a = none;
+        else
+          b = none;
+      }
+    }
+    auto emit = [&](const Vec<Str> &order, const Grades &g, bool describeRest) {
+      Str first, last;
+      for (int k = 0; k < (int)order.size(); k++)
+        if (g.grade[k] >= possible || (g.grade[k] == entry && k < g.highest))
+          arguments.push_back({order[k], g.ids[k], g.grade[k] == likely, g.reasons[k]});
+        else if (describeRest && g.grade[k] == entry) {
+          if (first.empty())
+            first = order[k];
+          last = order[k];
+        }
+      if (!first.empty())
+        untouched[op.address] = first == last ? first : first + " to " + last;
+    };
+    emit(abi.integers, integers, true);
+    emit(abi.vectors, vectors, false);
+    if (abi.positional) {
+      auto slot = [&](const Argument &a) {
+        const auto &order = a.reg.starts_with("xmm") ? abi.vectors : abi.integers;
+        return std::find(order.begin(), order.end(), a.reg) - order.begin();
+      };
+      std::stable_sort(arguments.begin(), arguments.end(), [&](const Argument &a, const Argument &b) {
+        return slot(a) < slot(b);
+      });
+    }
+  });
+  for (const auto &[va, arguments] : found)
+    for (const auto &a : arguments)
+      read(a.id);
+  eachOp([&](Op &op) {
+    if (op.code != "unknown.call")
+      return;
+    Vec<Str> results, kept;
+    auto wanted = [&](const Str &r) {
+      return r != "cmp_l" && r != "cmp_r" && q.read.contains(written(r, op.address));
+    };
+    for (const auto &r : abi.results)
+      if (wanted(r) && std::find(op.unknownWrites.begin(), op.unknownWrites.end(), r) != op.unknownWrites.end())
+        results.push_back(r);
+    for (const auto &r : op.unknownWrites)
+      if (wanted(r) && std::find(results.begin(), results.end(), r) == results.end())
+        results.push_back(r);
+    for (const auto &r : op.keptWrites)
+      if (wanted(r))
+        kept.push_back(r);
+    auto join = [](const Vec<Str> &list) {
+      Str text;
+      for (const auto &s : list)
+        text += (text.empty() ? "" : ", ") + s;
+      return text;
+    };
+    Str arguments;
+    auto rows = array();
+    for (const auto &a : found[op.address]) {
+      const Str evidence = a.likely ? "likely" : "possible";
+      arguments += (arguments.empty() ? "" : ", ") + a.reg + " /* " + evidence + " */";
+      [rows addObject:@{@"register" : ns(a.reg), @"evidence" : ns(evidence),
+                        @"reason" : @(a.reason), @"confidence" : @"inferred"}];
+    }
+    Str text = results.empty() ? "" : results.size() == 1 ? results[0] + " = " : "(" + join(results) + ") = ";
+    text += op.statement + "(" + arguments + "); /* " + op.reason + "; target effects unresolved, ";
+    if (abi.known()) {
+      text += abi.name + " convention inferred: " + (kept.empty() ? "" : join(kept) + " kept, ") +
+              "other registers a call may change, flags and memory are unknown after this";
+      if (auto rest = untouched.find(op.address); rest != untouched.end())
+        text += "; possible further arguments: " + rest->second + " unchanged since entry";
+    } else
+      text += "calling convention unknown: all registers, flags and memory are unknown after this";
+    op.statement = text + " */";
+    q.callDetails[op.address] = @{
+      @"convention" : abi.known() ? ns(abi.name) : @"unknown",
+      @"arguments" : rows,
+      @"kept" : strings(kept),
+      @"unknownResults" : strings(results),
+      @"memory" : @"unknown"
+    };
+  });
+}
+// Every reachable instruction without its own line gets a stated reason.
+NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
+  auto rows = array();
+  for (size_t b = 0; b < q.blocks.size(); b++) {
+    if (!q.dom.visited[b])
+      continue;
+    const auto &block = q.blocks[b];
+    for (const auto &op : block.ops) {
+      if (shown.contains(op.address))
+        continue;
+      Str kind = "unexplained", reason = "No reason recorded.", names;
+      bool read = false, comparison = false;
+      for (const auto &r : writes(op)) {
+        read |= q.defs.at(q.index.at(r + "_" + std::to_string(op.address))).used;
+        if (r == "cmp_l" || r == "cmp_r" || r == "flags")
+          comparison = true;
+        else
+          names += (names.empty() ? "" : ", ") + r;
+      }
+      if (op.code == "nop") {
+        kind = "no-effect";
+        reason = "No architectural effect.";
+      } else if (op.code == "jump") {
+        kind = "folded";
+        reason = "Unconditional jump, expressed by the order of the printed blocks.";
+      } else if (op.code == "branch" && block.taken == block.fall) {
+        kind = "folded";
+        reason = "Both outcomes continue at the same block.";
+      } else if ((!names.empty() || comparison) && !read) {
+        kind = "dead";
+        reason = names.empty() ? "The comparison result is not read before it is overwritten or the function leaves."
+            : names + " is not read before it is overwritten or the function leaves.";
+      }
+      [rows addObject:@{@"address" : addr(op.address), @"kind" : ns(kind), @"reason" : ns(reason)}];
+    }
+  }
+  return rows;
+}
+NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool arm,
+                             const besteffort::Convention &abi) {
+  const int n = q.blocks.size();
+  lowerForBestEffort(q, first, end, arm, abi);
   q.dataflow();
+  describeCalls(q, abi);
   Printer printer{q};
   Set reachable = q.dom.visited;
   reachable.reset(n);
@@ -1124,8 +1516,10 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
   if (!structured) {
     printer.lines = array();
     printer.indent = 0;
+    printer.shown.clear();
     printer.flat();
   }
+  NSArray *omitted = omittedInstructions(q, printer.shown);
   // Blocks without a known edge have no incoming state to describe.
   for (int b = 0; b < n; b++) {
     if (q.dom.visited[b])
@@ -1138,11 +1532,11 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
       printer.line(block.va, "/* padding, not reached by any known edge */", "unreached");
       continue;
     }
-    printer.line(block.va, "/* block_" + std::to_string(b) + " is not reached by any known edge: */", "unreached");
+    printer.line(block.va, "/* block_" + std::to_string(b) + " is not reached by any known edge: */", "unreached", trustUnverified);
     for (auto i = lo; i != hi; ++i)
       printer.line(i->va, "/* " + i->mnemonic +
                    (i->needsRelocation ? " (operand needs relocation)" : i->operands.empty() ? "" : " " + i->operands) +
-                   " */", "unreached");
+                   " */", "unreached", trustUnverified);
   }
   // Declare only the names the body shows.
   Names shown;
@@ -1175,10 +1569,13 @@ NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool 
   return @{
     @"status" : @"available",
     @"style" : structured ? @"structured" : @"labels",
+    @"convention" : abi.known() ? ns(abi.name) : @"unknown",
     @"lines" : printer.lines,
+    @"omitted" : omitted,
     @"limitations" : @[
       @"Best-effort output. Names beginning with __ are operations GHOST does not model. Their results are unknown.",
-      @"Memory contents are never assumed. Only x0 or rax is shown as a return value. Other result registers are not described."
+      @"Memory contents are never assumed. Only x0 or rax is shown as a return value. Other result registers are not described.",
+      @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Stack arguments, unchanged vector registers and special conventions are not described."
     ]
   };
 }
@@ -1507,7 +1904,8 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       copy.fall = block.fall;
       q.blocks.push_back(std::move(copy));
     }
-    bestEffort = bestEffortBody(q, &*first, &*first + (end - first), arm);
+    bestEffort = bestEffortBody(q, &*first, &*first + (end - first), arm,
+                                besteffort::callingConvention(m.arch, m.format));
   }
   id digest = NSNull.null;
   if (p.complete) {
