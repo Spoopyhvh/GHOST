@@ -730,7 +730,72 @@ struct Printer {
   Set emitted;
   std::set<U> shown; // Best effort: instructions with their own line.
   int indent = 0;
-  void line(U va, Str text, Str ir, unsigned trust = trustModeled) {
+  // Why a best-effort line is unverified: its own operation, or the nearest
+  // unknown value that it depends on. `from` is the value the line shows.
+  Str why(U va, const Str &ir, const Str &from) const {
+    auto at = [&](U a) { return Str([addr(p.shownAt(a)) UTF8String]); };
+    auto find = [&](U a) -> const Op * {
+      for (const auto &b : p.blocks)
+        for (const auto &op : b.ops)
+          if (op.address == a)
+            return &op;
+      return nullptr;
+    };
+    if (ir == "unreached") return "No known path through this function reaches this code.";
+    if (ir == "unresolved") return "GHOST does not know where execution continues.";
+    if (ir == "unknown.low") return "Only the low part of this register is kept across the call.";
+    if (ir == "unknown.flags") return "GHOST does not model the exact flags of this instruction.";
+    const Op *op = find(va);
+    if (!op) return "GHOST could not verify this line.";
+    if (!op->statement.empty() && from.empty()) {
+      if (op->code == "leave.undecoded") return "These bytes do not decode as an instruction. The rest of this path is unknown.";
+      if (op->code == "leave.trap") return "Execution stops here. What the system does next is unknown.";
+      if (op->code == "leave.return") return "The returned value is not resolved.";
+      if (op->code == "leave.jump")
+        return op->statement.find("leaves this function") != Str::npos
+                   ? "This jump leaves the function. GHOST does not describe what happens there."
+                   : "The target of this jump is not resolved.";
+      if (op->code == "unknown.call") return "GHOST does not know what the called function does or returns.";
+      if (op->code == "unknown.clobber") return "GHOST does not know what this instruction changes, so every register is unknown after it.";
+      if (op->authenticates && !op->unknownWrites.empty()) return "GHOST does not verify pointer signing, so the result is unknown.";
+      if (op->unknownWrites.empty()) return "GHOST does not model the effect of this instruction.";
+      return "GHOST does not model this instruction, so its result is unknown.";
+    }
+    if (ir == "branch" && !op->predicateText.empty()) return "GHOST does not model this condition exactly.";
+    if (ir == "unknown.write") return "GHOST does not model this instruction, so its result is unknown.";
+    Vec<Str> pending;
+    if (!from.empty())
+      pending.push_back(from);
+    else if (const auto it = p.uses.find(va); it != p.uses.end())
+      pending = it->second;
+    Names seen;
+    for (size_t k = 0; k < pending.size(); k++) {
+      const Str id = pending[k];
+      if (id.empty() || immediate(id) || !seen.insert(id).second)
+        continue;
+      const auto &d = p.defs.at(p.index.at(id));
+      if (d.trust != trustUnverified)
+        continue;
+      const Str name = d.var == "mem" ? "the loaded value"
+          : d.var == "flags" || d.var.starts_with("cmp_") ? "the flags" : d.var;
+      if (d.conflict)
+        return "The tracked " + name + " disagrees with the unwind information at " + at(d.va) + ".";
+      if (d.op.starts_with("unknown.")) {
+        const Op *source = find(d.va);
+        return "Depends on " + name +
+               (source && source->code == "unknown.call" ? ", which the call at " + at(d.va) + " may change."
+                : (name == "the flags" ? ", which are" : ", which is") + Str(" unknown after ") + at(d.va) + ".");
+      }
+      pending.insert(pending.end(), d.args.begin(), d.args.end());
+      if (const auto it = p.loads.find(id); it != p.loads.end()) {
+        pending.push_back(it->second.value);
+        pending.insert(pending.end(), it->second.overlaps.begin(), it->second.overlaps.end());
+      }
+    }
+    if (ir == "branch") return "The target of this branch is not resolved.";
+    return "GHOST could not verify a value this line uses.";
+  }
+  void line(U va, Str text, Str ir, unsigned trust = trustModeled, const Str &from = "") {
     NSDictionary *row = @{
       @"address" : addr(p.shownAt(va)),
       @"text" : ns(Str(indent * 2, ' ') + text),
@@ -740,6 +805,8 @@ struct Printer {
       NSMutableDictionary *labeled = [row mutableCopy];
       labeled[@"confidence"] = trust == trustModeled ? @"modeled"
           : trust == trustInferred ? @"inferred" : @"unverified";
+      if (trust == trustUnverified)
+        labeled[@"why"] = ns(why(va, ir, from));
       row = labeled;
     }
     [lines addObject:row];
@@ -816,7 +883,7 @@ struct Printer {
           v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
         line(op.address, "return " + v + ";" +
              (p.bestEffort && !op.reason.empty() ? " /* " + op.reason + " */" : ""),
-             Str("return") + suffix, d.trust);
+             Str("return") + suffix, d.trust, d.id);
         shown.insert(op.address);
         continue;
       }
@@ -824,7 +891,7 @@ struct Printer {
         const auto &id = "rax_" + std::to_string(op.address);
         const auto &d = p.defs.at(p.index.at(id));
         line(op.address, "if (" + WideText{bits, op.exact[0].args}.fault(op.code == "idiv", dividend(d)) +
-             ") raise_divide_error();", "divide.check", d.trust);
+             ") raise_divide_error();", "divide.check", d.trust, d.id);
         shown.insert(p.shownAt(op.address));
       }
       for (const auto &effect : effects(op))
@@ -844,6 +911,7 @@ struct Printer {
         assign(op, effect, 64);
     for (const auto &access : op.accesses) {
       unsigned trust = trustModeled;
+      Str from;
       const auto &ids = p.uses.at(op.address);
       for (const auto &r : access.reads())
         trust = std::max(trust, p.defs.at(p.index.at(
@@ -851,6 +919,7 @@ struct Printer {
       const Program::Loaded *loaded = nullptr;
       if (!access.store && !access.value.empty()) {
         const Str id = access.value + "_" + std::to_string(op.address);
+        from = id;
         trust = p.defs.at(p.index.at(id)).trust;
         if (const auto it = p.loads.find(id); it != p.loads.end())
           loaded = &it->second;
@@ -864,7 +933,7 @@ struct Printer {
                                    : " /* value stored";
         text += " at " + Str([addr(p.shownAt(loaded->storedAt)) UTF8String]) + (loaded->inferred ? ", inferred */" : " */");
       }
-      line(op.address, text, access.store ? "memory.store" : "memory.load", trust);
+      line(op.address, text, access.store ? "memory.store" : "memory.load", trust, from);
       const auto slot = access.store ? p.storeSlots.find(op.address) : p.storeSlots.end();
       const std::optional<int64_t> at = loaded ? loaded->slot
           : slot != p.storeSlots.end() && slot->second ? std::optional(*slot->second + access.at.offset) : std::nullopt;
@@ -981,7 +1050,7 @@ struct Printer {
                    " " + binary(opcode) + " " + arg(1);
     if (p.wide && bits == 32)
       expression = widthCast(expression, bits);
-    line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust);
+    line(op.address, effect.dest + " = " + expression + ";", opcode + suffix, d.trust, d.id);
     if (tree && !p.bestEffort) {
       NSMutableDictionary *statement = [lines.lastObject mutableCopy];
       statement[@"expressionDefinition"] = ns(d.id);
