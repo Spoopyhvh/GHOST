@@ -98,6 +98,17 @@ struct Program {
   };
   std::map<Str, Loaded> loads;     // by definition
   std::map<U, std::optional<int64_t>> storeSlots; // without the constant offset
+  // Stores that a call could read as arguments on the stack, in order from the
+  // first argument slot. `more`: later slots could hold arguments too.
+  struct StackSlot {
+    int64_t offset;  // from the stack pointer at the call
+    unsigned bytes;
+    Str value;
+    U storedAt;
+    bool object;     // could be part of an object whose address is used
+  };
+  struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
+  std::map<U, Outgoing> outgoing; // by address of the call
   Names restored; // return address proven to match the one at entry
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -1955,6 +1966,24 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
   // Eight-byte units that the function stores to, and addresses that escape.
   std::set<int64_t> written, exposed;
   bool writtenUnknown = false;
+  // Bytes that the function loads, and addresses that it stores or passes on.
+  // Such a slot belongs to a local object and is a weak sign of an argument.
+  std::set<int64_t> loadedBytes, taken;
+  bool loadedUnknown = false, takenUnknown = false;
+  // Computed in this function from the stack pointer, not through memory.
+  Vec<char> computed(q.defs.size(), 0);
+  for (bool changed = true; changed;) {
+    changed = false;
+    for (size_t k = 0; k < q.defs.size(); k++) {
+      const auto &d = q.defs[k];
+      if (computed[k] || !derived[k] || d.op == "memory.load" || d.op.starts_with("unknown."))
+        continue;
+      if (d.op == "input" || std::any_of(d.args.begin(), d.args.end(), [&](const Str &arg) {
+            return !immediate(arg) && computed[q.index.at(arg)]; }))
+        computed[k] = changed = true;
+    }
+  }
+  auto isComputed = [&](const Str &id) { return !immediate(id) && computed[q.index.at(id)]; };
   auto unit = [](int64_t offset) { return offset >= 0 ? offset / 8 : -((7 - offset) / 8); };
   for (const auto &[va, op] : at) {
     for (const auto &access : op->accesses)
@@ -1963,6 +1992,29 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
           written.insert(k);
       else
         writtenUnknown |= access.store && to.stack;
+    for (const auto &access : op->accesses) {
+      if (access.store)
+        continue;
+      const auto from = place(*op, access);
+      for (const auto &r : access.addressReads())
+        loadedUnknown |= !from.offset && isComputed(used(*op, r));
+      for (unsigned k = 0; from.offset && k < access.bytes; k++)
+        loadedBytes.insert(*from.offset + k);
+    }
+    if (op->memory != Op::Memory::none || op->code == "unknown.clobber")
+      for (const auto &r : op->args)
+        loadedUnknown |= !compares(r) && isComputed(used(*op, r));
+    for (const auto &r : op->args) {
+      const bool passed = op->code == "unknown.call"
+          ? std::find(abi.integers.begin(), abi.integers.end(), r) != abi.integers.end()
+          : std::any_of(op->accesses.begin(), op->accesses.end(), [&](const auto &a) { return a.store && a.value == r; });
+      if (const auto &id = used(*op, r); passed && isComputed(id)) {
+        if (const auto offset = offsetOf(id))
+          taken.insert(*offset);
+        else
+          takenUnknown = true;
+      }
+    }
     writtenUnknown |= op->code == "unknown.clobber" || op->memory == Op::Memory::writes;
     for (const auto &id : escaping(*op))
       if (const auto offset = offsetOf(id))
@@ -2070,6 +2122,48 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
     if (op.code == "unknown.call") {
       const auto at = std::find(op.args.begin(), op.args.end(), pointer);
       const auto low = at == op.args.end() ? std::nullopt : offsetOf(used(op, pointer));
+      // A pointer that the function never names is still the one from entry,
+      // so there is no frame that could hold arguments.
+      if (record && at == op.args.end())
+        q.outgoing[op.address].known = true;
+      if (record && low && abi.known()) {
+        auto &out = q.outgoing[op.address];
+        out.known = true;
+        int64_t slot = *low + abi.shadow;
+        bool filler = false;
+        // No function loads its own outgoing arguments, so a slot that is
+        // loaded somewhere is a local variable and the arguments end there.
+        auto local = [&] {
+          const auto stored = s.bytes.find(slot);
+          const auto it = loadedBytes.lower_bound(slot);
+          return it != loadedBytes.end() && *it < slot + (stored == s.bytes.end() ? 8 : stored->second.width);
+        };
+        while (slot < 0 && !saved(s, slot) && !local()) {
+          const auto it = s.bytes.find(slot);
+          if (it == s.bytes.end() || it->second.index)
+            break;
+          const auto &stored = it->second;
+          bool whole = true;
+          for (unsigned k = 0; k < stored.width; k++) {
+            const auto part = s.bytes.find(slot + k);
+            whole = whole && part != s.bytes.end() && part->second.index == k && part->second.at == stored.at;
+          }
+          // A register that carries no argument was stored to keep it or to
+          // align the stack.
+          const Str r = stored.value.starts_with("in_") ? stored.value.substr(3) : "";
+          filler = !r.empty() && std::find(abi.integers.begin(), abi.integers.end(), r) == abi.integers.end();
+          if (!whole || filler)
+            break;
+          const auto object = taken.upper_bound(slot);
+          const bool address = takenUnknown || (object != taken.begin() && *std::prev(object) >= *low);
+          out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address});
+          // Apple packs small arguments. Others use eight bytes for each.
+          const int64_t next = slot + stored.width;
+          const auto packed = s.bytes.find(next);
+          slot = packed != s.bytes.end() && !packed->second.index ? next : next + (8 - (next - *low) % 8) % 8;
+        }
+        out.more = !filler && slot < 0 && !local() && !saved(s, slot) && (writtenUnknown || written.contains(unit(slot)));
+      }
       if (!low || !abi.known())
         s.bytes.clear();
       else {
@@ -2259,7 +2353,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       Vec<const char *> reasons;
       int highest = -1;
     };
-    auto judge = [&](const Vec<Str> &order) {
+    auto judge = [&](const Vec<Str> &order, bool integers) {
       Grades out;
       for (const auto &r : order) {
         const auto id = argument(op, r);
@@ -2301,7 +2395,10 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
         else if (result && !lost && !fromEntry)
           g = possible, reason = "still holds the result register of an earlier call";
         else if (fromEntry && !lost && !result)
-          g = entry, reason = "still holds its value from function entry";
+          // The function uses this argument itself, so a callee may as well.
+          g = integers && std::any_of(seen.begin(), seen.end(), [&](const Str &v) { return direct.contains(v); }) ? possible : entry,
+          reason = g == possible ? "still holds its value from function entry, which this function uses too"
+                                 : "still holds its value from function entry";
         if (g >= possible)
           out.highest = out.grade.size();
         out.grade.push_back(g);
@@ -2310,7 +2407,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       }
       return out;
     };
-    auto integers = judge(abi.integers), vectors = judge(abi.vectors);
+    auto integers = judge(abi.integers, true), vectors = judge(abi.vectors, false);
     if (abi.positional) {
       // One slot holds one argument, in either register. A register that was
       // set outweighs an untouched one. If both were set, neither is certain.
@@ -2387,6 +2484,40 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       [rows addObject:@{@"register" : ns(a.reg), @"evidence" : ns(evidence),
                         @"reason" : @(a.reason), @"confidence" : @"inferred"}];
     }
+    // Stack arguments follow the register arguments, one expression for each.
+    // The first weak sign ends the list, because the slots have no gaps.
+    auto stackRows = array();
+    bool more = false;
+    if (const auto it = q.outgoing.find(op.address); it != q.outgoing.end()) {
+      const Str pointer = abi.kept.contains("rsp") ? "rsp" : "sp";
+      const bool full = std::all_of(abi.integers.begin(), abi.integers.end(), [&](const Str &r) {
+        const auto &registers = found[op.address];
+        return std::any_of(registers.begin(), registers.end(), [&](const auto &a) { return a.reg == r; }); });
+      more = it->second.more;
+      for (const auto &slot : it->second.slots) {
+        // Only variable arguments on Apple ARM64 use the stack before the
+        // registers are full. Elsewhere it could be a structure or alignment.
+        const bool variable = abi.name == "Apple ARM64";
+        if (slot.object || (!full && !variable)) {
+          more = true;
+          break;
+        }
+        const auto &registers = found[op.address];
+        const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
+          return a.reg == abi.integers.back() && a.likely; });
+        const bool entryValue = slot.value.starts_with("in_");
+        const bool likely = !entryValue && (last || (variable && !full));
+        const Str evidence = likely ? "likely" : "possible";
+        const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
+        arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
+                     ") /* " + evidence + ", on the stack */";
+        [stackRows addObject:@{@"offset" : @(slot.offset), @"bytes" : @(slot.bytes), @"evidence" : ns(evidence),
+                               @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
+                               @"reason" : likely ? @"stored before this call and not used for anything else"
+                                         : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
+                                                      : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
+      }
+    }
     Str text = results.empty() ? "" : results.size() == 1 ? results[0] + " = " : "(" + join(results) + ") = ";
     text += op.statement + "(" + arguments + "); /* " + op.reason;
     Str import = op.import;
@@ -2401,6 +2532,10 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
               "other registers a call may change, flags and memory are unknown after this";
       if (auto rest = untouched.find(op.address); rest != untouched.end())
         text += "; possible further arguments: " + rest->second + " unchanged since entry";
+      if (!q.outgoing[op.address].known)
+        text += "; stack arguments may be missing, the stack pointer is not known here";
+      else if (more)
+        text += "; stack arguments may be missing";
     } else
       text += "calling convention unknown: all registers, flags and memory are unknown after this";
     op.statement = text + " */";
@@ -2409,6 +2544,8 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       @"returns" : op.noReturn ? @"never, inferred" : @"not known",
       @"convention" : abi.known() ? ns(abi.name) : @"unknown",
       @"arguments" : rows,
+      @"stackArguments" : stackRows,
+      @"stackArgumentsMayBeMissing" : @(abi.known() && (more || !q.outgoing[op.address].known)),
       @"kept" : strings(kept),
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
@@ -2556,7 +2693,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
       @"Best-effort output. Names beginning with __ are operations GHOST does not model. Their results are unknown.",
       @"A label describes the translation of the line, not the value. A loaded value counts like a function input. Only the comment on a load says what it is known to hold.",
       @"Loads and stores are ordinary little-endian accesses at any alignment. Addresses inside the image are the ones recorded in the file. Only x0 or rax is shown as a return value. Other result registers are not described.",
-      @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Stack arguments, unchanged vector registers and special conventions are not described."
+      @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Unchanged vector registers and special conventions are not described."
     ]
   };
 }

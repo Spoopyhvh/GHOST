@@ -28,6 +28,8 @@ Ordinary loads and stores print as C accesses with their exact width and extensi
 
 Integer multiplication and division print as exact C. A high half uses `uint128_t` or `int128_t`. ARM64 division by zero gives 0. x86-64 division raises an error when the divisor is zero or the quotient does not fit, which prints as `raise_divide_error()` before the division. Flags that the architecture leaves undefined are unknown.
 
+A call lists its arguments with the evidence for each, `likely` or `possible`. A register counts when it was set for the call, or when it still holds an entry value that the function uses itself. An argument on the stack prints as the slot it is read from, such as `*(uint64_t *)(rsp + 8) /* likely, on the stack */`. It counts when a store to that slot reaches the call and the function never loads the slot. On Apple ARM64 variable arguments use the stack before the registers are full. Elsewhere all argument registers must be set first. The line ends with `stack arguments may be missing` when a later slot could hold one or the stack pointer is not known. The same facts are in `call.stackArguments` and `call.stackArgumentsMayBeMissing`.
+
 A load from the frame can say more: `/* value stored at 0x1008 */`, with the same facts in `stack`. GHOST makes this claim only under these rules:
 
 1. The offset from the entry stack pointer and the width match one earlier store, on every path, and nothing in between can have changed any of its bytes.
