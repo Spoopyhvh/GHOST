@@ -510,6 +510,33 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
           : m.ends_with("inv") ? invert(*b) : sub(number(0, bits), *b);
       return write(parts[0], one ? choose(*test, changed, *a) : choose(*test, *a, changed)) ? finish() : Vec<Op>{};
     }
+    const bool withCarry = m == "adc" || m == "adcs" || m == "sbc" || m == "sbcs" || m == "ngc" || m == "ngcs";
+    if (withCarry && i.size >= 2) {
+      const bool unary = m.starts_with("ngc"), adds = m.starts_with("adc");
+      if (parts.size() != (unary ? 2u : 3u)) return {};
+      const auto l = unary ? std::optional(number(0, bits)) : same(1), r = same(unary ? 1 : 2);
+      if (!l || !r) return {};
+      const auto in = from.variable("carry");
+      const auto out = adds ? add(add(*l, *r), resize(in, bits)) : sub(sub(*l, *r), resize(in, bits));
+      if (m.ends_with("s")) {
+        op.flagsClobbered = true;
+        op.flagValues = std::make_shared<FlagValues>();
+        op.flagValues->value = compareFlags(adds ? Flags::add : Flags::subtract, *l, *r, true, in);
+      }
+      if (!write(parts[0], out)) return {};
+      auto step = finish();
+      // SBC subtracts the inverse of the carry flag.
+      Op first{i.va};
+      first.code = "integer-carry";
+      first.reason.clear();
+      first.valueBits = 64;
+      first.args = {"flags"};
+      first.flagsNeeded = flagCarry;
+      const auto carry = bit(Exact{N::input, 64, 0}, flagPlace(0, true));
+      first.exact = {{"carry", first.code, first.args, 64,
+                      std::make_shared<Exact>(resize(adds ? carry : isZero(both(Exact{N::input, 64, 0}, number(2, 64))), 64))}};
+      return {first, step[0]};
+    }
     return {};
   }
   // x86. The first operand is both a source and the destination.
@@ -626,10 +653,43 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
   if (parts.size() != 2) return {};
   const auto r = same(1);
   if (!r) return {};
+  if ((m == "bts" || m == "btr" || m == "btc") && bits > 8) {
+    const auto at = both(*r, number(bits - 1, bits));
+    const auto mask = shift(N::shl, number(1, bits), at);
+    op.flagsClobbered = true;
+    op.flagValues = std::make_shared<FlagValues>();
+    op.flagValues->value[0] = resize(both(shift(N::shr, *l, at), number(1, bits)), 1);
+    op.flagValues->keeps = flagZero; // sign and overflow are undefined
+    const auto out = m == "bts" ? either(*l, mask) : m == "btr" ? both(*l, invert(mask)) : differ(*l, mask);
+    return write(parts[0], out) ? finish() : Vec<Op>{};
+  }
   if (m == "cmp" || m == "test") {
     if (m == "cmp") compare(Flags::subtract, *l, *r);
     else compare(Flags::x86Logic, parts[0] == parts[1] ? *l : both(*l, *r), number(0, bits));
     return finish();
+  }
+  if (m == "adc" || m == "sbb") {
+    if (i.size < 2) return {};
+    const bool adds = m == "adc", self = parts[0] == parts[1] && !adds;
+    // SBB of a register with itself does not depend on the register.
+    if (self) from.args.clear();
+    const auto in = from.variable("carry");
+    const auto a = self ? number(0, bits) : *l, b = self ? number(0, bits) : *r;
+    op.flagsClobbered = true;
+    op.flagValues = std::make_shared<FlagValues>();
+    op.flagValues->value = compareFlags(adds ? Flags::add : Flags::subtract, a, b, false, in);
+    const auto low = resize(in, bits);
+    if (!write(parts[0], adds ? add(add(a, b), low) : sub(sub(a, b), low))) return {};
+    auto step = finish();
+    Op first{i.va};
+    first.code = "integer-carry";
+    first.reason.clear();
+    first.valueBits = 64;
+    first.args = {"flags"};
+    first.flagsNeeded = flagCarry;
+    first.exact = {{"carry", first.code, first.args, 64,
+                    std::make_shared<Exact>(both(Exact{N::input, 64, 0}, number(1, 64)))}};
+    return {first, step[0]};
   }
   if (m == "add" || m == "sub") {
     compare(m == "add" ? Flags::add : Flags::subtract, *l, *r);
