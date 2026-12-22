@@ -60,7 +60,7 @@ static uint8_t byteAt(u64 a) { auto i = memory.find(a); if (i != memory.end()) r
 template <class T> struct place {
   u64 a;
   operator T() const { T v = 0; for (unsigned i = 0; i < sizeof(T); i++) v |= (T)((T)byteAt(a + i) << (8 * i)); note(1); note(a); note(sizeof(T)); return v; }
-  const place &operator=(T v) const { note(2); note(a); note(sizeof(T)); note((u64)v); for (unsigned i = 0; i < sizeof(T); i++) memory[a + i] = (uint8_t)((uint128_t)v >> (8 * i)); return *this; }
+  const place &operator=(T v) const { note(2); note(a); note(sizeof(T)); note((u64)v); if constexpr (sizeof(T) == 16) note((u64)(v >> 64)); for (unsigned i = 0; i < sizeof(T); i++) memory[a + i] = (uint8_t)((uint128_t)v >> (8 * i)); return *this; }
   const place &operator=(const place &o) const { return *this = (T)o; }
 };
 template <class T> struct pointer { u64 a; explicit pointer(u64 a) : a(a) {} place<T> operator*() const { return {a}; } };
@@ -108,6 +108,13 @@ def statements(lines, rows, count):
             continue
         if not text and source["ir"] == "unreached":
             continue
+        # Full vectors must use the same simulated memory as scalar accesses.
+        if text.startswith("memcpy("):
+            load = re.fullmatch(r"memcpy\(&(\w+), \(void \*\)\((.*)\), 16\);", text)
+            store = re.fullmatch(r"memcpy\(\(void \*\)\((.*)\), &(\w+), 16\);", text)
+            assert load or store, text
+            text = (f"{load[1]} = *pointer<vector_t>({load[2]});" if load else
+                    f"*pointer<vector_t>({store[1]}) = {store[2]};")
         text = re.sub(r"\*\((u?int\d+_t) \*\)", r"*(pointer<\1>)", text)
         text = re.sub(r"^\((\w+(?:, \w+)+)\) = ", r"std::tie(\1) = ", text)
         many = text.startswith("std::tie")
@@ -125,7 +132,7 @@ def statements(lines, rows, count):
         if text in ("do {", "while (1) {"):
             text += " tick();"
         # Registers that are unknown after this line get other values here.
-        if source["ir"] in ("unknown.clobber", "unknown.call"):
+        if source["ir"] in ("unknown.clobber", "unknown.call") and not source.get("call", {}).get("tail"):
             detail = source.get("call", {})
             named = set(detail.get("unknownResults", [])) | set(detail.get("kept", []))
             text += " " + " ".join(f'{v} = change("{v}");' for v in variables if v not in named)
@@ -150,7 +157,9 @@ def statements(lines, rows, count):
 def program(tmp, name, path, arch, budget="65536"):
     """Checks every best-effort body of one file."""
     common = [str(CLI), str(path), arch, "0", budget]
-    report = json.loads(run(*common, "--best-effort").stdout)
+    result = run(*common, "--best-effort")
+    assert result.returncode == 0, result.stderr[:2000]
+    report = json.loads(result.stdout)
     work = [f for f in report["functions"] if f["semantic"].get("bestEffort", {}).get("status") == "available"]
     with ThreadPoolExecutor(6) as pool:
         views = list(pool.map(lambda f: shorten(common, f), work))

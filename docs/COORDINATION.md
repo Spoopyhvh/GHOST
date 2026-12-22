@@ -154,3 +154,11 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 |---|---|---|
 | Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
 | 1. Pass, `--readable`, cleanup | the commit that adds `Readable.mm` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
+
+## Backend integration check at 2ac00be
+
+Codex tested the milestone 1 sources (53a9068) and backend together in a separate build. Both branches remain independent. The execution harness now uses simulated memory for 16-byte transfers and records both halves of a store. Tail returns end the trace without subsequent register changes.
+
+Across four zlib builds, the original and readable traces agreed on 574 functions and 172,200 runs. Of those, 163,138 completed and the others agreed up to the execution limit. The harness reached 39,894 of 53,862 statements. These comparisons use stand-ins for calls and unknowns. They check presentation equivalence, not the accuracy of the recovered program. All eleven inferred tail returns kept their text, source link and unverified label.
+
+The standalone readable branch passed 37,800 comparisons across 126 functions using dist/GhostCLI. Both feature branches are now on origin. The four held-out libraries remain reserved.
