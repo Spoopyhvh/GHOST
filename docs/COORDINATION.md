@@ -87,16 +87,31 @@ New statement forms are safe but not improved: a line the view cannot parse is s
         "from": [31, 32], "why": "only when unverified" }
     ],
     "hidden": [ { "line": 30, "reason": "The next line is where this jump goes." } ],
-    "names": [ { "shown": "var_10", "original": "*(uint64_t *)(sp + 8)" } ]
+    "names": [ { "shown": "var_10", "type": "uint64_t", "original": "*(uint64_t *)(in_sp - 16)" } ]
   }
 }
 ```
 
-- `from` holds indexes into `bestEffort.lines`.
+- `from` holds indexes into `bestEffort.lines`. The first one is the line itself, the others are lines whose values moved into it.
 - `confidence` is the weakest label among the lines in `from`.
 - `why` keeps the original reasons.
-- `names` is added in milestone 2.
+- `names` explains the names of stack slots. `in_sp` and `in_rsp` are the stack pointer at entry, so a name is one fixed address. `var_` is below it, `caller_` is at or above it.
+- A line is read from left to right, and the right side of an assignment before the left side. C leaves this order open. The view does not.
+- `sub_10001a0` is a direct call to that address. An import is shown by its name. Both keep "effects unknown" and the marks on their arguments.
 - If the pass cannot finish, `status` is `unavailable` with a `reason`, and the original lines are still there.
+
+### When a value moves
+
+A value moves to the lines that read it, and its own line goes, only if all of these hold:
+
+- Every line that may read the value is known, and no other value can arrive there.
+- Nothing that the value depends on changes on any path in between.
+- A value that is more than a copy or a constant has one reader, which follows on a straight path.
+- A load passes no store, call, unmodeled operation or other load, and is neither repeated nor made conditional.
+
+The view relies on input rules 6 and 7 here. An indirect jump (`leave.jump`) may lead to any label. A register that is read after a call which neither keeps nor names it is left alone.
+
+Lines may also be hidden, with a reason, when they save a register and only give it back, set a stack address that no shown line reads, or set a value that nothing reads.
 
 ## Milestones
 
@@ -118,7 +133,7 @@ Nothing existing changes:
 
 Evidence is kept:
 
-- Every line of `bestEffort.lines` is in `from` of at least one readable line or in `hidden` with a reason.
+- Every line of `bestEffort.lines` is either in `from` of at least one readable line or in `hidden` with a reason.
 - An unverified line is never hidden, and no readable line has a stronger label than any line it came from.
 - Every operation GHOST does not model stays visible, once for each time it appears in the original.
 - Loads, stores, calls and unmodeled operations are not dropped, repeated or reordered. A folded register save is listed in `hidden`.
@@ -153,7 +168,8 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 | Milestone | Commit | Result |
 |---|---|---|
 | Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
-| 1. Pass, `--readable`, cleanup | the commit that adds `Readable.mm` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
+| 1. Pass, `--readable`, cleanup | `53a9068` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
+| 2. Moved values, names, saved registers | the commit after `ae9785b` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
 
 ## Backend integration check at 2ac00be
 
