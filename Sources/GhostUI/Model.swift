@@ -97,6 +97,11 @@ struct Routine: Decodable, Identifiable {
     if let lines = stackFunctionLines ?? localLines ?? floatingPointLines ?? bufferFunctionLines { return lines }
     return semantic?.status == "modeled" ? semantic?.lines ?? pseudocode : pseudocode
   }
+  // Partly modeled, with no separately recovered body.
+  var isPartial: Bool {
+    semantic?.status != "modeled" && integerLeafLines == nil && stackFunctionLines == nil
+      && floatingPointLines == nil && bufferFunctionLines == nil
+  }
   var id: String { address }
 }
 struct Section: Decodable { let address, name, segment, size, offset, fileSize: String }
@@ -109,6 +114,8 @@ struct Ref: Decodable { let from, to, kind: String }
 struct Note: Decodable { let address, kind, text: String }
 struct Header: Decodable {
   let instructionBudget: Int?
+  let sliceIndex: Int?
+  let analysisMode: String?
   let format, architecture, decoder: String
   let entry: String?
   let instructionLimitReached: Bool
@@ -140,7 +147,9 @@ struct Failure: LocalizedError {
 final class AnalysisJob: @unchecked Sendable {
   private let lock = NSLock()
   private var process: Process?
-  private var cancelled = false
+  private var cancelled = false, timedOut = false
+  var isCancelled: Bool { lock.withLock { cancelled } }
+  var expired: Bool { lock.withLock { timedOut } }
   func launch(_ p: Process) throws {
     lock.lock()
     defer { lock.unlock() }
@@ -153,6 +162,13 @@ final class AnalysisJob: @unchecked Sendable {
     defer { lock.unlock() }
     cancelled = true
     if process?.isRunning == true { process?.terminate() }
+  }
+  func expire() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard process?.isRunning == true, !cancelled else { return }
+    timedOut = true
+    process?.terminate()
   }
 }
 func run(_ command: String, _ args: [String], env: [String: String] = [:], job: AnalysisJob? = nil)
@@ -182,6 +198,9 @@ private struct PrivacyState: Decodable { let offline: Bool }
   @Published var data = Data()
   @Published var documentName = ""
   @Published var savedID: String?
+  let bestEffort = BestEffortLoader()
+  // Changes whenever other bytes or another analysis of them are opened.
+  private(set) var document = UUID()
   private var functionAddresses = FunctionAddressIndex()
   @Published var report: Report? {
     didSet {
@@ -210,7 +229,27 @@ private struct PrivacyState: Decodable { let offline: Bool }
     return report?.functions[i]
   }
   var instruction: Instruction? { decodedInstruction(at: active) }
+  var offersBestEffort: Bool { ["arm64", "x86_64"].contains(report?.info.architecture) }
+  func bestEffortRequest(for function: Routine) -> BestEffortRequest? {
+    guard let report, offersBestEffort else { return nil }
+    let bounds = (firstInstruction(at: function.address), firstInstruction(at: function.end))
+    return BestEffortRequest(
+      key: BestEffortKey(document: document, address: function.address), end: function.end,
+      blocks: function.cfg.nodes.count, instructions: max(0, (bounds.1 ?? 0) - (bounds.0 ?? 0)), input: data,
+      arguments: ["-", report.info.analysisMode ?? openedMode, String(report.info.sliceIndex ?? openedSlice),
+                  String(report.info.instructionBudget ?? openedBudget), "--function", function.address])
+  }
+  private func opened(_ new: Report) {
+    bestEffort.close()
+    document = UUID()
+    report = new
+  }
   private func decodedInstruction(at address: String) -> Instruction? {
+    guard let lower = firstInstruction(at: address), let instructions = report?.instructions else { return nil }
+    return lower < instructions.count && instructions[lower].address == address
+      ? instructions[lower] : nil
+  }
+  private func firstInstruction(at address: String) -> Int? {
     guard let addressValue = number(address), let instructions = report?.instructions else { return nil }
     var lower = 0, upper = instructions.count
     while lower < upper {
@@ -221,8 +260,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
         upper = midpoint
       }
     }
-    return lower < instructions.count && instructions[lower].address == address
-      ? instructions[lower] : nil
+    return lower
   }
   func log(_ text: String) {
     logs.append(text)
@@ -293,7 +331,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
           )
         }.value
         guard generation == token else { return }
-        report = r
+        opened(r)
         if tab == "Triage" && r.antiCheatTriage == nil { tab = "Assembly" }
         file = url
         data = bytes
@@ -401,7 +439,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
         let r = try JSONDecoder().decode(Report.self, from: payload)
         let bytes = try await run("ghost-project", ["source", project.id])
         guard generation == token else { return }
-        report = r
+        opened(r)
         if tab == "Triage" && r.antiCheatTriage == nil { tab = "Assembly" }
         data = bytes
         file = nil

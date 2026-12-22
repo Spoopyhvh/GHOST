@@ -34,6 +34,7 @@ node tests/titan_navigation.mjs
 node tests/titan_runtime_boundaries.mjs
 node tests/titan_declarations.mjs
 scripts/titan-desktop-tests.sh
+scripts/best-effort-desktop-tests.sh
 python3 tests/titan_failure_test.py
 node tests/titan_memory_dependencies.mjs
 node tests/native-navigation.mjs
