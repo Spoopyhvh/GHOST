@@ -1,6 +1,6 @@
 """GHOST against Ghidra on the same stripped programs.
 
-    python3 tests/ghidra_compare/compare.py TOOLS OUT.json [--sources DIR]
+    python3 tests/ghidra_compare/compare.py TOOLS OUT.json [--sources DIR] [--held-out]
 
 TOOLS is a folder with an unpacked Ghidra release (app/ghidra_*), a JDK
 (jdk/*/Contents/Home) and room for the library sources. Both tools run with
@@ -36,6 +36,17 @@ SOURCES = {
     "heatshrink": ("https://codeload.github.com/atomicobject/heatshrink/tar.gz/b9ac05e912e1184b55c5d815b280486de10f331f",
                    "f44fe0e842e7c557a745a57449ebab413d62616e62d27f85c9c26e25e5f7a893", "0.4.1", ["heatshrink_encoder", "heatshrink_decoder"], []),
 }
+# Chosen before GHOST's integer work and never looked at one by one. Only the
+# totals of these are kept.
+HELD_OUT = {
+    "md4c": ("https://codeload.github.com/mity/md4c/tar.gz/refs/tags/release-0.5.2",
+             "55d0111d48fb11883aaee91465e642b8b640775a4d6993c2d0e7a8092758ef21", "0.5.2", ["src/md4c", "src/md4c-html", "src/entity"], []),
+    "tommath": ("https://codeload.github.com/libtom/libtommath/tar.gz/refs/tags/v1.3.0",
+                "6d099e93ff00fa9b18346f4bcd97dcc48c3e91286f7e16c4ac5515a7171c3149", "1.3.0", ["bn_[!d]*"], ["-Wl,-undefined,dynamic_lookup"]),
+}
+if "--held-out" in sys.argv:
+    SOURCES = HELD_OUT
+    # libtommath names random sources of other systems in code that never runs.
 ARCHES, LEVELS = ("arm64", "x86_64"), ("O0", "O2")
 CARRIERS = {"arm64": ["x%d" % n for n in range(8)], "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]}
 QUIET = ["-std=gnu17", "-fno-strict-aliasing", "-fwrapv", "-w", "-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-return-type",
@@ -69,13 +80,15 @@ def build(work, sources, lib, arch, level):
     _, _, _, files, defines = SOURCES[lib]
     p = work / f"{lib}-{arch}-{level}"
     p.mkdir()
+    files = [str(f.relative_to(sources / lib))[:-2] for pattern in files for f in sorted((sources / lib).glob(pattern + ".c"))]
+    unit = {f: p / (Path(f).name + ".o") for f in files}
     cc = ["clang", "-arch", arch]
     for f in files:
-        need(run(*cc, "-" + level, "-g", "-fvisibility=hidden", *defines, "-c", sources / lib / (f + ".c"), "-o", p / (f + ".o")))
+        need(run(*cc, "-" + level, "-g", "-fvisibility=hidden", *defines, "-c", sources / lib / (f + ".c"), "-o", unit[f]))
     need(run(*cc, "-" + level, "-c", HERE / "main.c", "-o", p / "main.o"))
-    objects = [p / "main.o"] + [p / (f + ".o") for f in files]
+    objects = [p / "main.o"] + list(unit.values())
     for name, more in (("full", []), ("bare-full", ["-Wl,-no_function_starts"])):
-        need(run(*cc, *objects, *more, "-o", p / name))
+        need(run(*cc, *objects, *defines, *more, "-o", p / name))
     need(run("dsymutil", p / "full", "-o", p / "full.dSYM"))
     for full, stripped in (("full", "program"), ("bare-full", "bare")):
         shutil.copy(p / full, p / stripped)
@@ -226,20 +239,39 @@ class Ghost:
         returned = re.findall(r"\breturn\b([^;]*);", text)
         return {"params": [["uint", 8]] * count, "returns": ["uint", 8] if any(r.strip() for r in returned) else ["void", 0]}
 
+    def call(self, text):
+        """Put each argument where the line says it is: a named register or the stack."""
+        m = re.search(r"(__call(?:_indirect\([^()]*\))?)\((.*)\);$", text)
+        if not m:
+            return text
+        carriers, arm = CARRIERS[self.arch], self.arch == "arm64"
+        given = [p.strip() for p in re.split(r",(?![^(]*\))", m[2]) if p.strip()]
+        stack = [p for p in given if p.startswith("*(")]
+        other = [p for p in given if p not in carriers and p not in stack]
+        last = max((carriers.index(p) + 1 for p in given if p in carriers), default=0)
+        full = len(carriers) if stack and not arm else last
+        args = [n if n in given else "0" for n in carriers[:full]] + other + stack
+        shape = "()"
+        if stack and arm:
+            # Variable arguments use the stack, however many registers are free.
+            rest = [re.match(r"[*][(](\w+)", p)[1] for p in stack] if full == len(carriers) else ["..."]
+            shape = "(" + ", ".join(["uint64_t"] * len(args[:full]) + rest) + ")"
+        return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
+
     def sources(self, a):
         code = []
         for l in self.lines(a):
             if l["ir"] == "unreached":
                 continue
             raw = l["text"]
-            text = re.sub(r"/\*.*?\*/", "", raw).strip()
+            text = self.call(re.sub(r"/\*.*?\*/", "", raw).strip())
             # The target of a direct call is in the comment.
-            if "__call(" in text:
+            if "__call<" in text:
                 target = re.search(r"/\* (?:bl|call|b|jmp) #?(0x[0-9a-f]+)", raw)
                 if target:
-                    text = text.replace("__call(", f"((uint64_t(*)()){target[1]}ull)(")
-            text = re.sub(r"__call_indirect\(([^(),]+)\)\(", r"((uint64_t(*)())(\1))(", text)
-            text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)\(", r"((uint64_t(*)())*(uint64_t *)((\1) + (\2)))(", text)
+                    text = re.sub(r"__call<(.*?)>\(", rf"((uint64_t(*)\1){target[1]}ull)(", text)
+            text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
+            text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
             # Several registers change; only the first one is a result.
             text = re.sub(r"^\((\w+)(?:, \w+)+\) = ", r"\1 = ", text)
             code.append(text + ";" if re.fullmatch(r"\w+:", text) else text)
@@ -492,7 +524,7 @@ def main():
             jobs = [(c, v) for c in cases for v in ("program", "bare")]
             read = dict(zip(jobs, few.map(both, jobs)))
         first = read[cases[0], "program"]
-        results["versions"] = {"ghost": {"commit": need(run("git", "-C", ROOT, "rev-parse", "HEAD")).strip(), "engine": first[0].report["info"]["engineRevision"],
+        results["versions"] = {"ghost": {"commit": os.environ.get("GHOST_TEST_COMMIT") or need(run("git", "-C", ROOT, "rev-parse", "HEAD")).strip(), "engine": first[0].report["info"]["engineRevision"],
                                          "decoder": first[0].report["info"]["decoder"], "sha256": hashlib.sha256(CLI.read_bytes()).hexdigest()},
                                "ghidra": {"version": first[1].report["ghidra"], "decompileTimeout": first[1].report["timeout"],
                                           "java": next((tools / "jdk").glob("*/Contents/Home")).parents[1].name},
@@ -541,6 +573,10 @@ def main():
                 tests.append(pool.submit(check, spawn, p, facts, symbols, address, arch, expected, read[case, "program"], row))
         for t in tests:
             t.result()
+    if "--held-out" in sys.argv:
+        # Nothing about a single function leaves this process.
+        out.write_text(need(run(sys.executable, HERE / "summary.py", "--totals", "-", input=json.dumps(results))))
+        return
     out.write_text(json.dumps(results, indent=1) + "\n")
     print(json.dumps(results["versions"], indent=1))
 

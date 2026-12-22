@@ -1,6 +1,7 @@
 """Tables from the output of compare.py.
 
     python3 tests/ghidra_compare/summary.py FULL.json RESULTS.json > RESULTS.md
+    python3 tests/ghidra_compare/summary.py --totals - < FULL.json
 
 FULL.json holds the text of every function. RESULTS.json is the same without it.
 """
@@ -12,14 +13,15 @@ import statistics
 import sys
 
 TOOLS = ("GHOST", "Ghidra")
-data = json.loads(Path(sys.argv[1]).read_text())
+TOTALS = sys.argv[1] == "--totals"  # held-out libraries: no line below the total
+data = json.loads(sys.stdin.read() if TOTALS else Path(sys.argv[1]).read_text())
 functions, programs = data["functions"], data["programs"]
 groups = collections.OrderedDict((p, [f for f in functions if f["program"] == p]) for p in programs)
 
 
 def table(head, rows):
     print("| " + " | ".join(head) + " |\n|" + "---|" + "---:|" * (len(head) - 1))
-    for r in rows:
+    for r in [r for r in rows if not TOTALS or r[0] == "**all**" or r[0] in TOOLS]:
         print("| " + " | ".join(str(c) for c in r) + " |")
     print()
 
@@ -58,6 +60,14 @@ table(["program", "tested", "GHOST compiles", "Ghidra compiles", "GHOST matches"
           sum(matched(f, "GHOST") and not matched(f, "Ghidra") for f in fs), sum(matched(f, "Ghidra") and not matched(f, "GHOST") for f in fs)])(
           [f for f in every if f["observable"]])))
 
+print("## Wrong results where both compile\n\nThe same functions for both tools, so neither is judged on functions that the other could not attempt.\n")
+wrong = lambda t: lambda f: compiled(f, t) and not matched(f, t)
+shared = lambda fs: [f for f in fs if f["observable"] and all(compiled(f, t) for t in TOOLS)]
+rate = lambda n, d: f"{n} ({100 * n / d:.1f}%)" if d else "0"
+table(["program", "both compile", "GHOST wrong", "Ghidra wrong", "both wrong"],
+      pairs(groups, lambda every: (lambda fs: [len(fs)] + [rate(sum(map(wrong(t), fs)), len(fs)) for t in TOOLS] + [
+          sum(wrong("GHOST")(f) and wrong("Ghidra")(f) for f in fs)])(shared(every))))
+
 print("## Readability\n\nMean per function, over functions for which both print a body. Register names: distinct names, then uses.\n")
 both = lambda fs: [f for f in fs if all(f["tools"][t]["body"] for t in TOOLS)]
 mean = lambda fs, k: [f"{statistics.mean(f['tools'][t][k] for f in both(fs)):.1f}" for t in TOOLS]
@@ -84,6 +94,9 @@ for t in TOOLS:
     rows.append([t] + [f"{c[a]} of {c[b]}" for a, b in (("count", "functions"), ("width", "params"), ("type", "params"), ("void", "functions"), ("returns", "functions"))])
 table(["tool", "right number of arguments", "argument width", "argument kind and width", "returns a value or not", "return kind and width"], rows)
 
+if TOTALS:
+    print("Versions: `" + json.dumps(data["versions"]) + "`")
+    sys.exit()
 print("## Why a tested function did not match\n")
 for t in TOOLS:
     why = collections.Counter()
