@@ -15,6 +15,7 @@ python3 tests/best_effort.py
 python3 tests/best_effort_calls.py
 python3 tests/best_effort_stack.py
 python3 tests/best_effort_pointer_auth.py
+python3 tests/best_effort_pointer_auth_lr.py
 python3 tests/best_effort_noreturn.py
 python3 tests/best_effort_memory.py
 python3 tests/best_effort_arithmetic.py

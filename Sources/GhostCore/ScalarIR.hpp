@@ -51,6 +51,8 @@ struct Op {
   Vec<besteffort::Access> accesses; // memory with a described address
   enum class Memory { none, reads, writes, unknown } memory = Memory::none; // otherwise
   bool authenticates = false; // signs or checks a pointer, never uses it
+  bool signsLink = false;     // signs the return address in x30 with SP
+  Str linkKey;                // key of a PACIxSP or AUTIxSP without a second modifier
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express
 };

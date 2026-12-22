@@ -60,6 +60,23 @@ Six starts that Apple lists hold only zero bytes, including `bioutil` `0x100003f
 
 In 1,200 functions the first instruction is unknown, and none of them has a modeled line. 1,189 begin with `pacibsppc`, a pointer-signing instruction that Capstone 5.0.6 does not decode, and are correct starts. Six are the empty starts above. The other five are starts Apple lists where the first word is not an instruction.
 
+### After decoding the Armv9.5 signing forms
+
+GHOST now decodes `pacibsppc`, `autibsppc`, `retabsppc` and the 13 related register, label and return forms itself, plus `pacm`. Encodings come from LLVM and effects from Arm's A64 reference (2026-03). These are the arm64e.x1 slices of the 58 programs above that have one:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Functions | 12,467 | 12,467 |
+| First instruction unknown | 6,075 | 8 |
+| Undecoded 4-byte words | 16,091 | 2,956 |
+| Lines after a point no path passes | 616,987 | 58,033 |
+| Modeled lines | 34,325 | 318,612 |
+| Inferred lines | 0 | 122,756 |
+| Unverified lines | 635,158 | 274,815 |
+| Fully modeled functions | 122 | 122 |
+
+Across 169 reports of all slices, no function was added, removed or resized, and all 280 fully modeled functions are identical. Of the words that are still undecoded, 2,635 are `addpt` and `subpt`.
+
 ### Checked by hand
 
 The 5 functions that `boundary-changes.txt` shows as longer, then 20 random ones of the 255 shorter. LLVM's disassembly, Apple's list of starts and the unwind table were compared with the end GHOST reports now.

@@ -1227,6 +1227,11 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     next.args = registers.reads;
     next.authenticates = i.mnemonic.starts_with("pac") || i.mnemonic.starts_with("aut") ||
                          i.mnemonic.starts_with("xpac") || i.mnemonic == "bti";
+    next.signsLink = arm && i.mnemonic.starts_with("pac") && registers.writes == Vec<Str>{"x30"} &&
+                     registers.reads.size() > 1;
+    if (arm && !i.afterPACM && (i.mnemonic == "paciasp" || i.mnemonic == "pacibsp" ||
+                                i.mnemonic == "autiasp" || i.mnemonic == "autibsp"))
+      next.linkKey = i.mnemonic.substr(4, 1);
     const bool memory = i.operands.find('[') != Str::npos && i.mnemonic != "lea" && i.mnemonic != "nop";
     if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big))
       next.accesses = *accesses;
@@ -1390,10 +1395,15 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       } else if (i.flow == "trap") {
         leave("trap", "__trap();" + comment);
       } else if (i.flow == "return") {
-        if (arm && (i.mnemonic == "retaa" || i.mnemonic == "retab")) {
+        if (arm && (i.mnemonic == "retaa" || i.mnemonic == "retab" || pauthlr::returns(i.mnemonic))) {
           op = Op{i.va};
           op.code = "return";
           op.args = {"x0"};
+          // The second modifier is read here too.
+          if (const auto c = besteffort::carrier(i.operands, true); c.kind == besteffort::Carrier::value)
+            op.args.push_back(c.name);
+          else if (i.afterPACM && pauthlr::modifierAfterPACM(i.mnemonic))
+            op.args.push_back("x16");
           op.valueBits = 64;
           op.reason = source(i);
         } else if (op.code != "return")
@@ -1894,7 +1904,7 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
     if (immediate(id) || def(id).op != "unknown.write" || def(id).var != "x30")
       return nullptr;
     const auto &op = *at.at(def(id).va);
-    return op.authenticates && op.statement.find("__paci") != Str::npos &&
+    return op.signsLink &&
                    std::find(op.args.begin(), op.args.end(), "x30") != op.args.end() && used(op, "x30") == "in_x30"
                ? &op : nullptr;
   };
@@ -2068,15 +2078,14 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
     if (!q.dom.visited[b])
       continue;
     for (auto &op : q.blocks[b].ops) {
-      const auto name = op.statement.find("__auti");
-      if (!op.authenticates || name == Str::npos || op.statement.compare(name + 7, 3, "sp(") ||
+      if (op.linkKey.empty() || op.signsLink ||
           std::find(op.args.begin(), op.args.end(), "x30") == op.args.end())
         continue;
       Str id = used(op, "x30");
       if (const auto it = q.loads.find(id); it != q.loads.end() && !it->second.value.empty())
         id = it->second.value;
       const auto *sign = signer(id);
-      if (!sign || sign->statement.find("__paci" + op.statement.substr(name + 6, 4)) == Str::npos)
+      if (!sign || sign->linkKey != op.linkKey)
         continue;
       const auto then = offsetOf(used(*sign, pointer)), now = offsetOf(used(op, pointer));
       if (!then || !now || *then != *now)

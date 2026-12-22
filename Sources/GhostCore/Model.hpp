@@ -135,6 +135,7 @@ struct Ins {
   std::optional<EffectiveAddress> lea;
   bool needsRelocation = false;
   bool indirectOperand = false;
+  bool afterPACM = false; // ARM64: the previous instruction is PACM
 };
 struct Function {
   U start, end;

@@ -232,6 +232,13 @@ inline IntrinsicText intrinsicText(const Ins &i, const Vec<Str> &reads, bool arm
   for (const auto &r : reads)
     if (!shown.contains(r)) out.args.push_back(r);
 
+  // The return address comes first, then SP, then the second modifier.
+  if (arm && (m.starts_with("autiasppc") || m.starts_with("autibsppc"))) {
+    out.args = reads;
+    if (!m.ends_with("r") || i.operands == "xzr") out.args.push_back(scalar(i.operands));
+    out.name = "__" + m;
+    return out;
+  }
   // The suffix states the access or operation width.
   Str name = "__" + m;
   auto bits = [&](size_t p) { return p < operands.size() ? registerBits(operands[p], arm) : 0; };

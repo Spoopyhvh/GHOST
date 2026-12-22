@@ -1,4 +1,5 @@
 #pragma once
+#include "PointerAuthLR.hpp"
 #include "Model.hpp"
 #include <algorithm>
 #include <optional>
@@ -104,7 +105,23 @@ inline std::optional<RegisterEffects> pointerAuthentication(const Ins &i) {
       zero = {"paciza", "pacizb", "pacdza", "pacdzb", "autiza", "autizb", "autdza", "autdzb",
               "xpaci", "xpacd"};
   const auto &m = i.mnemonic;
-  if (m == "bti") return RegisterEffects{true, {}, {}};
+  if (m == "bti" || m == "pacm") return RegisterEffects{true, {}, {}};
+  static const std::set<Str> linkPC = {"paciasppc", "pacibsppc", "pacnbiasppc", "pacnbibsppc",
+                                       "autiasppc", "autibsppc"},
+      fixedTwo = {"pacia171615", "pacib171615", "autia171615", "autib171615"};
+  if (linkPC.contains(m)) return RegisterEffects{true, {"x30", "sp"}, {"x30"}};
+  if (fixedTwo.contains(m)) return RegisterEffects{true, {"x17", "x16", "x15"}, {"x17"}};
+  if (m == "autiasppcr" || m == "autibsppcr") {
+    const auto second = carrier(i.operands, true);
+    if (second.kind == Carrier::unknown) return RegisterEffects{};
+    RegisterEffects out{true, {"x30", "sp"}, {"x30"}};
+    if (second.kind == Carrier::value && second.name != "x30") out.reads.push_back(second.name);
+    return out;
+  }
+  if (i.afterPACM)
+    if (const char *second = pauthlr::modifierAfterPACM(m))
+      return second == Str("x16") ? RegisterEffects{true, {"x30", "sp", "x16"}, {"x30"}}
+                                  : RegisterEffects{true, {"x17", "x16", "x15"}, {"x17"}};
   if (link.contains(m)) return RegisterEffects{true, {"x30", "sp"}, {"x30"}};
   if (linkZero.contains(m)) return RegisterEffects{true, {"x30"}, {"x30"}};
   if (fixed.contains(m)) return RegisterEffects{true, {"x17", "x16"}, {"x17"}};
@@ -137,7 +154,7 @@ inline std::optional<RegisterEffects> pointerAuthentication(const Ins &i) {
 inline bool canFailAuthentication(const Str &m) {
   return m.starts_with("aut") || m == "ldraa" || m == "ldrab" || m == "retaa" || m == "retab" ||
          m.starts_with("braa") || m.starts_with("brab") || m.starts_with("blraa") ||
-         m.starts_with("blrab") || m == "eretaa" || m == "eretab";
+         m.starts_with("blrab") || m == "eretaa" || m == "eretab" || pauthlr::returns(m);
 }
 inline RegisterEffects registerEffects(const Ins &i, bool arm) {
   if (arm)

@@ -1,4 +1,5 @@
 #include "Imports.hpp"
+#include "PointerAuthLR.hpp"
 #include <capstone/capstone.h>
 #include <memory>
 namespace ghost {
@@ -225,6 +226,10 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
       if (auto name = cs_reg_name(h, write[j]))
         row.writes.emplace_back(name);
   }
+  if (arm && row.mnemonic == "hint" && row.bytes == "ff2403d5") {
+    row.mnemonic = "pacm";
+    row.operands.clear();
+  }
   // Capstone 5 reports the first source of these flag-setting aliases as a
   // write.
   if (arm && (row.mnemonic == "cmp" || row.mnemonic == "cmn" ||
@@ -348,6 +353,20 @@ static Ins normalize(const Decoder &decoder, cs_insn &i, const Image &image, U o
   }
   return row;
 }
+// ARM64 instructions that Capstone rejects.
+static std::optional<Ins> decodeMissing(const Decoder &d, const uint8_t *p, size_t left, U va, U off) {
+  if (!d.arm64 || left < 4)
+    return {};
+  Ins row{va, off, 4, "", "", "", "next"};
+  for (int k = 0; k < 4; k++) {
+    row.bytes += "0123456789abcdef"[p[k] >> 4];
+    row.bytes += "0123456789abcdef"[p[k] & 15];
+  }
+  const uint32_t word = p[0] | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+  if (!pauthlr::decode(word, row))
+    return {};
+  return row;
+}
 Analysis analyze(const Image &m, unsigned limit, bool recursive) {
   Analysis a;
   Decoder d(m);
@@ -443,6 +462,15 @@ Analysis analyze(const Image &m, unsigned limit, bool recursive) {
       const auto from = p;
       const size_t before = left;
       if (!cs_disasm_iter(d.handle, &p, &left, &va, raw)) {
+        if (auto row = decodeMissing(d, p, left, va, off)) {
+          p += row->size;
+          va += row->size;
+          left -= row->size;
+          live = row->flow != "return";
+          afterCall = false;
+          a.ins.push_back(std::move(*row));
+          continue;
+        }
         // Fixed-width code stays aligned, so there it is one unknown
         // instruction in a real function.
         if (here != trusted.end() && d.x86)
@@ -495,6 +523,8 @@ Analysis analyze(const Image &m, unsigned limit, bool recursive) {
             [](auto &x, auto &y) { return x.va < y.va; });
   std::set<U> valid;
   U previousEnd = 0;
+  for (size_t n = 1; n < a.ins.size(); n++)
+    a.ins[n].afterPACM = a.ins[n - 1].mnemonic == "pacm" && a.ins[n].va == a.ins[n - 1].va + 4;
   for (auto &i : a.ins) {
     require(i.va >= previousEnd, "overlapping code sections");
     previousEnd = i.va + i.size;
@@ -585,9 +615,13 @@ Analysis analyze(const Image &m, unsigned limit, bool recursive) {
     auto ptr = data.data();
     auto length = data.size();
     U next = pc;
-    if (!cs_disasm_iter(d.handle, &ptr, &length, &next, raw))
+    const U off = m.sliceOffset + sec.offset + delta;
+    auto missing = decodeMissing(d, ptr, length, pc, off);
+    if (missing)
+      next = pc + missing->size;
+    else if (!cs_disasm_iter(d.handle, &ptr, &length, &next, raw))
       continue;
-    auto row = normalize(d, *raw, m, m.sliceOffset + sec.offset + delta);
+    auto row = missing ? std::move(*missing) : normalize(d, *raw, m, off);
     if (row.direct)
       work.push_back(row.target);
     if (row.flow == "next" || row.flow == "conditional" || row.flow == "call")
