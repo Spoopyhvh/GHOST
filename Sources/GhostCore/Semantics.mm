@@ -459,10 +459,15 @@ struct Program {
       auto i = queue.back();
       queue.pop_back();
       auto &d = defs[i];
-      auto state = d.op == "input" ? Definition::unknown : Definition::bottom;
+      // A clobbered value has no operands to wait for. Leaving it at bottom
+      // would let a phi ignore it and keep the other path's constant.
+      const bool opaque = unknownValue(d.op);
+      auto state = opaque ? Definition::unknown : Definition::bottom;
       U value = 0;
       Vec<U> args;
       for (auto &s : d.args) {
+        if (opaque)
+          break;
         auto st = Definition::constant;
         U v = 0;
         if (immediate(s))
