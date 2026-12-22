@@ -2887,7 +2887,8 @@ static NSString *recordDeclaration(NSString *type, NSArray *fields) {
     if (bytes == 16)
       [out appendFormat:@"    uint8_t %@[16];\n", field[@"name"]];
     else
-      [out appendFormat:@"    uint%u_t %@;\n", bytes * 8, field[@"name"]];
+      [out appendFormat:@"    %@int%u_t %@;\n", [field[@"signedness"] isEqual:@"signed"] ? @"" : @"u",
+                        bytes * 8, field[@"name"]];
     cursor = offset + bytes;
   }
   [out appendString:@"} __attribute__((packed));"];
@@ -2955,6 +2956,28 @@ static NSDictionary *inferSignature(const Program &q, const besteffort::Conventi
 }
 
 // Follow full-width copies and confirmed stack reloads to an entry argument.
+static Str entryValue(const Program &q, Str id) {
+  Names seen;
+  while (q.index.contains(id) && seen.insert(id).second) {
+    const auto load = q.loads.find(id);
+    if (load != q.loads.end() && load->second.bytes == 8 && !load->second.inferred &&
+        !load->second.value.empty()) {
+      id = load->second.value;
+      continue;
+    }
+    const auto &d = q.defs.at(q.index.at(id));
+    if (d.op != "copy" || d.operationBits != 64 || d.tree || d.args.size() != 1) break;
+    id = d.args.front();
+  }
+  return id;
+}
+
+static NSString *extensionEvidence(const besteffort::Access &access) {
+  if (access.store || access.merges || access.value.empty() || access.resultBits <= access.bytes * 8)
+    return @"none";
+  return access.sign ? @"sign" : @"zero";
+}
+
 static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention &abi, FieldNames &names) {
   struct Field {
     unsigned bytes;
@@ -2963,9 +2986,23 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
   };
   std::map<Str, std::map<int64_t, Field>> layouts;
   Names ambiguous;
+  auto forwarding = array();
   for (size_t b = 0; b < q.blocks.size(); ++b) {
     if (!q.dom.visited[b]) continue;
     for (const auto &op : q.blocks[b].ops) {
+      if (op.code == "unknown.call") {
+        const auto &uses = q.uses.at(op.address);
+        for (size_t k = 0; k < abi.integers.size(); ++k) {
+          const auto reg = std::find(op.args.begin(), op.args.end(), abi.integers[k]);
+          if (reg == op.args.end()) continue;
+          const auto id = entryValue(q, uses.at(reg - op.args.begin()));
+          if (!id.starts_with("in_")) continue;
+          const auto origin = std::find(abi.integers.begin(), abi.integers.end(), id.substr(3));
+          if (origin == abi.integers.end()) continue;
+          [forwarding addObject:@{@"site": @(op.address), @"parameterIndex": @(k),
+                                  @"argumentIndex": @(origin - abi.integers.begin())}];
+        }
+      }
       if (op.code != "memory.access") continue;
       for (const auto &access : op.accesses) {
         const auto &at = access.at;
@@ -2973,18 +3010,7 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
         const auto base = std::find(op.args.begin(), op.args.end(), at.base);
         if (base == op.args.end()) continue;
         Str id = q.uses.at(op.address).at(base - op.args.begin());
-        Names seen;
-        while (q.index.contains(id) && seen.insert(id).second) {
-          const auto load = q.loads.find(id);
-          if (load != q.loads.end() && load->second.bytes == 8 && !load->second.inferred &&
-              !load->second.value.empty()) {
-            id = load->second.value;
-            continue;
-          }
-          const auto &d = q.defs.at(q.index.at(id));
-          if (d.op != "copy" || d.operationBits != 64 || d.tree || d.args.size() != 1) break;
-          id = d.args.front();
-        }
+        id = entryValue(q, id);
         if (!id.starts_with("in_")) continue;
         const Str reg = id.substr(3);
         if (std::find(abi.integers.begin(), abi.integers.end(), reg) == abi.integers.end()) continue;
@@ -2997,6 +3023,7 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
         if (field.bytes != access.bytes) ambiguous.insert(reg);
         field.uses.push_back(&access);
         [field.evidence addObject:@{@"address": addr(q.shownAt(op.address)),
+                                    @"extension": extensionEvidence(access),
                                     @"access": access.store ? @"write" : @"read"}];
       }
     }
@@ -3013,7 +3040,13 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
       if (offset < next) break;
       next = offset + field.bytes;
       NSString *name = [NSString stringWithFormat:@"field_%llx", (unsigned long long)offset];
-      [fields addObject:@{@"offset": @(offset), @"bytes": @(field.bytes), @"name": name,
+      bool sign = false, zero = false;
+      for (NSDictionary *use in field.evidence) {
+        sign |= [use[@"extension"] isEqual:@"sign"];
+        zero |= [use[@"extension"] isEqual:@"zero"];
+      }
+      NSString *kind = sign && zero ? @"mixed" : sign ? @"signed" : zero ? @"unsigned" : @"unknown";
+      [fields addObject:@{@"signedness": kind, @"offset": @(offset), @"bytes": @(field.bytes), @"name": name,
                           @"expression": [NSString stringWithFormat:@"arg%zu->%@", k, name],
                           @"evidence": field.evidence}];
     }
@@ -3032,7 +3065,7 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
                               @"minimumBytes": @(next), @"register": ns(reg), @"argumentIndex": @(k), @"confidence": @"inferred",
                               @"kind": @"pointer", @"fields": fields}];
   }
-  return @{@"status": @"available", @"candidates": candidates,
+  return @{@"status": @"available", @"candidates": candidates, @"_forwarding": forwarding,
            @"signature": inferSignature(q, abi, candidates, name),
            @"limitations": @[@"Fixed offsets may refer to an array or buffer. Widths describe accesses, not declared types."]};
 }
