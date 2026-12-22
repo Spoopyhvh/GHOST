@@ -446,6 +446,46 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
       }
       return write(parts[0], value) ? finish() : Vec<Op>{};
     }
+    if ((m == "lsl" || m == "lsr" || m == "asr" || m == "ror") && parts.size() == 3) {
+      const auto value = same(1);
+      std::optional<Exact> by;
+      if (const auto n = imm(2)) by = *n >= 0 && *n < bits ? std::optional(number(U(*n), bits)) : std::nullopt;
+      else if (const auto r = same(2)) by = both(*r, number(bits - 1, bits));
+      if (!value || !by) return {};
+      const auto out = m == "ror"
+          ? either(shift(N::shr, *value, *by), shift(N::shl, *value, both(sub(number(0, bits), *by), number(bits - 1, bits))))
+          : shift(m == "lsl" ? N::shl : m == "lsr" ? N::shr : N::sar, *value, *by);
+      return write(parts[0], out) ? finish() : Vec<Op>{};
+    }
+    static const std::set<Str> fields = {"ubfiz", "sbfiz", "ubfx", "sbfx", "bfi", "bfxil"};
+    if (fields.contains(m) && parts.size() == 4) {
+      const auto value = same(1), old = same(0);
+      const auto at = imm(2), width = imm(3);
+      if (!value || !old || !at || !width || *at < 0 || *width < 1 || *at + *width > bits) return {};
+      const unsigned lsb = *at, size = *width;
+      const U mask = truncate(~U{0}, size);
+      // Only BFI and BFXIL read the old destination.
+      if (m != "bfi" && m != "bfxil") {
+        from.args.clear();
+        const auto source = *same(1);
+        Exact out = m == "ubfiz" ? shift(N::shl, both(source, number(mask, bits)), lsb)
+            : m == "ubfx" ? both(shift(N::shr, source, lsb), number(mask, bits))
+            : shift(N::sar, shift(N::shl, source, m == "sbfx" ? bits - lsb - size : bits - size),
+                    m == "sbfx" ? bits - size : bits - size - lsb);
+        return write(parts[0], out) ? finish() : Vec<Op>{};
+      }
+      const unsigned to = m == "bfi" ? lsb : 0;
+      const auto field = both(m == "bfi" ? *value : shift(N::shr, *value, lsb), number(mask, bits));
+      const auto out = either(both(*old, number(~(mask << to), bits)), shift(N::shl, field, to));
+      return write(parts[0], out) ? finish() : Vec<Op>{};
+    }
+    if (m == "extr" && parts.size() == 4) {
+      const auto high = same(1), low = same(2);
+      const auto by = imm(3);
+      if (!high || !low || !by || *by < 0 || *by >= bits) return {};
+      const auto out = *by ? either(shift(N::shr, *low, unsigned(*by)), shift(N::shl, *high, unsigned(bits - *by))) : *low;
+      return write(parts[0], out) ? finish() : Vec<Op>{};
+    }
     if ((m == "sxtb" || m == "sxth" || m == "sxtw" || m == "uxtb" || m == "uxth" || m == "uxtw") && parts.size() == 2) {
       const auto value = from.read(parts[1]);
       const unsigned width = m[3] == 'b' ? 8 : m[3] == 'h' ? 16 : 32;
@@ -502,6 +542,72 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
       compare(m == "inc" ? Flags::increment : Flags::decrement, *l, number(1, bits));
       return write(parts[0], m == "inc" ? add(*l, number(1, bits)) : sub(*l, number(1, bits))) ? finish() : Vec<Op>{};
     }
+  }
+  static const std::set<Str> shifts = {"shl", "sal", "shr", "sar", "rol", "ror"};
+  if (shifts.contains(m) && parts.size() <= 2) {
+    const U most = bits == 64 ? 63 : 31;
+    const auto n = parts.size() == 1 ? std::optional<int64_t>(1) : imm(1);
+    if (!n && parts[1] != "cl") return {};
+    const Str code = m == "sar" ? "ashr" : m == "shr" ? "shr" : "shl";
+    const auto count = n ? number(U(*n) & most, 64) : both(from.variable("rcx"), number(most, 64));
+    if (m == "rol" || m == "ror") {
+      const auto by = n ? number(count.value % bits, 64) : both(from.variable("rcx"), number(bits - 1, 64));
+      const auto back = n ? number((bits - by.value) % bits, 64)
+                          : both(sub(number(0, 64), from.variable("rcx")), number(bits - 1, 64));
+      const auto out = isNumber(by, 0) ? *l : either(shift(m == "rol" ? N::shl : N::shr, *l, by),
+                                                     shift(m == "rol" ? N::shr : N::shl, *l, back));
+      if (!isNumber(count, 0)) {
+        op.flagsClobbered = true;
+        op.flagValues = std::make_shared<FlagValues>();
+        op.flagValues->keeps = flagZero | flagSign;
+        op.flagValues->value[0] = m == "rol" ? bit(out, 0) : top(out);
+        if (isNumber(count, 1))
+          op.flagValues->value[3] = m == "rol" ? top(differ(out, *l)) : top(differ(out, shift(N::shl, out, 1u)));
+        if (!n) op.flagValues->unchangedIf = isZero(count);
+      }
+      return write(parts[0], out) ? finish() : Vec<Op>{};
+    }
+    // Counts can exceed the width of a narrow operand.
+    const auto wide = code == "ashr" ? extend(*l, 64) : resize(*l, 64);
+    const bool narrow = bits < 32;
+    const auto value = narrow ? wide : *l;
+    const auto out = resize(shift(code == "shl" ? N::shl : code == "shr" ? N::shr : N::sar, value, count), bits);
+    if (!isNumber(count, 0)) {
+      op.flagsClobbered = true;
+      if (n)
+        op.flagValues = std::make_shared<FlagValues>(shiftFlags(code, *l, out, count.value, {}));
+      else {
+        op.flagValues = std::make_shared<FlagValues>();
+        auto &f = *op.flagValues;
+        f.value[1] = isZero(out);
+        f.value[2] = top(out);
+        if (!narrow) {
+          const auto at = code == "shl" ? sub(number(bits, 64), count) : sub(count, number(1, 64));
+          f.value[0] = resize(both(shift(N::shr, *l, at), number(1, bits)), 1);
+        }
+        f.unchangedIf = isZero(count);
+      }
+    }
+    return write(parts[0], out) ? finish() : Vec<Op>{};
+  }
+  if ((m == "shld" || m == "shrd") && parts.size() == 3 && bits >= 32) {
+    const auto r = same(1);
+    const auto n = imm(2);
+    if (!r || isNumber(*r) || (!n && parts[2] != "cl")) return {};
+    const auto count = n ? number(U(*n) & (bits - 1), 64) : both(from.variable("rcx"), number(bits - 1, 64));
+    if (isNumber(count, 0)) return write(parts[0], *l) ? finish() : Vec<Op>{};
+    const bool left = m == "shld";
+    const auto back = n ? number(bits - count.value, 64) : sub(number(bits, 64), count);
+    const auto moved = either(shift(left ? N::shl : N::shr, *l, count), shift(left ? N::shr : N::shl, *r, back));
+    const auto out = n ? moved : choose(isZero(count), *l, moved);
+    op.flagsClobbered = true;
+    op.flagValues = std::make_shared<FlagValues>();
+    op.flagValues->value[0] = resize(both(shift(N::shr, *l, left ? back : n ? number(count.value - 1, 64)
+                                                                          : sub(count, number(1, 64))), number(1, bits)), 1);
+    op.flagValues->value[1] = isZero(out);
+    op.flagValues->value[2] = top(out);
+    if (!n) op.flagValues->unchangedIf = isZero(count);
+    return write(parts[0], out) ? finish() : Vec<Op>{};
   }
   if (parts.size() != 2) return {};
   const auto r = same(1);
