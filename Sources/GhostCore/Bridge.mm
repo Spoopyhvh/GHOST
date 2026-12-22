@@ -608,7 +608,7 @@ static NSDictionary *snapshot(const Image &m, const Analysis &a,
     NSMutableString *hash = [NSMutableString string];
     for (auto b : digest)
       [hash appendFormat:@"%02x", b];
-    auto semantic = scalarModel ? functionSemantics(m, a, f, successors, includeBestEffort) : @{
+    auto semantic = scalarModel ? functionSemantics(m, a, f, successors, includeBestEffort, switches) : @{
       @"status" : @"unsupported",
       @"limitations" : @[
         @"This architecture currently supports disassembly without a scalar lift."
@@ -911,7 +911,7 @@ static NSDictionary *singleFunction(const Image &m, unsigned limit, U address) {
   Function f = *found;
   const bool scalar = m.arch == "arm64" || m.arch == "x86_64" || m.arch == "x86";
   auto flow = recoverFlow(m, a, f);
-  NSDictionary *semantic = scalar ? functionSemantics(m, a, f, flow.successors, true) : @{};
+  NSDictionary *semantic = scalar ? functionSemantics(m, a, f, flow.successors, true, flow.switches) : @{};
   return @{
     @"schema" : @1,
     @"boundaryRevision" : @(boundaryRevision),

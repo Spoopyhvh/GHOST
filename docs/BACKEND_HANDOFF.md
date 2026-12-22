@@ -29,3 +29,13 @@ All 19 new zlib bodies compiled. All 18 observable replacements matched after co
 The remaining x86-64 O2 inflateResetKeep was unobservable. A separate direct test against the original object compared return codes and stream and inflate state after resetting four modes (-15, 15, 31, 47), with and without a valid free callback, plus a null stream. All nine passed. This does not change the workload score.
 
 Additional full-register copies and XORs use the same text and barriers as the first pass. Eight added CPU cases passed 15,200 executions. The four held-out libraries were excluded.
+
+## Tail calls and switch evidence
+
+Claude Code milestone 1 can proceed independently. The backend adds tests/best_effort_tail.py to scripts/test.sh. Keep both test additions on integration. No merge performed.
+
+A narrow Mach-O wrapper ends in an unverified unknown.call line with return __call(...), call.tail true and call.target set to the linked address. Preserve the whole line and its source link. The backend assumes an integer return and lists all potentially forwarded integer registers. Stack and vector arguments can be missing. A leave.jump line may now have a switch object matching the existing CFG table, with null targets for invalid entries. The readable view can leave that evidence on the original line.
+
+On the same 549 local zlib builds, complete bodies increased from 475 to 486 with no losses. Eleven tail wrappers compiled and all nine observable cases matched. Neither gzopen64 build was observable. In a separate check, substituting each recovered gzopen64 for gzopen (same destination and argument setup) matched the workload with five calls per architecture. Do not include these in the standard score.
+
+An isolated build with Claude's in-progress readable sources preserved all eleven return lines and unverified labels. It passed the readable rules and switch checks, including damaged table entries. Repeat against the final readable commit before merging.

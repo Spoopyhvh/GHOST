@@ -74,6 +74,7 @@ struct Program {
   bool bestEffort = false;
   Names read; // Best effort: definitions that a printed line reads.
   std::map<U, NSDictionary *> callDetails;
+  std::map<U, U> tailTargets;
   struct Conflict { U at; Str reg; int64_t found, expected; Str source; };
   Vec<Conflict> conflicts;
   // Calls and returns: checked, without unwind information, or with an
@@ -1223,11 +1224,41 @@ struct Printer {
            "variable");
   }
 };
+// A single-block forwarding wrapper can change argument registers, but
+// must leave the caller's stack, link and saved registers intact.
+static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool arm,
+                        const besteffort::Convention &abi) {
+  if (!abi.known() || m.format != "Mach-O 64" || !jump->direct || jump->needsRelocation ||
+      jump->mnemonic != (arm ? "b" : "jmp") || !m.starts.contains(first->va) ||
+      !m.starts.contains(jump->target) || jump->target == first->va)
+    return false;
+  const Ins *stop = jump;
+  if (!arm && jump - first >= 3 && first->mnemonic == "push" && first->operands == "rbp" &&
+      first[1].mnemonic == "mov" && first[1].operands == "rbp, rsp" &&
+      jump[-1].mnemonic == "pop" && jump[-1].operands == "rbp") {
+    first += 2;
+    --stop;
+  }
+  for (; first != stop; ++first) {
+    if (first->mnemonic != "mov" || first->needsRelocation) return false;
+    const auto parts = besteffort::splitOperands(first->operands);
+    if (parts.size() != 2) return false;
+    auto argument = [&](const Str &reg) {
+      const auto name = besteffort::carrier(reg, arm).name;
+      return besteffort::registerBits(reg, arm) >= 32 &&
+             std::find(abi.integers.begin(), abi.integers.end(), name) != abi.integers.end();
+    };
+    if (!argument(parts[0]) || !(argument(parts[1]) || besteffort::integerText(parts[1]))) return false;
+  }
+  return true;
+}
+
 // Copy of a partially modeled function in which every operation outside the
 // model has explicit unknown results. It shares the block graph only.
 void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *end, bool arm,
                         const besteffort::Convention &abi) {
   const int n = q.blocks.size();
+  const Ins *firstInstruction = it;
   std::map<U, const Ins *> at;
   q.bestEffort = q.wide = q.complete = true;
   q.diagnostics = array();
@@ -1595,6 +1626,15 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
           op.reason = source(i);
         } else if (op.code != "return")
           leave("return", "return /* value unresolved */;" + comment);
+      } else if (i.flow == "jump" && b == 0 && block.taken < 0 &&
+                 tailWrapper(m, firstInstruction, it, arm, abi)) {
+        q.tailTargets[i.va] = i.target;
+        op = Op{i.va};
+        op.code = "unknown.call";
+        op.observed = true;
+        op.unknownWrites = {"flags", "cmp_l", "cmp_r"};
+        op.reason = source(i) + "; inferred tail call, integer return assumed";
+        op.statement = "__call";
       } else if (i.flow == "jump") {
         if (!i.direct || block.taken < 0) {
           Str targets;
@@ -1739,7 +1779,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
-                                : op.code.starts_with("leave.") || op.noReturn || op.code == "branch.open")
+                                : q.tailTargets.contains(op.address) || op.code.starts_with("leave.") || op.noReturn || op.code == "branch.open")
       edge(b, n);
     else if (q.succ[b].empty()) {
       block.trailer = "/* control continues past the decoded function end */";
@@ -2626,7 +2666,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     auto emit = [&](const Vec<Str> &order, const Grades &g, bool describeRest) {
       Str first, last;
       for (int k = 0; k < (int)order.size(); k++)
-        if (g.grade[k] >= possible || (g.grade[k] == entry && k < g.highest))
+        if (g.grade[k] >= possible || (g.grade[k] == entry && (k < g.highest || (describeRest && q.tailTargets.contains(op.address)))))
           arguments.push_back({order[k], g.ids[k], g.grade[k] == likely, g.reasons[k]});
         else if (describeRest && g.grade[k] == entry) {
           if (first.empty())
@@ -2716,6 +2756,11 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       }
     }
     Str text = results.empty() ? "" : results.size() == 1 ? results[0] + " = " : "(" + join(results) + ") = ";
+    const bool tail = q.tailTargets.contains(op.address);
+    if (tail) {
+      text = "return ";
+      more = true; // Forwarded stack slots and vector arguments are unknown.
+    }
     text += op.statement + "(" + arguments + "); /* " + op.reason;
     Str import = op.import;
     for (size_t at; (at = import.find("*/")) != Str::npos;)
@@ -2747,6 +2792,12 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
     };
+    if (tail) {
+      NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
+      details[@"tail"] = @YES;
+      details[@"target"] = addr(q.tailTargets.at(op.address));
+      q.callDetails[op.address] = details;
+    }
   });
 }
 // Every reachable instruction without its own line gets a stated reason.
@@ -3308,7 +3359,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
 NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
-                                bool includeBestEffort) {
+                                bool includeBestEffort, NSArray *switches) {
   NSDictionary *bestEffort = nil;
   NSDictionary *result = modeledSemantics(m, a, f, successors,
                                           includeBestEffort, bestEffort);
@@ -3323,6 +3374,25 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
     };
   }
   NSMutableDictionary *output = [result mutableCopy];
-  output[@"bestEffort"] = [bestEffort mutableCopy];
+  NSMutableDictionary *view = [bestEffort mutableCopy];
+  // Carry the CFG evidence into single-function output. Keep missing cases
+  // null and the jump unverified even when all observed targets are local.
+  if (switches.count && view[@"lines"]) {
+    NSMutableDictionary *dispatch = [NSMutableDictionary dictionary];
+    for (NSDictionary *table in switches)
+      dispatch[table[@"dispatch"]] = table;
+    NSMutableArray *lines = [view[@"lines"] mutableCopy];
+    for (NSUInteger i = 0; i < lines.count; ++i) {
+      NSDictionary *line = lines[i];
+      NSDictionary *table = dispatch[line[@"address"]];
+      if (!table || ![line[@"ir"] isEqual:@"leave.jump"]) continue;
+      NSMutableDictionary *row = [line mutableCopy];
+      row[@"switch"] = table;
+      row[@"why"] = @"The table identifies candidate destinations. The indirect jump remains unverified.";
+      lines[i] = row;
+    }
+    view[@"lines"] = lines;
+  }
+  output[@"bestEffort"] = view;
   return output;
 }
