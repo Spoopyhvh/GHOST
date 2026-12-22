@@ -29,6 +29,12 @@ struct Op {
   std::optional<int> frameOffset;
   Vec<Str> storedBytes;
   bool armCondition = false;
+  // Best-effort pass only. The modeled pass leaves these at their defaults.
+  bool observed = false;     // always live and always printed
+  bool definesFlags = false; // also produces the raw architectural flags
+  Vec<Str> unknownWrites;    // each receives a new unknown SSA value
+  Str statement;             // text for an operation outside the model
+  Str predicateText;         // condition that the integer model cannot express
 };
 // Values the engine cannot compute. Constant folding must never evaluate them.
 inline bool unknownValue(const Str &code) {
@@ -509,10 +515,15 @@ inline bool logical(Flags flags) {
 }
 inline bool consumesFlags(const Op &op) {
   return op.code == "select" || op.code == "setcc8" ||
-         (op.code == "branch" && op.args.front() == "cmp_l");
+         ((op.code == "branch" || op.code == "branch.open") &&
+          op.args.front() == "cmp_l");
 }
 inline Vec<Effect> effects(const Op &op) {
   Vec<Effect> result;
+  for (const auto &reg : op.unknownWrites)
+    result.push_back({reg, "unknown.write", {}, 64});
+  if (op.definesFlags)
+    result.push_back({"flags", "unknown.flags", op.args, 64});
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
     result.push_back({dest, code, args, bits ? bits : op.valueBits});
   };
@@ -534,9 +545,11 @@ inline Vec<Effect> effects(const Op &op) {
   return result;
 }
 inline Vec<Str> writes(const Op &op) {
-  Vec<Str> out;
+  Vec<Str> out = op.unknownWrites;
+  if (op.definesFlags)
+    out.push_back("flags");
   if (op.code == "compare" || op.flagOutput != Flags::unchanged)
-    out = {"cmp_l", "cmp_r"};
+    out.insert(out.end(), {"cmp_l", "cmp_r"});
   if (!op.dest.empty())
     out.push_back(op.dest);
   out.insert(out.end(), op.storedBytes.begin(), op.storedBytes.end());
@@ -560,6 +573,8 @@ inline Str widthCast(const Str &value, unsigned bits) {
   return "(uint" + std::to_string(bits) + "_t)(" + value + ")";
 }
 inline Str condition(const Op &op) {
+  if (!op.predicateText.empty())
+    return op.predicateText;
   const unsigned bits = op.predicateBits ? op.predicateBits : op.valueBits;
   const size_t start = op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
   const auto l = widthCast(cValue(op.args[start], bits), bits);

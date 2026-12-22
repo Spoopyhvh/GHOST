@@ -1,6 +1,7 @@
 #include "Semantics.hpp"
 #include "Flow.hpp"
 #include "IntegerExpression.hpp"
+#include "RegisterEffects.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -30,6 +31,7 @@ struct Block {
   Names gen, kill, liveIn, liveOut;
   Versions last;
   int taken = -1, fall = -1;
+  Str trailer; // Best-effort note after the last statement.
 };
 struct Definition {
   Str id, op, var;
@@ -52,6 +54,7 @@ struct Program {
   Names inputs, variables;
   bool byteStack = false;
   bool wide = false;
+  bool bestEffort = false;
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
   void issue(U va, Str message) {
@@ -156,6 +159,77 @@ struct Program {
   Str after(int b, const Str &reg) const {
     auto i = blocks[b].last.find(reg);
     return i == blocks[b].last.end() ? before(b, reg) : i->second;
+  }
+  // A predicate is meaningful only when every reaching producer agrees on
+  // its operation family and width. Values may still merge through SSA phis.
+  // Returns false when no reachable operation reads flags.
+  template <class F> bool resolveFlags(F unresolvedConsumer) {
+    const int n = blocks.size();
+    auto observesFlags = [&]() {
+      for (int i = 0; i < n; i++)
+        if (dom.visited[i] &&
+            std::any_of(blocks[i].ops.begin(), blocks[i].ops.end(), consumesFlags))
+          return true;
+      return false;
+    };
+    if (!observesFlags())
+      return false;
+      constexpr unsigned unresolved = 1;
+      auto flagState = [](const Op &op) {
+        const auto kind = op.code == "compare" ? Flags::subtract : op.flagOutput;
+        const auto bits = op.flagBits ? op.flagBits : op.valueBits;
+        return 1u << (1 + (static_cast<unsigned>(kind) - 1) * 3 +
+                      (bits == 8 ? 0 : bits == 32 ? 1 : 2));
+      };
+      Vec<unsigned> flagsOut(n, 0);
+      auto incoming = [&](int block) {
+        unsigned flags = block == 0 ? unresolved : 0;
+        for (int from : pred[block])
+          if (dom.visited[from])
+            flags |= flagsOut[from];
+        return flags;
+      };
+      auto update = [&](const Op &op, unsigned flags) {
+        if (op.code == "compare" || op.flagOutput != Flags::unchanged)
+          return flagState(op);
+        if (std::find(op.unknownWrites.begin(), op.unknownWrites.end(), "flags") !=
+            op.unknownWrites.end())
+          return unresolved;
+        return op.flagsClobbered || op.code == "opaque" ? unresolved : flags;
+      };
+      bool changed = true;
+      while (changed) {
+        changed = false;
+        for (int i = 0; i < n; i++)
+          if (dom.visited[i]) {
+            auto flags = incoming(i);
+            for (const auto &op : blocks[i].ops)
+              flags = update(op, flags);
+            if (flagsOut[i] != flags) {
+              flagsOut[i] = flags;
+              changed = true;
+            }
+          }
+      }
+      for (int i = 0; i < n; i++)
+        if (dom.visited[i]) {
+          auto flags = incoming(i);
+          for (auto &op : blocks[i].ops) {
+            if (consumesFlags(op)) {
+              if (flags > unresolved && std::has_single_bit(flags)) {
+                const unsigned code = std::countr_zero(flags) - 1;
+                op.flagInput = static_cast<Flags>(code / 3 + 1);
+                op.predicateBits = std::array{8u, 32u, 64u}[code % 3];
+                if (op.code == "branch")
+                  op.valueBits = op.predicateBits;
+              } else {
+                unresolvedConsumer(op);
+              }
+            }
+            flags = update(op, flags);
+          }
+        }
+    return true;
   }
   void promoteAMD64Frame() {
     // Stage 0 is the original stack, 1 holds saved RBP, 2 has RBP = entry RSP
@@ -576,7 +650,7 @@ struct Program {
     Vec<Str> needed;
     for (const auto &b : blocks)
       for (const auto &op : b.ops)
-        if (op.code == "return" || op.code == "branch") {
+        if (op.code == "return" || op.code == "branch" || op.observed) {
           const auto &args = uses[op.address];
           needed.insert(needed.end(), args.begin(), args.end());
         }
@@ -607,6 +681,10 @@ struct Printer {
   }
   void statements(int i) {
     for (auto &op : p.blocks[i].ops) {
+      if (!op.statement.empty()) {
+        line(op.address, op.statement, op.code);
+        continue;
+      }
       const auto bits = op.valueBits;
       const auto suffix = bits == 64 ? ".u64" : ".u32";
       if (op.code == "return") {
@@ -624,6 +702,18 @@ struct Printer {
         if (!d.used)
           continue;
         const auto &opcode = effect.code;
+        if (opcode == "unknown.write") {
+          line(op.address, effect.dest + " = __unknown(); /* written by the branch below */", opcode);
+          continue;
+        }
+        if (opcode == "unknown.flags") {
+          Str sources;
+          for (const auto &source : effect.args)
+            sources += (sources.empty() ? "" : ", ") + cValue(source, bits);
+          line(op.address, "flags = __flags_" + op.code + "(" + sources + ");",
+               opcode);
+          continue;
+        }
         auto arg = [&](size_t i) { return cValue(effect.args[i], effect.bits); };
         Str expression = arg(0);
         const auto tree = integerExpression(effect);
@@ -680,6 +770,9 @@ struct Printer {
         }
       }
     }
+    if (const auto &b = p.blocks[i];
+        !b.trailer.empty() && b.ops.back().code != "branch.open")
+      line(b.ops.back().address, b.trailer, "unresolved");
   }
   bool region(int i, int stop) {
     int n = p.blocks.size();
@@ -719,6 +812,8 @@ struct Printer {
         i = exit;
         continue;
       }
+      if (op.code == "branch.open")
+        return false;
       statements(i);
       if (op.code == "return")
         return true;
@@ -765,6 +860,7 @@ struct Printer {
     }
     return true;
   }
+  static bool leaves(const Op &op) { return op.code.starts_with("leave."); }
   void flat() {
     for (int i = 0; i < (int)p.blocks.size(); i++)
       if (p.dom.visited[i]) {
@@ -772,15 +868,24 @@ struct Printer {
         auto &op = b.ops.back();
         line(b.va, "block_" + std::to_string(i) + ":", "label");
         statements(i);
+        if (op.code == "branch.open")
+          line(op.address,
+               "if (" + condition(op) + ") " +
+                   (b.taken < 0 ? "__leave_function(); /* target unresolved */"
+                                : "goto block_" + std::to_string(b.taken) + ";"),
+               "branch");
+        if (op.code == "branch.open" && !b.trailer.empty())
+          line(op.address, b.trailer, "unresolved");
         if (op.code == "branch")
           line(op.address,
                "if (" + condition(op) + ") goto block_" +
                    std::to_string(b.taken) + ";",
                "branch");
-        if (op.code != "return")
+        const int next = op.code == "jump" ? b.taken : b.fall;
+        if (op.code != "return" && !(p.bestEffort && (next < 0 || leaves(op))))
           line(op.address,
                "goto block_" +
-                   std::to_string(op.code == "jump" ? b.taken : b.fall) + ";",
+                   std::to_string(next) + ";",
                "jump");
       }
   }
@@ -792,10 +897,296 @@ struct Printer {
            "variable");
   }
 };
+// Copy of a partially modeled function in which every operation outside the
+// model has explicit unknown results. It shares the block graph only.
+void lowerForBestEffort(Program &q, const Ins *it, const Ins *end, bool arm) {
+  const int n = q.blocks.size();
+  std::map<U, const Ins *> at;
+  q.bestEffort = q.wide = q.complete = true;
+  q.diagnostics = array();
+  q.loops.clear();
+  auto safe = [](Str text) {
+    for (char &c : text)
+      if (!std::isalnum(static_cast<unsigned char>(c)))
+        c = '_';
+    return text;
+  };
+  auto source = [](const Ins &i) {
+    return i.mnemonic == ".unknown" ? "undecoded bytes " + i.bytes
+           : i.needsRelocation     ? i.mnemonic + " (operand needs relocation)"
+           : i.operands.empty()    ? i.mnemonic
+                                   : i.mnemonic + " " + i.operands;
+  };
+  auto join = [](const Vec<Str> &list) {
+    Str text;
+    for (const auto &s : list)
+      text += (text.empty() ? "" : ", ") + s;
+    return text;
+  };
+  auto unknownFlags = [](Vec<Str> &list) {
+    if (std::find(list.begin(), list.end(), "flags") != list.end())
+      list.insert(list.end(), {"cmp_l", "cmp_r"});
+  };
+  // Replace an operation by its checked register effects. An instruction
+  // without them reads and writes every register the function mentions.
+  auto intrinsic = [&](Op &op) {
+    const auto &i = *at.at(op.address);
+    const auto registers = besteffort::registerEffects(i, arm);
+    Op next{op.address};
+    next.observed = true;
+    next.valueBits = 64;
+    next.reason.clear();
+    if (!registers.known) {
+      next.code = "unknown.clobber";
+      next.unknownWrites = {"flags", "cmp_l", "cmp_r"};
+      next.statement = "__" + safe(i.mnemonic) + "(); /* " + source(i) +
+                       "; all registers, flags and memory are unknown after this */";
+      op = next;
+      return;
+    }
+    next.code = "unknown.intrinsic";
+    next.args = registers.reads;
+    next.unknownWrites = registers.writes;
+    const auto results = join(registers.writes);
+    next.statement =
+        (registers.writes.empty() ? ""
+         : registers.writes.size() == 1 ? results + " = "
+                                        : "(" + results + ") = ") +
+        "__" + safe(i.mnemonic) + "(" + join(registers.reads) + "); /* " +
+        source(i) + " */";
+    unknownFlags(next.unknownWrites);
+    op = next;
+  };
+  for (int b = 0; b < n; b++) {
+    auto &block = q.blocks[b];
+    const U stop = b + 1 < n ? q.blocks[b + 1].va : UINT64_MAX;
+    block.ops.clear();
+    for (; it != end && it->va < stop; ++it) {
+      const auto &i = *it;
+      at[i.va] = &i;
+      auto op = decode(i, arm, true);
+      const auto comment = " /* " + source(i) + " */";
+      auto leave = [&](Str kind, Str statement) {
+        op = Op{i.va};
+        op.code = "leave." + kind;
+        op.reason.clear();
+        op.observed = true;
+        op.statement = std::move(statement);
+      };
+      if (i.flow == "unknown") {
+        leave("undecoded", "__undecoded();" + comment);
+      } else if (i.flow == "trap") {
+        leave("trap", "__trap();" + comment);
+      } else if (i.flow == "return") {
+        if (op.code != "return")
+          leave("return", "return /* value unresolved */;" + comment);
+      } else if (i.flow == "jump") {
+        if (!i.direct || block.taken < 0) {
+          Str targets;
+          for (int to : q.succ[b])
+            if (to < n)
+              targets += (targets.empty() ? "" : ", ") + ("block_" + std::to_string(to));
+          leave("jump", "__jump(); /* " + source(i) + "; " +
+                (!targets.empty() ? "recovered table targets: " + targets
+                 : i.indirectOperand ? "indirect target unresolved, any block may be next"
+                                     : "leaves this function, target not modeled") + " */");
+        } else
+          op.code = "jump";
+      } else if (i.flow == "conditional") {
+        if (op.code != "branch") {
+          op = Op{i.va};
+          op.code = "branch";
+          op.valueBits = 64;
+          for (const auto &r : i.reads)
+            if (auto c = besteffort::carrier(r, arm); c.kind == besteffort::Carrier::value)
+              op.args.push_back(c.name);
+          // LOOP also decrements its counter.
+          for (const auto &r : i.writes)
+            if (auto c = besteffort::carrier(r, arm); c.kind == besteffort::Carrier::value)
+              op.unknownWrites.push_back(c.name);
+          const bool registerTest = i.mnemonic.starts_with("cb") ||
+              i.mnemonic.starts_with("tb") || i.mnemonic.find("cxz") != Str::npos || i.mnemonic == "loop";
+          if (!registerTest && std::find(op.args.begin(), op.args.end(), "flags") == op.args.end())
+            op.args.push_back("flags");
+          op.predicateText = "__cond_" + safe(i.mnemonic) + "(" + join(op.args) +
+                             (registerTest ? " /* " + source(i) + " */" : "") + ")";
+        }
+        if (block.taken < 0 || block.fall < 0)
+          op.code = "branch.open";
+        op.observed = true;
+      } else if (i.flow == "call") {
+        op = Op{i.va};
+        op.code = "unknown.call";
+        op.unknownWrites = {"flags", "cmp_l", "cmp_r"};
+        op.reason.clear();
+        op.observed = true;
+        op.statement = "__call(); /* " + source(i) +
+            "; target effects unresolved, all registers, flags and memory are unknown after this */";
+      } else if (op.code == "frame.establish") {
+        op.code = "copy";
+        op.dest = "rbp";
+        op.args = {"rsp"};
+        op.valueBits = 64;
+      } else if (op.code == "stack.adjust") {
+        const int by = op.displacement;
+        op.code = by < 0 ? "sub" : "add";
+        op.dest = "sp";
+        op.args = {"sp", "#" + std::to_string(std::abs(by))};
+        op.valueBits = 64;
+        op.displacement = 0;
+      } else if (op.code == "opaque" || op.code.starts_with("frame.") ||
+                 stackLoad(op.code) || stackStore(op.code) || op.stackOperand >= 0) {
+        intrinsic(op);
+      }
+      op.definesFlags = op.unknownWrites.empty() && op.statement.empty() &&
+                        op.predicateText.empty() &&
+                        (op.code == "compare" || op.flagsClobbered ||
+                         op.flagOutput != Flags::unchanged);
+      block.ops.push_back(std::move(op));
+    }
+  }
+  // Blocks that can leave get an exit edge. After an unresolved indirect jump
+  // any block may run next with the state at the jump.
+  auto edge = [&](int from, int to) {
+    if (std::find(q.succ[from].begin(), q.succ[from].end(), to) == q.succ[from].end()) {
+      q.succ[from].push_back(to);
+      q.pred[to].push_back(from);
+    }
+  };
+  for (int b = 0; b < n; b++) {
+    auto &block = q.blocks[b];
+    const auto &op = block.ops.back();
+    const auto &i = *block.terminal;
+    if (op.code == "leave.jump" && i.indirectOperand && q.succ[b].empty())
+      for (int to = 0; to < n; to++)
+        edge(b, to);
+    if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
+                                : op.code.starts_with("leave.") || op.code == "branch.open")
+      edge(b, n);
+    else if (q.succ[b].empty()) {
+      block.trailer = "/* control continues past the decoded function end */";
+      edge(b, n);
+    }
+    if (op.code == "branch.open" && block.fall < 0)
+      block.trailer = "/* fallthrough continues past the decoded function end */";
+  }
+  q.dom = dominators(q.succ, q.pred, 0);
+  q.post = dominators(q.pred, q.succ, n);
+  // Replacing a consumer can remove a flag producer, so repeat until stable.
+  for (bool changed = true; changed;) {
+    changed = false;
+    q.resolveFlags([&](Op &op) {
+      changed = true;
+      if (op.code == "branch" || op.code == "branch.open") {
+        op.args = {"flags"};
+        op.predicateText = "__cond_" + safe(at.at(op.address)->mnemonic) + "(flags)";
+      } else
+        intrinsic(op);
+    });
+  }
+  // Only registers mentioned elsewhere in the function can be observed.
+  Names mentioned;
+  for (auto &block : q.blocks)
+    for (auto &op : block.ops) {
+      for (const auto &a : op.args)
+        if (!immediate(a)) mentioned.insert(a);
+      for (const auto &w : writes(op)) mentioned.insert(w);
+    }
+  for (auto &block : q.blocks)
+    for (auto &op : block.ops) {
+      const bool clobber = op.code == "unknown.clobber" || op.code == "unknown.call";
+      if (!clobber && (op.code.compare(0, 6, "leave.") || op.code == "leave.trap"))
+        continue;
+      for (const auto &r : mentioned) {
+        if (clobber && std::find(op.unknownWrites.begin(), op.unknownWrites.end(), r) ==
+                           op.unknownWrites.end())
+          op.unknownWrites.push_back(r);
+        // Comparison operands are internal. A call does not take flags.
+        if (r != "cmp_l" && r != "cmp_r" &&
+            !(r == "flags" && op.code == "unknown.call"))
+          op.args.push_back(r);
+      }
+    }
+  for (int i = 0; i < n; i++)
+    if (q.dom.visited[i])
+      for (int j : q.succ[i])
+        if (j < n && q.dom.paths[i][j])
+          q.loops[j] |= naturalLoop(j, i, q.pred, q.dom);
+}
+NSDictionary *bestEffortBody(Program &q, const Ins *first, const Ins *end, bool arm) {
+  const int n = q.blocks.size();
+  lowerForBestEffort(q, first, end, arm);
+  q.dataflow();
+  Printer printer{q};
+  Set reachable = q.dom.visited;
+  reachable.reset(n);
+  const bool structured = printer.region(0, n) && printer.emitted == reachable;
+  if (!structured) {
+    printer.lines = array();
+    printer.indent = 0;
+    printer.flat();
+  }
+  // Blocks without a known edge have no incoming state to describe.
+  for (int b = 0; b < n; b++) {
+    if (q.dom.visited[b])
+      continue;
+    const auto &block = q.blocks[b];
+    auto lo = std::lower_bound(first, end, block.va, [](const Ins &i, U v) { return i.va < v; });
+    const U stop = b + 1 < n ? q.blocks[b + 1].va : UINT64_MAX;
+    auto hi = std::lower_bound(lo, end, stop, [](const Ins &i, U v) { return i.va < v; });
+    if (std::all_of(lo, hi, [](const Ins &i) { return i.mnemonic == "nop" || i.mnemonic == "int3"; })) {
+      printer.line(block.va, "/* padding, not reached by any known edge */", "unreached");
+      continue;
+    }
+    printer.line(block.va, "/* block_" + std::to_string(b) + " is not reached by any known edge: */", "unreached");
+    for (auto i = lo; i != hi; ++i)
+      printer.line(i->va, "/* " + i->mnemonic +
+                   (i->needsRelocation ? " (operand needs relocation)" : i->operands.empty() ? "" : " " + i->operands) +
+                   " */", "unreached");
+  }
+  // Declare only the names the body shows.
+  Names shown;
+  for (NSDictionary *row in printer.lines) {
+    Str text = [row[@"text"] UTF8String];
+    for (size_t open; (open = text.find("/*")) != Str::npos;) {
+      const auto close = text.find("*/", open);
+      text.erase(open, close == Str::npos ? Str::npos : close + 2 - open);
+    }
+    Str word;
+    for (char c : text + " ")
+      if (std::isalnum(static_cast<unsigned char>(c)) || c == '_')
+        word += c;
+      else if (!word.empty()) {
+        shown.insert(word);
+        word.clear();
+      }
+  }
+  NSMutableArray *body = printer.lines;
+  printer.lines = array();
+  printer.indent = 0;
+  for (const auto &r : q.variables)
+    if (shown.contains(r)) {
+      const Str type = r == "flags" ? "flags_t"
+          : (arm ? r[0] == 'v' : r.starts_with("xmm")) ? "vector_t" : "uint64_t";
+      printer.line(q.blocks[0].va, type + " " + r +
+                   (q.inputs.contains(r) ? " = in_" + r : "") + ";", "variable");
+    }
+  [printer.lines addObjectsFromArray:body];
+  return @{
+    @"status" : @"available",
+    @"style" : structured ? @"structured" : @"labels",
+    @"lines" : printer.lines,
+    @"limitations" : @[
+      @"Best-effort output. Names beginning with __ are operations GHOST does not model. Their results are unknown.",
+      @"Memory contents are never assumed. Only x0 or rax is shown as a return value. Other result registers are not described."
+    ]
+  };
+}
 } // namespace
-NSDictionary *functionSemantics(const Image &m, const Analysis &a,
+static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
-                                const std::map<U, Vec<U>> &successors) {
+                                const std::map<U, Vec<U>> &successors,
+                                NSDictionary *__strong &bestEffort) {
   auto first = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                 [](auto &i, U v) { return i.va < v; });
   auto end = std::lower_bound(first, a.ins.end(), f.end,
@@ -896,69 +1287,9 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
   }
   if ((p.dom.visited & ~p.post.visited).any())
     p.closed = false;
-  // A predicate is meaningful only when every reaching producer agrees on
-  // its operation family and width. Values may still merge through SSA phis.
-  auto observesFlags = [&]() {
-    for (int i = 0; i < n; i++)
-      if (p.dom.visited[i] &&
-          std::any_of(p.blocks[i].ops.begin(), p.blocks[i].ops.end(), consumesFlags))
-        return true;
-    return false;
-  };
-  if (observesFlags()) {
-    constexpr unsigned unresolved = 1;
-    auto flagState = [](const Op &op) {
-      const auto kind = op.code == "compare" ? Flags::subtract : op.flagOutput;
-      const auto bits = op.flagBits ? op.flagBits : op.valueBits;
-      return 1u << (1 + (static_cast<unsigned>(kind) - 1) * 3 +
-                    (bits == 8 ? 0 : bits == 32 ? 1 : 2));
-    };
-    Vec<unsigned> flagsOut(n, 0);
-    auto incoming = [&](int block) {
-      unsigned flags = block == 0 ? unresolved : 0;
-      for (int from : p.pred[block])
-        if (p.dom.visited[from])
-          flags |= flagsOut[from];
-      return flags;
-    };
-    auto update = [&](const Op &op, unsigned flags) {
-      if (op.code == "compare" || op.flagOutput != Flags::unchanged)
-        return flagState(op);
-      return op.flagsClobbered || op.code == "opaque" ? unresolved : flags;
-    };
-    bool changed = true;
-    while (changed) {
-      changed = false;
-      for (int i = 0; i < n; i++)
-        if (p.dom.visited[i]) {
-          auto flags = incoming(i);
-          for (const auto &op : p.blocks[i].ops)
-            flags = update(op, flags);
-          if (flagsOut[i] != flags) {
-            flagsOut[i] = flags;
-            changed = true;
-          }
-        }
-    }
-    for (int i = 0; i < n; i++)
-      if (p.dom.visited[i]) {
-        auto flags = incoming(i);
-        for (auto &op : p.blocks[i].ops) {
-          if (consumesFlags(op)) {
-            if (flags > unresolved && std::has_single_bit(flags)) {
-              const unsigned code = std::countr_zero(flags) - 1;
-              op.flagInput = static_cast<Flags>(code / 3 + 1);
-              op.predicateBits = std::array{8u, 32u, 64u}[code % 3];
-              if (op.code == "branch")
-                op.valueBits = op.predicateBits;
-            } else {
-              p.issue(op.address, "Reaching flags lack a modeled producer with one width and condition family");
-            }
-          }
-          flags = update(op, flags);
-        }
-      }
-  } else {
+  if (!p.resolveFlags([&](Op &op) {
+        p.issue(op.address, "Reaching flags lack a modeled producer with one width and condition family");
+      })) {
     for (auto &block : p.blocks)
       for (auto &op : block.ops)
         op.flagOutput = Flags::unchanged;
@@ -1164,6 +1495,19 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
       @"reachable" : @(p.dom.visited.test(i))
     }];
   }
+  if (!p.complete && (arm || m.arch == "x86_64")) {
+    Program q;
+    q.succ = p.succ;
+    q.pred = p.pred;
+    for (const auto &block : p.blocks) {
+      Block copy{block.va};
+      copy.terminal = block.terminal;
+      copy.taken = block.taken;
+      copy.fall = block.fall;
+      q.blocks.push_back(std::move(copy));
+    }
+    bestEffort = bestEffortBody(q, &*first, &*first + (end - first), arm);
+  }
   id digest = NSNull.null;
   if (p.complete) {
     // Keep register identities, constants, predicates and successor direction.
@@ -1240,4 +1584,23 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
       @"Source-level types, floating point, memory outside confined initialized stack storage, exceptions and indirect destinations remain unresolved."
     ]
   };
+}
+NSDictionary *functionSemantics(const Image &m, const Analysis &a,
+                                const Function &f,
+                                const std::map<U, Vec<U>> &successors) {
+  NSDictionary *bestEffort = nil;
+  NSDictionary *result = modeledSemantics(m, a, f, successors, bestEffort);
+  if ([result[@"status"] isEqual:@"modeled"])
+    return result;
+  if (!bestEffort) {
+    const bool supported = m.arch == "arm64" || m.arch == "x86_64";
+    bestEffort = @{
+      @"status" : @"unavailable",
+      @"reason" : supported ? [result[@"limitations"] firstObject]
+                            : @"Best-effort output covers ARM64 and x86-64 only."
+    };
+  }
+  NSMutableDictionary *output = [result mutableCopy];
+  output[@"bestEffort"] = [bestEffort mutableCopy];
+  return output;
 }
