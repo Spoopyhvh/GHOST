@@ -52,6 +52,8 @@ Of nine bugs seeded in the arithmetic, `tests/best_effort_arithmetic.py` catches
 
 Most are 8- and 16-bit register operations on x86-64, which keep the upper bits of the register.
 
+These instructions are modeled now. The test declines none of its functions: 90 run and match.
+
 ## Function boundaries
 
 120 slices of 60 system programs, 24,252 functions. Compared with `a969368`, 341 functions were added and 261 ends moved, 4 of them later. None was removed. Fully modeled functions: 167 before and after, with identical output.

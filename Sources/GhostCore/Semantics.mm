@@ -1420,13 +1420,16 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     }
   };
   auto splitMemory = [&](const Ins &i, Op &operation, Vec<Op> &before, Vec<Op> &after) {
-    static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul", "mul", "div", "idiv"};
-    if (arm || i.needsRelocation || !known.contains(i.mnemonic))
+    static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul", "mul", "div", "idiv",
+                                        "adc", "sbb", "inc", "dec", "neg", "not", "shl", "sal", "shr", "sar", "rol", "ror",
+                                        "shld", "shrd"};
+    const bool sets = i.mnemonic.starts_with("set");
+    if (arm || i.needsRelocation || !(known.contains(i.mnemonic) || sets || i.mnemonic.starts_with("cmov")))
       return false;
     auto parts = besteffort::splitOperands(i.operands);
     const auto place = std::find_if(parts.begin(), parts.end(), [](const Str &t) { return t.find('[') != Str::npos; });
     const bool wide = i.mnemonic.ends_with("mul") || i.mnemonic.ends_with("div");
-    if (place == parts.end() || (parts.size() < 2 && !wide))
+    if (place == parts.end())
       return false;
     static const std::map<Str, Str> endings = {{"byte ", "b"}, {"word ", "w"}, {"dword", "d"}, {"qword", ""}};
     const auto ending = endings.find(place->substr(0, 5));
@@ -1472,8 +1475,18 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       }
     rest.va = i.va + 1;
     Op decoded = decode(rest, false, true, true);
-    if (decoded.code == "opaque" || decoded.dest == "rsp")
+    if (decoded.dest == "rsp")
       return false;
+    std::optional<Op> first; // reads the carry before the flags change
+    if (decoded.code == "opaque") {
+      auto steps = integerSteps(rest, false, scratch);
+      if (steps.empty() || i.size < steps.size() + 1 + store)
+        return false;
+      decoded = std::move(steps.back());
+      if (steps.size() > 1)
+        first = std::move(steps.front());
+    }
+    addFlags(rest, decoded);
     split.push_back(rest);
     at[rest.va] = &split.back();
     q.steps[rest.va] = i.va;
@@ -1482,9 +1495,29 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     rename(operation);
     auto &access = loads->front();
     Op load = loadStep(i, access);
+    if (sets) {
+      // Only written. An unresolved condition still names the old value.
+      load = Op{i.va};
+      load.code = "copy";
+      load.reason.clear();
+      load.dest = "mem";
+      load.args = {"#0"};
+      load.valueBits = 64;
+    }
     before.push_back(load);
+    if (first) {
+      // The carry is read at the address after the load, then the operation.
+      first->address = rest.va;
+      before.push_back(*first);
+      operation.address = i.va + 2;
+      operation.definesFlags = true;
+      q.steps[operation.address] = i.va;
+      at[operation.address] = &split.back();
+      borrowed[operation.address] = scratch;
+    }
     if (store) {
-      load.address = i.va + 2;
+      load = loadStep(i, access);
+      load.address = i.va + 2 + first.has_value();
       q.steps[load.address] = i.va;
       access.store = true;
       load.args = access.reads();

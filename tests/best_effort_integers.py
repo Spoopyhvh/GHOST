@@ -16,10 +16,6 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = os.environ.get("GHOST_TEST_CLI", ROOT / "dist/GhostCLI")
-# Cases whose instructions are not modeled yet.
-NOT_YET = "|".join((
-    r"m_",
-))
 ARM_CONDITIONS = "eq ne hs lo hi ls ge lt gt le mi pl vs vc".split()
 X86_CONDITIONS = "e ne b ae be a l ge le g s ns".split()
 SMALL = {64: ("rax", "rsi", "rdx", "rcx"), 32: ("eax", "esi", "edx", "ecx"), 16: ("ax", "si", "dx", "cx"), 8: ("al", "sil", "dl", "cl")}
@@ -260,7 +256,7 @@ def verify(tmp, arch, shard, cases):
 
 def shards(size=150):
     for arch, (values, memory) in (("arm64", arm()), ("x86_64", x86())):
-        cases = [(n, b) for n, b in {**values, **{"m_" + n: b for n, b in memory.items()}}.items() if not re.match(NOT_YET, n)]
+        cases = list({**values, **{"m_" + n: b for n, b in memory.items()}}.items())
         for k in range(0, len(cases), size):
             yield arch, k // size, dict(cases[k:k + size])
 
