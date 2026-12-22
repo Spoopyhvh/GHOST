@@ -1,5 +1,5 @@
 #pragma once
-#include "Model.hpp"
+#include "MemoryAccess.hpp"
 #include <charconv>
 #include <optional>
 namespace ghost::scalar {
@@ -45,12 +45,15 @@ struct Op {
   Str import;                // exact import name that a call reaches
   bool noReturn = false;     // that import never returns
   bool exactFirst = false;   // print that part before the statement
+  Vec<besteffort::Access> accesses; // memory with a described address
+  enum class Memory { none, reads, writes, unknown } memory = Memory::none; // otherwise
+  bool authenticates = false; // signs or checks a pointer, never uses it
   Str statement;             // text for an operation outside the model
   Str predicateText;         // condition that the integer model cannot express
 };
 // Values the engine cannot compute. Constant folding must never evaluate them.
 inline bool unknownValue(const Str &code) {
-  return code == "input" || code.starts_with("unknown.");
+  return code == "input" || code == "memory.load" || code.starts_with("unknown.");
 }
 inline bool stackLoad(const Str &code) {
   return code == "load32" || code == "load64";
@@ -546,6 +549,9 @@ inline Vec<Effect> effects(const Op &op) {
     result.push_back({reg, "call.keep", {reg}, 64});
   for (const auto &reg : op.lowWrites)
     result.push_back({reg, "unknown.low", {reg}, 64});
+  for (const auto &access : op.accesses)
+    if (access.typed && !access.store && !access.value.empty())
+      result.push_back({access.value, "memory.load", access.reads(), 64});
   result.insert(result.end(), op.exact.begin(), op.exact.end());
   if (op.definesFlags)
     result.push_back({"flags", "unknown.flags", op.args, 64});
@@ -573,6 +579,9 @@ inline Vec<Str> writes(const Op &op) {
   Vec<Str> out = op.unknownWrites;
   out.insert(out.end(), op.keptWrites.begin(), op.keptWrites.end());
   out.insert(out.end(), op.lowWrites.begin(), op.lowWrites.end());
+  for (const auto &access : op.accesses)
+    if (access.typed && !access.store && !access.value.empty())
+      out.push_back(access.value);
   for (const auto &effect : op.exact)
     out.push_back(effect.dest);
   if (op.definesFlags)

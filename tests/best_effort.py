@@ -283,7 +283,7 @@ def check(tmp, arch, source):
     assert "__call();" in text("call_input") if arm else re.search(
         r"__call\(.*r9 /\* likely \*/\);", text("call_input")), text("call_input")
     assert "41" in assigned("store_input", copy)[0], text("store_input")
-    store = "__str32(x9, x1, 0);" if arm else "__mov_store32(rsi, 0, r9);"
+    store = f"*(uint32_t *)({'x1' if arm else 'rsi'}) = (uint32_t)({copy});"
     assert store in text("store_input"), text("store_input")
     assert op in text("unused") and "41" in assigned("unused", copy)[0], text("unused")
 

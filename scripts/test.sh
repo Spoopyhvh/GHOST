@@ -15,6 +15,8 @@ python3 tests/best_effort_calls.py
 python3 tests/best_effort_stack.py
 python3 tests/best_effort_pointer_auth.py
 python3 tests/best_effort_noreturn.py
+python3 tests/best_effort_memory.py
+python3 tests/best_effort_execution.py
 python3 tests/best_effort_cap.py
 node tests/best_effort_proof.mjs
 node tests/titan_types.mjs

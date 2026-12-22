@@ -9,6 +9,7 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
+#include <list>
 #include <optional>
 #include <ranges>
 namespace {
@@ -78,6 +79,25 @@ struct Program {
   unsigned stackAgreed = 0, stackNoEvidence = 0, stackNoOffset = 0;
   std::map<U, Vec<const Ins *>> afterNoReturn; // by address of the call
   Set beforeNoReturn; // blocks reachable if every call returned
+  // An x86 operation with a memory source runs as a load and an operation on
+  // registers. The later steps have addresses inside the instruction.
+  std::map<U, U> steps;
+  U shownAt(U va) const {
+    const auto it = steps.find(va);
+    return it == steps.end() ? va : it->second;
+  }
+  // What a load is known to return: a value stored earlier, by definition.
+  struct Loaded {
+    std::optional<int64_t> slot; // from the stack pointer at entry
+    unsigned bytes = 0;
+    Str value;             // definition or "#n", empty when not known
+    U storedAt = 0;
+    bool inferred = false; // relies on a call or unknown store leaving the slot alone
+    Vec<Str> overlaps;     // values that the slot partly holds
+  };
+  std::map<Str, Loaded> loads;     // by definition
+  std::map<U, std::optional<int64_t>> storeSlots; // without the constant offset
+  Names restored; // return address proven to match the one at entry
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
   void issue(U va, Str message) {
@@ -701,7 +721,7 @@ struct Printer {
   int indent = 0;
   void line(U va, Str text, Str ir, unsigned trust = trustModeled) {
     NSDictionary *row = @{
-      @"address" : addr(va),
+      @"address" : addr(p.shownAt(va)),
       @"text" : ns(Str(indent * 2, ' ') + text),
       @"ir" : ns(ir)
     };
@@ -749,11 +769,16 @@ struct Printer {
   }
   void statements(int i) {
     for (auto &op : p.blocks[i].ops) {
+      if (op.code == "memory.access") {
+        memory(op);
+        continue;
+      }
       if (!op.statement.empty()) {
         if (op.exactFirst)
           for (const auto &effect : op.exact)
             assign(op, effect, 64);
-        line(op.address, op.statement, op.code, trustUnverified);
+        line(op.address, op.statement, op.code,
+             p.restored.contains("x30_" + std::to_string(op.address)) ? trustInferred : trustUnverified);
         shown.insert(op.address);
         if (auto call = p.callDetails.find(op.address); call != p.callDetails.end()) {
           NSMutableDictionary *row = [lines.lastObject mutableCopy];
@@ -791,14 +816,64 @@ struct Printer {
         !b.trailer.empty() && b.ops.back().code != "branch.open")
       line(b.ops.back().address, b.trailer, "unresolved", trustUnverified);
   }
+  // Ordinary loads and stores. The label is about the translation: a loaded
+  // value counts like a function input unless the slot is known to hold
+  // something less certain.
+  void memory(const Op &op) {
+    shown.insert(p.shownAt(op.address));
+    if (op.exactFirst)
+      for (const auto &effect : op.exact)
+        assign(op, effect, 64);
+    for (const auto &access : op.accesses) {
+      unsigned trust = trustModeled;
+      const auto &ids = p.uses.at(op.address);
+      for (const auto &r : access.reads())
+        trust = std::max(trust, p.defs.at(p.index.at(
+            ids[std::find(op.args.begin(), op.args.end(), r) - op.args.begin()])).trust);
+      const Program::Loaded *loaded = nullptr;
+      if (!access.store && !access.value.empty()) {
+        const Str id = access.value + "_" + std::to_string(op.address);
+        trust = p.defs.at(p.index.at(id)).trust;
+        if (const auto it = p.loads.find(id); it != p.loads.end())
+          loaded = &it->second;
+      }
+      Str text = access.text();
+      if (loaded && !loaded->value.empty()) {
+        const Str &value = loaded->value;
+        text += value.starts_with("in_")
+                    ? " /* entry value of " + value.substr(3) + ", stored"
+                : immediate(value) ? " /* " + value.substr(1) + ", stored"
+                                   : " /* value stored";
+        text += " at " + Str([addr(p.shownAt(loaded->storedAt)) UTF8String]) + (loaded->inferred ? ", inferred */" : " */");
+      }
+      line(op.address, text, access.store ? "memory.store" : "memory.load", trust);
+      const auto slot = access.store ? p.storeSlots.find(op.address) : p.storeSlots.end();
+      const std::optional<int64_t> at = loaded ? loaded->slot
+          : slot != p.storeSlots.end() && slot->second ? std::optional(*slot->second + access.at.offset) : std::nullopt;
+      if (!at)
+        continue;
+      NSMutableDictionary *row = [lines.lastObject mutableCopy];
+      NSMutableDictionary *details = [@{@"slot" : @(*at), @"bytes" : @(access.bytes)} mutableCopy];
+      if (loaded && !loaded->value.empty()) {
+        details[@"storedAt"] = addr(p.shownAt(loaded->storedAt));
+        details[@"value"] = ns(immediate(loaded->value) ? loaded->value.substr(1) : loaded->value);
+        details[@"confidence"] = loaded->inferred ? @"inferred" : @"modeled";
+      }
+      row[@"stack"] = details;
+      lines[lines.count - 1] = row;
+    }
+    if (!op.exactFirst)
+      for (const auto &effect : op.exact)
+        assign(op, effect, 64);
+  }
   void assign(const Op &op, Effect effect, unsigned bits) {
     const auto suffix = bits == 64 ? ".u64" : ".u32";
     const auto &d = p.defs.at(p.index.at(
         effect.dest + "_" + std::to_string(op.address)));
     // A printed statement always shows its exact part too.
-    if (!d.used && op.statement.empty())
+    if (!d.used && op.statement.empty() && op.accesses.empty())
       return;
-    shown.insert(op.address);
+    shown.insert(p.shownAt(op.address));
     const Str opcode = effect.code;
     if (p.bestEffort && (opcode == "add" || opcode == "sub") && effect.args.size() == 2)
       if (const auto below = negativeOffset(effect.args[1], effect.bits)) {
@@ -1047,6 +1122,33 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       text += (text.empty() ? "" : ", ") + s;
     return text;
   };
+  // The memory operand of a split x86 operation becomes this variable. The
+  // borrowed register name exists only while the operation is decoded.
+  std::list<Ins> split;
+  std::map<U, Str> borrowed;
+  auto rename = [&](Op &op) {
+    const auto it = borrowed.find(op.address);
+    if (it == borrowed.end())
+      return;
+    auto one = [&](Str &r) { if (r == it->second) r = "mem"; };
+    one(op.dest);
+    for (auto *list : {&op.args, &op.unknownWrites})
+      for (auto &r : *list)
+        one(r);
+    Str text, word;
+    for (char c : op.statement + "\n") {
+      if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') {
+        word += c;
+        continue;
+      }
+      const bool same = word.starts_with(it->second) &&
+                        (word.size() == it->second.size() ||
+                         (word.size() == it->second.size() + 1 && Str("dwb").contains(word.back())));
+      text += (same ? "mem" : word) + (c == '\n' ? "" : Str(1, c));
+      word.clear();
+    }
+    op.statement = text;
+  };
   auto unknownFlags = [](Vec<Str> &list) {
     if (std::find(list.begin(), list.end(), "flags") != list.end())
       list.insert(list.end(), {"cmp_l", "cmp_r"});
@@ -1060,6 +1162,28 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     next.observed = true;
     next.valueBits = 64;
     next.reason.clear();
+    // Ordinary loads and stores are described by their operands alone.
+    if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big);
+        accesses && std::all_of(accesses->begin(), accesses->end(), [](const auto &a) { return a.typed; })) {
+      next.code = "memory.access";
+      next.accesses = *accesses;
+      auto need = [&](const Str &r) {
+        if (std::find(next.args.begin(), next.args.end(), r) == next.args.end())
+          next.args.push_back(r);
+      };
+      for (const auto &access : next.accesses)
+        for (const auto &r : access.reads())
+          need(r);
+      if (const auto update = besteffort::baseUpdate(i, arm)) {
+        need(update->source);
+        const bool down = update->delta < 0;
+        next.exact.push_back({update->dest, down ? "sub" : "add",
+                              {update->source, "#" + std::to_string(std::abs(update->delta))}, 64});
+        next.exactFirst = update->first;
+      }
+      op = next;
+      return;
+    }
     if (!registers.known) {
       next.code = "unknown.clobber";
       next.unknownWrites = {"flags", "cmp_l", "cmp_r"};
@@ -1070,6 +1194,18 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     }
     next.code = "unknown.intrinsic";
     next.args = registers.reads;
+    next.authenticates = i.mnemonic.starts_with("pac") || i.mnemonic.starts_with("aut") ||
+                         i.mnemonic.starts_with("xpac") || i.mnemonic == "bti";
+    const bool memory = i.operands.find('[') != Str::npos && i.mnemonic != "lea" && i.mnemonic != "nop";
+    if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big))
+      next.accesses = *accesses;
+    else if (memory) {
+      static const std::set<Str> reading = {"cmp", "test", "bt", "mul", "div", "idiv", "imul"};
+      const bool first = i.operands.find('[') < i.operands.find(", ");
+      next.memory = (arm ? i.mnemonic.starts_with("ld") : reading.contains(i.mnemonic) || (!first && i.mnemonic != "xchg"))
+                        ? Op::Memory::reads : Op::Memory::writes;
+    } else if (i.needsRelocation && (i.mnemonic.starts_with("st") || i.mnemonic == "push"))
+      next.memory = Op::Memory::writes;
     next.unknownWrites = registers.writes;
     auto written = registers.writes;
     std::stable_partition(written.begin(), written.end(), [](const Str &r) { return r != "flags"; });
@@ -1096,6 +1232,81 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         source(i) + " */";
     unknownFlags(next.unknownWrites);
     op = next;
+    rename(op);
+  };
+  // cmp, test and arithmetic with one ordinary memory operand: a load, the
+  // register form, and for a memory destination a store. Never for LOCK.
+  auto splitMemory = [&](const Ins &i, Op &operation, Vec<Op> &before, Vec<Op> &after) {
+    static const std::set<Str> known = {"cmp", "test", "add", "sub", "and", "or", "xor", "imul"};
+    if (arm || i.needsRelocation || !known.contains(i.mnemonic))
+      return false;
+    auto parts = besteffort::splitOperands(i.operands);
+    const auto place = std::find_if(parts.begin(), parts.end(), [](const Str &t) { return t.find('[') != Str::npos; });
+    if (place == parts.end() || parts.size() < 2)
+      return false;
+    static const std::map<Str, Str> endings = {{"byte ", "b"}, {"word ", "w"}, {"dword", "d"}, {"qword", ""}};
+    const auto ending = endings.find(place->substr(0, 5));
+    Str scratch;
+    for (const Str r : {"r8", "r9", "r10", "r11"})
+      if (i.operands.find(r) == Str::npos)
+        scratch = r;
+    if (ending == endings.end() || scratch.empty())
+      return false;
+    const bool compares = i.mnemonic == "cmp" || i.mnemonic == "test";
+    const bool store = place == parts.begin() && !compares;
+    if (store && i.size < 3)
+      return false; // no room for a third address
+    Ins move = i;
+    move.mnemonic = "mov";
+    move.operands = scratch + ending->second + ", " + *place;
+    move.stack.reset();
+    auto loads = besteffort::memoryAccesses(move, false, m.file.big);
+    if (!loads || loads->size() != 1 || !loads->front().typed)
+      return false;
+    Ins rest = i;
+    *place = scratch + ending->second;
+    rest.operands = join(parts);
+    rest.stack.reset();
+    rest.lea.reset();
+    rest.reads.clear();
+    rest.writes = {"rflags"};
+    for (size_t k = 0; k < parts.size(); k++)
+      if (besteffort::carrier(parts[k], false).kind == besteffort::Carrier::value) {
+        if (k || parts.size() == 2)
+          rest.reads.push_back(parts[k]);
+        if (!k && !compares)
+          rest.writes.push_back(parts[k]);
+      }
+    rest.va = i.va + 1;
+    Op decoded = decode(rest, false, true, true);
+    if (decoded.code == "opaque" || decoded.dest == "rsp")
+      return false;
+    split.push_back(rest);
+    at[rest.va] = &split.back();
+    q.steps[rest.va] = i.va;
+    borrowed[rest.va] = scratch;
+    operation = decoded;
+    rename(operation);
+    Op load{i.va};
+    load.code = "memory.access";
+    load.reason.clear();
+    load.observed = true;
+    load.valueBits = 64;
+    auto &access = loads->front();
+    access.value = "mem";
+    access.merges = false;
+    load.args = access.reads();
+    load.accesses = {access};
+    before.push_back(load);
+    if (store) {
+      load.address = i.va + 2;
+      q.steps[load.address] = i.va;
+      access.store = true;
+      load.args = access.reads();
+      load.accesses = {access};
+      after.push_back(load);
+    }
+    return true;
   };
   for (int b = 0; b < n; b++) {
     auto &block = q.blocks[b];
@@ -1105,6 +1316,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       const auto &i = *it;
       at[i.va] = &i;
       auto op = decode(i, arm, true, true);
+      Vec<Op> before, after;
       const auto comment = " /* " + source(i) + " */";
       auto leave = [&](Str kind, Str statement) {
         op = Op{i.va};
@@ -1195,14 +1407,28 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op.displacement = 0;
       } else if (op.code == "opaque" || op.code.starts_with("frame.") ||
                  stackLoad(op.code) || stackStore(op.code) || op.stackOperand >= 0) {
-        intrinsic(op);
+        // An address in the image is a constant.
+        const auto operands = besteffort::splitOperands(i.operands);
+        const auto relative = operands.size() == 2 && !i.needsRelocation ? besteffort::memoryAddress(i, arm) : std::nullopt;
+        if (const auto c = relative ? besteffort::carrier(operands[0], arm) : besteffort::Carrier{};
+            relative && c.kind == besteffort::Carrier::value && besteffort::registerBits(operands[0], arm) == 64) {
+          op = Op{i.va};
+          op.code = "copy";
+          op.reason.clear();
+          op.dest = c.name;
+          op.args = {"#" + std::to_string(*relative)};
+          op.valueBits = 64;
+        } else if (!splitMemory(i, op, before, after))
+          intrinsic(op);
       }
       op.definesFlags = op.unknownWrites.empty() && op.statement.empty() &&
                         op.predicateText.empty() &&
                         (op.code == "compare" || op.flagsClobbered ||
                          op.flagOutput != Flags::unchanged);
       const bool ends = op.noReturn;
+      std::move(before.begin(), before.end(), std::back_inserter(block.ops));
       block.ops.push_back(std::move(op));
+      std::move(after.begin(), after.end(), std::back_inserter(block.ops));
       if (ends) {
         // The path stops here. Later bytes of the block are not executed.
         auto &rest = q.afterNoReturn[i.va];
@@ -1262,6 +1488,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
+  mentioned.erase("mem"); // set and used inside one instruction
   // An argument register can hold an entry value that the function never names.
   if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {
         return std::any_of(block.ops.begin(), block.ops.end(),
@@ -1462,6 +1689,329 @@ void trackStack(Program &q, const Image &m, bool arm) {
             }
   }
 }
+// What stack memory is known to hold. Only the frame below the entry stack
+// pointer is tracked. Globals and memory of the caller are always read anew.
+//
+// - A stored value is reused only at the same offset and width, when nothing in
+//   between could have changed one of its bytes.
+// - A store through an unknown pointer changes every slot once the address of
+//   any slot has escaped, because the size of the escaped object is not known.
+//   If that pointer could come from the stack it changes all slots.
+// - An address escapes when it is stored, is in a register at a call, is used by
+//   an operation outside the model, or merges with a value that is not known.
+// - A slot that holds the entry value of a saved register is not part of an
+//   object of the program, so an escaped address of another slot cannot reach it.
+//   Like all that survives a call, this is inferred.
+void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
+  const int n = q.blocks.size();
+  const Str pointer = arm ? "sp" : "rsp", frame = arm ? "x29" : "rbp";
+  auto def = [&](const Str &id) -> const Definition & { return q.defs[q.index.at(id)]; };
+  std::map<U, const Op *> at;
+  for (int b = 0; b < n; b++)
+    if (q.dom.visited[b])
+      for (const auto &op : q.blocks[b].ops)
+        at[op.address] = &op;
+  auto used = [&](const Op &op, const Str &r) -> const Str & {
+    return q.uses.at(op.address)[std::find(op.args.begin(), op.args.end(), r) - op.args.begin()];
+  };
+  auto compares = [](const Str &r) { return r == "cmp_l" || r == "cmp_r" || r == "flags"; };
+  // Values that could be, or be computed from, an address in this frame.
+  Vec<char> derived(q.defs.size(), 0);
+  bool leaked = false;
+  auto isDerived = [&](const Str &id) { return !immediate(id) && derived[q.index.at(id)]; };
+  auto offsetOf = [&](const Str &id) -> std::optional<int64_t> {
+    if (immediate(id) || def(id).stack != Definition::atOffset)
+      return {};
+    return def(id).stackOffset;
+  };
+  auto escaping = [&](const Op &op) {
+    Vec<Str> out;
+    auto add = [&](const Str &id) { if (isDerived(id)) out.push_back(id); };
+    if (op.authenticates || op.code.starts_with("leave."))
+      return out;
+    if (!op.accesses.empty()) {
+      for (const auto &access : op.accesses)
+        if (access.store && !immediate(access.value))
+          if (std::find(op.args.begin(), op.args.end(), access.value) != op.args.end())
+            add(used(op, access.value));
+    } else if (op.code == "unknown.call" || op.code == "unknown.clobber" || op.code == "unknown.intrinsic")
+      for (const auto &r : op.args)
+        if (!(op.code == "unknown.call" && abi.known() && (r == pointer || r == frame)) && !compares(r))
+          add(used(op, r));
+    return out;
+  };
+  for (bool again = true; again;) {
+    again = false;
+    for (bool changed = true; changed;) {
+      changed = false;
+      for (size_t k = 0; k < q.defs.size(); k++) {
+        const auto &d = q.defs[k];
+        if (derived[k] || compares(d.var))
+          continue;
+        bool from = false;
+        auto any = [&](size_t count) {
+          for (size_t j = 0; j < std::min(count, d.args.size()); j++)
+            from |= isDerived(d.args[j]);
+        };
+        if (d.op == "input")
+          from = d.var == pointer;
+        else if (d.op == "memory.load")
+          from = leaked;
+        else if (d.op == "unknown.write") {
+          const auto &op = *at.at(d.va);
+          if (op.code == "unknown.call" || !op.accesses.empty())
+            from = leaked;
+          else
+            for (const auto &r : op.args)
+              from |= !compares(r) && !(op.authenticates && r == pointer) && isDerived(used(op, r));
+        } else
+          any(d.op == "select" ? 2 : d.op == "setcc8" ? 1 : d.args.size());
+        if (from)
+          derived[k] = changed = true;
+      }
+    }
+    if (!leaked) {
+      for (const auto &[va, op] : at)
+        leaked |= !escaping(*op).empty();
+      for (size_t k = 0; k < q.defs.size(); k++)
+        leaked |= q.defs[k].op == "phi" && derived[k] && q.defs[k].stack != Definition::atOffset;
+      again = leaked;
+    }
+  }
+  struct Slot {
+    Str value;
+    unsigned index, width; // byte of the value, bytes in the store
+    U at;
+    bool inferred;
+  };
+  struct State {
+    bool reached = false, escaped = false;
+    std::map<int64_t, Slot> bytes;
+  };
+  struct Place { bool stack = false; std::optional<int64_t> offset; };
+  auto place = [&](const Op &op, const besteffort::Access &access) {
+    Place out;
+    for (const auto &r : access.addressReads())
+      out.stack |= isDerived(used(op, r));
+    if (out.stack && access.at.index.empty())
+      if (const auto base = offsetOf(used(op, access.at.base)))
+        out.offset = *base + access.at.offset;
+    return out;
+  };
+  // Eight-byte units that the function stores to, and addresses that escape.
+  std::set<int64_t> written, exposed;
+  bool writtenUnknown = false;
+  auto unit = [](int64_t offset) { return offset >= 0 ? offset / 8 : -((7 - offset) / 8); };
+  for (const auto &[va, op] : at) {
+    for (const auto &access : op->accesses)
+      if (const auto to = place(*op, access); access.store && to.offset)
+        for (int64_t k = unit(*to.offset); k <= unit(*to.offset + access.bytes - 1); k++)
+          written.insert(k);
+      else
+        writtenUnknown |= access.store && to.stack;
+    writtenUnknown |= op->code == "unknown.clobber" || op->memory == Op::Memory::writes;
+    for (const auto &id : escaping(*op))
+      if (const auto offset = offsetOf(id))
+        exposed.insert(*offset);
+  }
+  // PACIxSP of the entry return address, still a saved register.
+  auto signer = [&](const Str &id) -> const Op * {
+    if (immediate(id) || def(id).op != "unknown.write" || def(id).var != "x30")
+      return nullptr;
+    const auto &op = *at.at(def(id).va);
+    return op.authenticates && op.statement.find("__paci") != Str::npos &&
+                   std::find(op.args.begin(), op.args.end(), "x30") != op.args.end() && used(op, "x30") == "in_x30"
+               ? &op : nullptr;
+  };
+  auto saved = [&](const State &s, int64_t offset) {
+    const auto it = s.bytes.find(offset);
+    if (!abi.known() || it == s.bytes.end() || it->second.width != 8)
+      return false;
+    const auto &value = it->second.value;
+    const Str r = value.starts_with("in_") ? value.substr(3) : "";
+    if (!(r != pointer && (abi.kept.contains(r) || (arm && r == "x30"))) && !signer(value))
+      return false;
+    const int64_t start = offset - it->second.index;
+    const auto near = exposed.lower_bound(start);
+    if (near != exposed.end() && *near < start + 8)
+      return false;
+    for (int k = 0; k < 8; k++)
+      if (const auto part = s.bytes.find(start + k); part == s.bytes.end() || part->second.value != value ||
+                                                     part->second.index != unsigned(k) || part->second.width != 8)
+        return false;
+    return true;
+  };
+  auto keepSaved = [&](State &s) {
+    std::map<int64_t, Slot> kept;
+    for (const auto &[offset, slot] : s.bytes)
+      if (saved(s, offset))
+        kept.emplace(offset, slot);
+    s.bytes = std::move(kept);
+  };
+  auto unknownStore = [&](State &s, bool stack) {
+    if (stack)
+      s.bytes.clear();
+    else if (s.escaped)
+      keepSaved(s);
+    for (auto &[offset, slot] : s.bytes)
+      slot.inferred = true;
+  };
+  auto step = [&](State &s, const Op &op, bool record) {
+    s.escaped |= !escaping(op).empty();
+    for (const auto &access : op.accesses) {
+      if (access.store || !access.typed || access.value.empty())
+        continue;
+      const auto from = place(op, access);
+      if (!record || !from.offset)
+        continue;
+      auto &loaded = q.loads[access.value + "_" + std::to_string(op.address)];
+      loaded.slot = from.offset;
+      loaded.bytes = access.bytes;
+      const auto first = s.bytes.find(*from.offset);
+      bool whole = first != s.bytes.end() && first->second.width == access.bytes;
+      for (unsigned k = 0; k < access.bytes; k++) {
+        const auto it = s.bytes.find(*from.offset + k);
+        if (it == s.bytes.end()) {
+          whole = false;
+          continue;
+        }
+        whole = whole && it->second.index == k && it->second.value == first->second.value && it->second.width == access.bytes;
+        loaded.inferred |= it->second.inferred;
+        if (std::find(loaded.overlaps.begin(), loaded.overlaps.end(), it->second.value) == loaded.overlaps.end())
+          loaded.overlaps.push_back(it->second.value);
+      }
+      if (whole) {
+        loaded.value = first->second.value;
+        loaded.storedAt = first->second.at;
+      }
+    }
+    for (const auto &access : op.accesses) {
+      if (!access.store)
+        continue;
+      const auto to = place(op, access);
+      if (record && access.typed && to.offset)
+        q.storeSlots[op.address] = *to.offset - access.at.offset;
+      if (!to.offset) {
+        unknownStore(s, to.stack);
+        continue;
+      }
+      for (unsigned k = 0; k < access.bytes; k++)
+        s.bytes.erase(*to.offset + k);
+      if (!access.typed || access.highByte || *to.offset + access.bytes > 0)
+        continue;
+      const Str value = immediate(access.value) ? access.value : used(op, access.value);
+      for (unsigned k = 0; k < access.bytes; k++)
+        s.bytes[*to.offset + k] = {value, k, access.bytes, op.address, false};
+    }
+    if (op.memory == Op::Memory::writes) {
+      bool stack = false;
+      for (const auto &r : op.args)
+        stack |= !compares(r) && isDerived(used(op, r));
+      unknownStore(s, stack);
+    }
+    if (op.code == "unknown.clobber") {
+      s.escaped = true;
+      s.bytes.clear();
+    }
+    if (op.code == "unknown.call") {
+      const auto at = std::find(op.args.begin(), op.args.end(), pointer);
+      const auto low = at == op.args.end() ? std::nullopt : offsetOf(used(op, pointer));
+      if (!low || !abi.known())
+        s.bytes.clear();
+      else {
+        // Everything below the pointer and the callee's own area above it.
+        s.bytes.erase(s.bytes.begin(), s.bytes.lower_bound(*low + abi.shadow));
+        // Stack arguments lie next, without a gap. Their number is not known.
+        for (int64_t k = unit(*low + abi.shadow + 7); k < 0 && (writtenUnknown || written.contains(k)); k++) {
+          if (saved(s, 8 * k))
+            break;
+          s.bytes.erase(s.bytes.lower_bound(8 * k), s.bytes.lower_bound(8 * k + 8));
+        }
+        unknownStore(s, false);
+      }
+    }
+    if (const Str id = pointer + "_" + std::to_string(op.address); q.index.contains(id) && op.code != "unknown.call") {
+      if (const auto low = offsetOf(id))
+        s.bytes.erase(s.bytes.begin(), s.bytes.lower_bound(*low - abi.redZone));
+      else
+        s.bytes.clear();
+    }
+  };
+  Vec<State> in(n);
+  auto merge = [&](State &to, const State &from) {
+    if (!to.reached) {
+      to = from;
+      return true;
+    }
+    bool changed = from.escaped && !to.escaped;
+    to.escaped |= from.escaped;
+    for (auto it = to.bytes.begin(); it != to.bytes.end();) {
+      const auto other = from.bytes.find(it->first);
+      if (other == from.bytes.end() || other->second.value != it->second.value ||
+          other->second.index != it->second.index || other->second.width != it->second.width) {
+        it = to.bytes.erase(it);
+        changed = true;
+        continue;
+      }
+      changed |= (other->second.inferred && !it->second.inferred) || other->second.at < it->second.at;
+      it->second.inferred |= other->second.inferred;
+      it->second.at = std::min(it->second.at, other->second.at);
+      ++it;
+    }
+    return changed;
+  };
+  Vec<char> mixes(n, 0); // an address merges with something unknown here
+  for (int b = 0; b < n; b++)
+    if (q.dom.visited[b])
+      for (const auto &r : q.blocks[b].liveIn)
+        if (const auto it = q.index.find(q.phi(b, r)); it != q.index.end() && derived[it->second] &&
+                                                      q.defs[it->second].stack != Definition::atOffset)
+          mixes[b] = 1;
+  in[0].reached = true;
+  Vec<int> queue{0};
+  auto run = [&](int b, bool record) {
+    State s = in[b];
+    s.escaped |= mixes[b] != 0;
+    for (const auto &op : q.blocks[b].ops)
+      step(s, op, record);
+    return s;
+  };
+  while (!queue.empty()) {
+    const int b = queue.back();
+    queue.pop_back();
+    const State out = run(b, false);
+    for (int to : q.succ[b])
+      if (to < n && q.dom.visited[to] && merge(in[to], out))
+        queue.push_back(to);
+  }
+  for (int b = 0; b < n; b++)
+    if (q.dom.visited[b])
+      run(b, true);
+  // An authenticated return address that was signed here with the same key
+  // and stack pointer, and was kept in a register or a slot in between.
+  for (int b = 0; b < n; b++) {
+    if (!q.dom.visited[b])
+      continue;
+    for (auto &op : q.blocks[b].ops) {
+      const auto name = op.statement.find("__auti");
+      if (!op.authenticates || name == Str::npos || op.statement.compare(name + 7, 3, "sp(") ||
+          std::find(op.args.begin(), op.args.end(), "x30") == op.args.end())
+        continue;
+      Str id = used(op, "x30");
+      if (const auto it = q.loads.find(id); it != q.loads.end() && !it->second.value.empty())
+        id = it->second.value;
+      const auto *sign = signer(id);
+      if (!sign || sign->statement.find("__paci" + op.statement.substr(name + 6, 4)) == Str::npos)
+        continue;
+      const auto then = offsetOf(used(*sign, pointer)), now = offsetOf(used(op, pointer));
+      if (!then || !now || *then != *now)
+        continue;
+      q.restored.insert("x30_" + std::to_string(op.address));
+      if (const auto end = op.statement.rfind(" */"); end != Str::npos)
+        op.statement.insert(end, "; restores the return address from entry, inferred");
+    }
+  }
+}
 // Trust, argument evidence and call text. Runs after dataflow.
 void describeCalls(Program &q, const besteffort::Convention &abi) {
   const int n = q.blocks.size();
@@ -1479,15 +2029,27 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
   for (auto &d : q.defs)
     d.trust = d.conflict ? trustUnverified
               : d.op == "call.keep" ? trustInferred
+              : q.restored.contains(d.id) ? trustInferred
               : d.op.starts_with("unknown.") ? trustUnverified : trustModeled;
+  for (const auto &[id, loaded] : q.loads)
+    if (loaded.inferred)
+      def(id).trust = std::max<unsigned>(def(id).trust, trustInferred);
   for (bool changed = true; changed;) {
     changed = false;
+    auto rely = [&](Definition &d, const Str &arg) {
+      if (!arg.empty() && !immediate(arg) && def(arg).trust > d.trust) {
+        d.trust = def(arg).trust;
+        changed = true;
+      }
+    };
     for (auto &d : q.defs)
       for (const auto &arg : d.args)
-        if (!immediate(arg) && def(arg).trust > d.trust) {
-          d.trust = def(arg).trust;
-          changed = true;
-        }
+        rely(d, arg);
+    for (const auto &[id, loaded] : q.loads) {
+      rely(def(id), loaded.value);
+      for (const auto &value : loaded.overlaps)
+        rely(def(id), value);
+    }
   }
   std::set<U> calls;
   eachOp([&](const Op &op) {
@@ -1517,7 +2079,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
         read(argument(op, r));
     } else if (op.code == "return") {
       read(q.uses.at(op.address).front());
-    } else if (op.code == "unknown.intrinsic" || op.code == "branch" || op.code == "branch.open") {
+    } else if (op.code == "unknown.intrinsic" || op.code == "memory.access" || op.code == "branch" || op.code == "branch.open") {
       for (const auto &id : q.uses.at(op.address))
         read(id);
     } else if (op.observed) {
@@ -1708,7 +2270,7 @@ NSArray *omittedInstructions(const Program &q, const std::set<U> &shown) {
       continue;
     const auto &block = q.blocks[b];
     for (const auto &op : block.ops) {
-      if (shown.contains(op.address))
+      if (shown.contains(q.shownAt(op.address)))
         continue;
       Str kind = "unexplained", reason = "No reason recorded.", names;
       bool read = false, comparison = false;
@@ -1754,6 +2316,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
   lowerForBestEffort(q, m, first, end, arm, abi);
   q.dataflow();
   trackStack(q, m, arm);
+  trackMemory(q, arm, abi);
   describeCalls(q, abi);
   Printer printer{q};
   Set reachable = q.dom.visited;
@@ -1838,7 +2401,8 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const
                        @"offsetUnknown" : @(q.stackNoOffset)},
     @"limitations" : @[
       @"Best-effort output. Names beginning with __ are operations GHOST does not model. Their results are unknown.",
-      @"Memory contents are never assumed. Only x0 or rax is shown as a return value. Other result registers are not described.",
+      @"A label describes the translation of the line, not the value. A loaded value counts like a function input. Only the comment on a load says what it is known to hold.",
+      @"Loads and stores are ordinary little-endian accesses at any alignment. Addresses inside the image are the ones recorded in the file. Only x0 or rax is shown as a return value. Other result registers are not described.",
       @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Stack arguments, unchanged vector registers and special conventions are not described."
     ]
   };

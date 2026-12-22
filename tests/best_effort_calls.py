@@ -250,7 +250,9 @@ def check(tmp, target, arm, source, convention):
     assert f.evidence()[second] == "likely" and f.evidence()[first] == "possible"
     assert all(a["confidence"] == "inferred" and a["reason"] for a in f.calls()[0]["arguments"])
     assert f.find("return")["confidence"] == "unverified"
-    assert f.find("x19 = __ldr64(" if arm else "rbx = __load64(rsp, 0)")["confidence"] == "unverified"  # reloaded from the stack
+    # Reloaded from a slot that a call following the convention leaves alone.
+    line = f.find("x19 = *(uint64_t *)(sp + 16);" if arm else "rbx = *(uint64_t *)(rsp);")
+    assert line["confidence"] == "inferred" and f"entry value of {saved}, stored at" in line["text"], line
 
     # Same constant in a saved and in a caller-saved register before the call.
     f = fn["constant"]
@@ -263,8 +265,9 @@ def check(tmp, target, arm, source, convention):
 
     # The address of a local escapes. Its old value must not come back.
     f = fn["local"]
-    assert f.find("return")["text"].strip() == f"return {result};" and f.find("return")["confidence"] == "unverified"
-    assert ("x0 = __ldr32(sp, 8);" if arm else "rax = __mov_load32(rsp, 8);") in f.text, f.text
+    assert f.find("return")["text"].strip() == f"return {result};" and f.find("return")["confidence"] == "inferred"
+    line = f.find("x0 = *(uint32_t *)(sp + 8);" if arm else "rax = *(uint32_t *)(rsp + 8);")
+    assert "stored at" not in line["text"] and "storedAt" not in line["stack"], line
     assert f.evidence()[first] == "likely"
 
     f = fn["target"]
@@ -288,31 +291,32 @@ def check(tmp, target, arm, source, convention):
     order = [line["text"].strip() for line in f.lines]
     if arm:
         assert order[-2].startswith("sp = ") and order[-2] == "sp = sp + 32;", f.text
-        assert "__str64(x3, sp, 8);" in f.text and "(x29, x30) = __ldp64(sp, 16);" in f.text
+        assert "*(uint64_t *)(sp + 8) = x3;" in f.text and "x29 = *(uint64_t *)(sp + 16);" in f.text and \
+            "x30 = *(uint64_t *)(sp + 24);" in f.text, f.text
         assert f.evidence() == {"x0": "possible", "x1": "possible", "x2": "possible", "x3": "likely"}
     else:
-        assert "rcx = rbp - 8;" in f.text and "__mov_store64(rbp, -8, rcx);" in f.text, f.text
-        assert "rsp = rsp + 16;" in f.text and "rbp = __load64(rsp, 0);" in f.text
+        assert "rcx = rbp - 8;" in f.text and "*(uint64_t *)(rbp - 8) = rcx;" in f.text, f.text
+        assert "rsp = rsp + 16;" in f.text and "rbp = *(uint64_t *)(rsp);" in f.text
         assert order[-2] == "rsp = rsp + 8;", f.text
         assert f.evidence() == {"rdi": "possible", "rsi": "possible", "rdx": "possible", "rcx": "likely"}
     assert f"{saved} = " in fn["moved"].text, fn["moved"].text
 
     # Offsets, index scaling, widths and conditions reach the arguments.
     if arm:
-        for text in ("__str64(x1, x0, -16);", "x0 = x0 - 16;", "x2 = __ldursb_to32(x0, -1);",
-                     "x3 = __ldrb(x0, 0);", "x0 = x0 + 1;"):
+        for text in ("*(uint64_t *)(x0 - 16) = x1;", "x0 = x0 - 16;", "x2 = (uint32_t)*(int8_t *)(x0 - 1);",
+                     "x3 = *(uint8_t *)(x0);", "x0 = x0 + 1;"):
             assert text in fn["pre"].text, fn["pre"].text
-        for text in ('x0 = __ldr64(x1, x2, "lsl #3");', 'x1 = __ldr64(x1, x2, "sxtw #3");',
+        for text in ("x0 = *(uint64_t *)(x1 + x2 * 8);", "x1 = *(uint64_t *)(x1 + (uint64_t)(int64_t)(int32_t)(x2) * 8);",
                      'x0 = __csinc64(x0, x1, "ne", flags);'):
             assert text in fn["scaled"].text, fn["scaled"].text
         f = fn["vector"]
         assert "v8 = __low64(v8);" in f.text and "v8" not in f.calls()[0]["kept"], f.text
     else:
-        for text in ("rax = __mov_load64(rdi, rsi * 8, -16);", "rax = rax + rsi * 4 - 8;"):
+        for text in ("rax = *(uint64_t *)(rdi + rsi * 8 - 16);", "rax = rax + rsi * 4 - 8;"):
             assert text in fn["scaled"].text, fn["scaled"].text
         assert "rax = rax - 24;" in fn["scaled"].text, fn["scaled"].text
-        assert "rax = __movzx_load8to32(rdi, 1);" in fn["high"].text, fn["high"].text
-        assert "__mov_store8(rdi, -1, rax >> 8);" in fn["high"].text, fn["high"].text
+        assert "rax = *(uint8_t *)(rdi + 1);" in fn["high"].text, fn["high"].text
+        assert "*(uint8_t *)(rdi - 1) = (uint8_t)(rax >> 8);" in fn["high"].text, fn["high"].text
 
     # The overwritten constant and the nop are left out, with a reason each.
     kinds = [row["kind"] for row in fn["signs"].body["omitted"]]

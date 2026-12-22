@@ -7,3 +7,29 @@ GhostCore validates sorted unique block starts with decoded instructions, nonemp
 Logical shifts act on an unsigned operand of the operation width before arithmetic. ARM extended-register arithmetic truncates to 32 bits, applies signed or unsigned extension, then shifts. Byte/word MOVZX reads the encoded source lane before zero extension. Detailed effects for supported condition producers name comparison values; the format does not represent every architectural flag at every point. Refer to the function's scope for its return projection. Floating-point state, most SIMD effects, general memory, fault delivery and unconstrained calls remain open.
 
 [Decoder and effects](../Sources/GhostCore/ScalarIR.hpp) · [Byte validation and dataflow](../Sources/GhostCore/Semantics.mm)
+
+## Best-effort bodies
+
+A function that is not fully modeled can carry `semantic.bestEffort`. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
+
+Every line has a `confidence`:
+
+| Label | Meaning |
+| --- | --- |
+| `modeled` | The line is an exact translation of the instruction, and so is everything it uses. |
+| `inferred` | The same, provided that calls follow the platform convention or that a named import does not return. |
+| `unverified` | The line, or something it uses, comes from an operation or a call that GHOST does not model. |
+
+**The label describes the translation, not the value.** Before memory was modeled, a load was always `unverified` because its value was not known. An ordinary load is now `modeled` when its address is. The loaded value counts like a function input. A value that is known to come from an unmodeled operation or a call stays `unverified` when it is loaded back.
+
+Ordinary loads and stores print as C accesses with their exact width and extension, such as `x0 = (uint32_t)*(int8_t *)(x1 - 1);`. Atomic, exclusive, acquire/release, segment-relative, 32-bit addressed, vector and floating-point accesses stay intrinsics, whose names begin with `__`. An x86 operation with a memory operand prints as separate steps through the variable `mem`.
+
+A load from the frame can say more: `/* value stored at 0x1008 */`, with the same facts in `stack`. GHOST makes this claim only under these rules:
+
+1. The offset from the entry stack pointer and the width match one earlier store, on every path, and nothing in between can have changed any of its bytes.
+2. A store through an unknown pointer changes every slot once the address of any slot has escaped, because the size of the escaped object is not known. If the pointer could come from the stack, it changes all slots.
+3. An address escapes when it is stored, is in a register other than the stack and frame pointer at a call, is used by an unmodeled operation, or merges with an unknown value.
+4. After a call the claim is `inferred`. Memory below the stack pointer, possible stack arguments and the 32-byte Microsoft x64 shadow space are unknown.
+5. A slot that holds the entry value of a saved register is not part of a program object, so another slot's escaped address does not reach it. This is `inferred`. It does not apply if the address of that slot itself escapes.
+
+Globals and memory of the caller are always read anew.

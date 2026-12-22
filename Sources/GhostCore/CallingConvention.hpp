@@ -12,6 +12,8 @@ struct Convention {
   Vec<Str> integers, vectors; // argument registers in order
   Vec<Str> results;           // first result register, then the others
   bool positional = false;    // integer and vector registers share slots
+  int64_t redZone = 0;        // bytes below the stack pointer that stay valid
+  int64_t shadow = 0;         // bytes above it that belong to a callee
   bool known() const { return !name.empty(); }
 };
 inline Convention callingConvention(const Str &arch, const Str &format) {
@@ -30,6 +32,7 @@ inline Convention callingConvention(const Str &arch, const Str &format) {
     c.kept.insert("sp");
     c.keptLow = set(numbered("v", 8, 15));
     c.lowBits = 64;
+    c.redZone = format == "ELF64" ? 0 : 128;
     c.integers = numbered("x", 0, 7);
     c.vectors = numbered("v", 0, 7);
     c.results = {"x0", "x1", "v0", "v1", "v2", "v3"};
@@ -38,6 +41,7 @@ inline Convention callingConvention(const Str &arch, const Str &format) {
     c.kept = {"rbx", "rbp", "rsp", "r12", "r13", "r14", "r15"};
     c.integers = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
     c.vectors = numbered("xmm", 0, 7);
+    c.redZone = 128;
     c.results = {"rax", "rdx", "xmm0", "xmm1"};
   } else if (arch == "x86_64" && format.starts_with("PE")) {
     c.name = "Microsoft x64";
@@ -49,6 +53,7 @@ inline Convention callingConvention(const Str &arch, const Str &format) {
     c.vectors = numbered("xmm", 0, 3);
     c.results = {"rax", "xmm0"};
     c.positional = true;
+    c.shadow = 32;
   }
   return c;
 }

@@ -1,3 +1,13 @@
+# Best-effort bodies
+
+- Best-effort output is a reading aid, not evidence. See [the label definitions](LLIR_SPECIFICATION.md#best-effort-bodies).
+- The desktop app and the MCP tools do not show it yet. It is in the native JSON report as `semantic.bestEffort`.
+- An instruction without checked register effects makes every register and all memory unknown after it. Common ones are `movi`, `btr` and most vector instructions.
+- A call to a function in the same image is assumed to return, even if that function always exits. Only imports with a documented name end a path.
+- Swift can share prologues between functions. The helper moves the stack pointer, which breaks the calling convention. The check against unwind information detects this and makes the offset unknown.
+- Stack slots have no names or types, and there is no recovery of structures or arrays.
+- Whole bodies are left out, with a reason, when a report would exceed 64 MiB.
+
 # Operation Titan Engineering Preview
 
 The independent C suite has 23 partial variants out of 42. On three zlib modules, 50 of 56 remain partial and every sample-validated build implements the same scalar function. This limits claims about generalization. FP/SIMD states, caller-visible memory, arbitrary pointers, indirect control flow and exceptions remain important blockers.
