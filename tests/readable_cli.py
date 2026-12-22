@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -24,6 +25,24 @@ def shorten(common, function, workers=None):
     return view
 
 
+def original(text, names, entry):
+    """The text with the address of each named stack slot."""
+    for n in names:
+        address = re.sub(r"\bin_r?sp\b", entry, n["original"])
+        text = re.sub(rf"\b{n['shown']}\b", lambda _: address, text)
+    return text
+
+
+def addresses(body, rows, names):
+    """Named slots as addresses from the stack pointer at entry, in plain C."""
+    pointer = re.search(r"in_(r?sp)", names[0]["original"])[1]
+    declared = [l for l in body["lines"] if l["ir"] == "variable"]
+    code = [{**l, "text": original(l["text"], names, "entry_sp")} for l in body["lines"] if l["ir"] != "variable"]
+    if not any(re.search(rf" {pointer} = ", l["text"]) for l in declared):
+        declared.append(next(r for r in rows if re.search(rf"^uint64_t {pointer} = ", r["text"])))
+    body["lines"] = declared + [{**declared[-1], "ir": "copy.u64", "text": f"uint64_t entry_sp = {pointer};"}] + code
+
+
 def main():
     args = sys.argv[1:]
     done = subprocess.run([str(CLI), *args], capture_output=True)
@@ -37,9 +56,10 @@ def main():
     def one(function):
         body = function["semantic"].get("bestEffort", {})
         if body.get("status") == "available":
-            rows = body["lines"]
-            body["lines"] = [{**rows[l["from"][0]], **{k: l[k] for k in ("text", "confidence")}}
-                             for l in shorten(common, function)["lines"]]
+            rows, short = body["lines"], shorten(common, function)
+            body["lines"] = [{**rows[l["from"][0]], **{k: l[k] for k in ("text", "confidence")}} for l in short["lines"]]
+            if short["names"]:
+                addresses(body, rows, short["names"])
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(one, report["functions"]))

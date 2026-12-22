@@ -2,6 +2,7 @@
 #include "SnapshotJSON.hpp"
 #include "GhostCore.h"
 #include <algorithm>
+#include <bitset>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -52,6 +53,7 @@ struct Node {
   std::vector<Tree> of;
   uint64_t value = 0;  // two's complement when the type is signed
   bool plain = false;  // a number written without a suffix
+  Text alias;          // the name of the stack slot that a load reads
 };
 Tree make(Node n) { return std::make_shared<const Node>(std::move(n)); }
 
@@ -111,6 +113,8 @@ Text show(const Tree &t, int outer) {
   case Node::cast:
     return "(" + spell(t->type) + ")" + show(t->of[0], tight);
   case Node::load:
+    if (!t->alias.empty())
+      return t->alias;
     return "*(" + spell(t->type) + " *)" + show(t->of[0], tight);
   case Node::unary:
     return t->text + show(t->of[0], tight);
@@ -370,9 +374,23 @@ Tree simplifyBinary(const Text &op, Tree a, Tree b) {
             return make({Node::cast, type, "", {cast({bits, true}, a->of[0]->of[0])}});
     }
   }
+  if (op == "+" || op == "-") {
+    // (x - 168) + 40 is x - 128. Unsigned arithmetic wraps, so this is exact.
+    const Type type = common(a->type, b->type);
+    if (type.known() && !type.sign && type.bits <= 64 && b->kind == Node::number && nonNegative(b) &&
+        (isBinary(a, "+") || isBinary(a, "-")) && a->type == type && a->of[1]->kind == Node::number && nonNegative(a->of[1])) {
+      const uint64_t mask = type.bits == 64 ? ~0ull : (1ull << type.bits) - 1;
+      const uint64_t sum = ((a->text == "+" ? a->of[1]->value : -a->of[1]->value) + (op == "+" ? b->value : -b->value)) & mask;
+      const bool down = sum >> (type.bits - 1);
+      const Tree x = a->of[0];
+      if (!sum) return x->type == type ? x : cast(type, x);
+      return simplifyBinary(down ? "-" : "+", x, numberOf(down ? -sum & mask : sum, type));
+    }
+  }
   if (op == "<<" || op == ">>") {
     if (b->kind == Node::number && nonNegative(b))
       b = plainNumber(b->value);
+    if (isNumber(b, 0) && a->type.known() && a->type.bits >= 32) return a;
   } else if (op != "&&" && op != "||")
     balance(a, b);
   return binary(op, a, b);
@@ -386,7 +404,7 @@ Tree simplify(const Tree &t) {
   case Node::call:
     return t;
   case Node::load:
-    return make({Node::load, t->type, "", {converted(simplify(t->of[0]), u64Type)}});
+    return make({Node::load, t->type, "", {converted(simplify(t->of[0]), u64Type)}, 0, false, t->alias});
   case Node::cast:
     return cast(t->type, simplify(t->of[0]));
   case Node::unary: {
@@ -416,6 +434,11 @@ Tree stored(Tree t, Type place, bool memory) {
   return converted(t, place);
 }
 
+// One argument of a call, with the mark that says how sure the engine is.
+struct Argument {
+  Tree value;
+  Text mark;
+};
 struct Line {
   size_t source;               // index in the best-effort body
   Text indent, before, after;  // text around the condition or value
@@ -423,7 +446,11 @@ struct Line {
   Text whole, comment;
   Text label, target;          // block names
   bool jump = false, branch = false, shown = true;
-  std::vector<size_t> from;
+  std::vector<size_t> from;    // the line's own source first
+  Tree place;                  // the left side of an assignment
+  bool call = false;
+  Text results, callee;        // of a call: "x0 = " and the name shown
+  std::vector<Argument> arguments;
 };
 
 bool isBlock(const Text &s) {
@@ -476,11 +503,11 @@ Line read(size_t index, Text text, const std::map<Text, Type> &types) {
       if (text[0] == 'i' ? destination.empty() && rest != " {" && rest != " break;" && rest != " raise_divide_error();"
                          : rest != ";")
         return line;
+      line.target = destination;
+      line.branch = !destination.empty();
       line.value = parse(text.substr(from, to - 1 - from));
       line.before = text.substr(0, from);
       line.after = ")" + rest;
-      line.target = destination;
-      line.branch = !destination.empty();
       return line;
     }
     if (!text.ends_with(";"))
@@ -500,7 +527,7 @@ Line read(size_t index, Text text, const std::map<Text, Type> &types) {
     if (place->kind != Node::name && place->kind != Node::load)
       return line;
     line.value = stored(parse(text.substr(equal + 3)), place->type, place->kind == Node::load);
-    line.before = show(place) + " = ";
+    line.place = place;
     line.after = ";";
   } catch (const Unreadable &) {
     line.value = nullptr;
@@ -518,6 +545,634 @@ bool continuesAt(const std::vector<Line> &lines, size_t i, const Text &target) {
   }
   return false;
 }
+
+Text written(const Line &line) {
+  if (line.call) {
+    Text out = line.indent + line.results + line.callee + "(";
+    for (size_t k = 0; k < line.arguments.size(); k++)
+      out += (k ? ", " : "") + show(line.arguments[k].value) + " " + line.arguments[k].mark;
+    return out + "); " + line.comment;
+  }
+  if (!line.value)
+    return line.whole;
+  return line.indent + line.before + (line.place ? show(line.place) + " = " : "") + show(line.value) + line.after +
+         (line.comment.empty() ? "" : " " + line.comment);
+}
+
+Text withoutComments(Text s) {
+  for (size_t open; (open = s.find("/*")) != Text::npos;) {
+    const size_t close = s.find("*/", open);
+    s.erase(open, close == Text::npos ? close : close + 2 - open);
+  }
+  while (s.ends_with(" ")) s.pop_back();
+  const size_t first = s.find_first_not_of(' ');
+  return first == Text::npos ? "" : s.substr(first);
+}
+bool isWord(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
+template <class F> void eachWord(const Text &s, F f) {
+  for (size_t i = 0; i < s.size();) {
+    size_t j = i;
+    while (j < s.size() && isWord(s[j])) j++;
+    if (j > i) f(s.substr(i, j - i));
+    i = j > i ? j : i + 1;
+  }
+}
+
+// An argument fills a whole register. A place in an argument list does not say
+// so, and a signed value therefore keeps its conversion.
+Tree argument(const Tree &t) {
+  const Tree shorter = converted(t, u64Type);
+  return shorter->type.sign && !(shorter->kind == Node::number && nonNegative(shorter)) ? t : shorter;
+}
+
+// What the engine says about a call, without the parts that are the same for
+// every call. The whole text is on the original line.
+Text shortComment(const Text &comment, bool named) {
+  Text out = named ? "" : comment.substr(3, comment.find("; ") - 3) + "; ", rest = comment.substr(3, comment.size() - 6);
+  bool unknown = true, imported = false;
+  Text notes;
+  while (!rest.empty()) {
+    const size_t end = rest.find("; ");
+    const Text part = rest.substr(0, end);
+    rest = end == Text::npos ? "" : rest.substr(end + 2);
+    if (part.starts_with("imported ")) imported = true;
+    if (part.starts_with("does not return")) unknown = false;
+    if (part.starts_with("does not return") || part.starts_with("possible further arguments") ||
+        part.starts_with("stack arguments") || part.starts_with("calling convention unknown"))
+      notes += "; " + part;
+  }
+  out += imported ? "imported" : "";
+  if (unknown) out += out.empty() || out.ends_with("; ") ? "effects unknown" : ", effects unknown";
+  return "/* " + out + notes + " */";
+}
+
+// A call whose arguments can all be read becomes a list of values. A direct
+// call shows the name of its import, or its address in the form in which GHOST
+// names a function without a symbol.
+void readCall(Line &line, NSDictionary *row, const std::map<Text, Type> &types) {
+  const Text code = line.whole.substr(line.indent.size());
+  const size_t start = code.starts_with("(") ? code.find(") = __call") : code.find("__call");
+  if (![row[@"call"] isKindOfClass:NSDictionary.class] || start == Text::npos || code.starts_with("return "))
+    return;
+  const size_t name = code.find("__call", start);
+  size_t at = code.find('(', name);
+  if (at == Text::npos) return;
+  Text callee = code.substr(name, at - name);
+  const auto closing = [&](size_t open) { // position after the matching parenthesis
+    int depth = 0;
+    for (size_t i = open; i < code.size(); i++) {
+      if (!code.compare(i, 2, "/*")) { i = code.find("*/", i); if (i == Text::npos) return i; i++; continue; }
+      if (code[i] == '(') depth++;
+      if (code[i] == ')' && !--depth) return i + 1;
+    }
+    return Text::npos;
+  };
+  if (callee == "__call_indirect") {
+    const size_t end = closing(at);
+    if (end == Text::npos || end >= code.size() || code[end] != '(') return;
+    callee = code.substr(name, end - name);
+    at = end;
+  } else if (callee != "__call")
+    return;
+  const size_t end = closing(at);
+  if (end == Text::npos || code.compare(end, 4, "; /*") || !code.ends_with(" */")) return;
+  std::vector<Argument> arguments;
+  for (size_t i = at + 1; i < end - 1;) {
+    const size_t mark = code.find(" /* ", i), stop = mark == Text::npos ? mark : code.find(" */", mark);
+    if (stop == Text::npos || stop >= end) return;
+    try {
+      arguments.push_back({simplify(Parser(code.substr(i, mark - i), types).all()), code.substr(mark + 1, stop + 2 - mark)});
+    } catch (const Unreadable &) { return; }
+    i = stop + 3;
+    if (i < end - 1) {
+      if (code.compare(i, 2, ", ")) return;
+      i += 2;
+    }
+  }
+  const Text comment = code.substr(end + 2);
+  bool direct = false;
+  if (callee == "__call") {
+    NSString *import = row[@"call"][@"import"];
+    if ([import isKindOfClass:NSString.class] && import.length) {
+      Text symbol = import.UTF8String;
+      if (symbol.starts_with("_")) symbol = symbol.substr(1);
+      if (!symbol.empty() && !std::isdigit(static_cast<unsigned char>(symbol[0])) && std::all_of(symbol.begin(), symbol.end(), isWord) &&
+          !types.contains(symbol))
+        callee = symbol, direct = true;
+    } else
+      for (const char *start : {"/* bl #0x", "/* call 0x"})
+        if (comment.starts_with(start)) {
+          const size_t from = std::strlen(start), to = comment.find(';');
+          const Text digits = comment.substr(from, to == Text::npos ? to : to - from);
+          if (!digits.empty() && std::all_of(digits.begin(), digits.end(), [](unsigned char c) { return std::isxdigit(c); }))
+            callee = "sub_" + digits, direct = true;
+        }
+  }
+  line.call = true;
+  line.results = code.substr(0, name);
+  line.callee = callee;
+  line.arguments = std::move(arguments);
+  line.comment = shortComment(comment, direct);
+}
+
+template <class F> void eachNode(const Tree &t, const F &f) {
+  for (const auto &k : t->of) eachNode(k, f);
+  f(t);
+}
+bool touches(const Tree &t) { // a load, or an operation outside the model
+  bool found = false;
+  eachNode(t, [&](const Tree &n) { found |= n->kind == Node::load || n->kind == Node::call; });
+  return found;
+}
+
+// Moves values to where they are read. Everything here works on the control
+// flow of the printed lines. A line that the pass cannot read, or whose kind
+// it does not know, may read and change every variable and all memory.
+class Values {
+  static constexpr size_t limit = 192;
+  using Names = std::bitset<limit>;
+  struct Effect {
+    Names reads, writes;
+    bool memory = false; // loads, stores, calls and operations outside the model
+    bool ends = false;   // nothing follows
+  };
+  std::vector<Line> &lines;
+  NSArray<NSDictionary *> *rows;
+  const std::map<Text, Type> &types;
+  std::map<Text, size_t> index;
+  std::vector<Text> names;
+  std::vector<Effect> effects;
+  std::vector<std::vector<size_t>> next, before;
+  std::vector<bool> anywhere; // may be reached by a jump that the text does not show
+  Names unusable;
+  size_t first = 0;
+  std::map<Text, NSDictionary *> aliases;
+
+  Text ir(size_t i) const { return [rows[lines[i].source][@"ir"] UTF8String]; }
+  unsigned weak(size_t i) const {
+    NSString *c = rows[lines[i].source][@"confidence"];
+    return [c isEqual:@"modeled"] ? 0 : [c isEqual:@"inferred"] ? 1 : 2;
+  }
+  void mention(Names &set, const Text &text) const {
+    eachWord(text, [&](const Text &w) { if (const auto it = index.find(w); it != index.end()) set.set(it->second); });
+  }
+  void collect(Names &set, const Tree &t) const { mention(set, show(t)); }
+  static bool known(const Text &ir) {
+    static const std::set<Text> exact{"unknown.intrinsic", "unknown.flags", "variable", "label", "jump", "branch", "loop", "unreached"};
+    return exact.contains(ir);
+  }
+
+  Effect effectOf(size_t i) const {
+    const Line &line = lines[i];
+    Effect e;
+    const Text kind = ir(i);
+    if (!line.shown || kind == "unreached" || !line.label.empty() || line.jump)
+      return e;
+    if (kind == "variable") {
+      e.writes.set(index.at(variable(line.whole)));
+      return e;
+    }
+    const Text code = withoutComments(line.whole);
+    if (kind.starts_with("unknown.call") && !code.starts_with("return ")) {
+      e.memory = true;
+      e.writes.set();
+      NSDictionary *call = rows[line.source][@"call"];
+      if ([call isKindOfClass:NSDictionary.class] && [call[@"kept"] isKindOfClass:NSArray.class])
+        for (NSString *name in call[@"kept"])
+          if (const auto it = index.find(name.UTF8String); it != index.end()) e.writes.reset(it->second);
+      if (line.call) {
+        for (const auto &a : line.arguments) collect(e.reads, a.value);
+        mention(e.reads, line.callee);
+      } else
+        mention(e.reads, code);
+      e.ends = [call[@"returns"] isKindOfClass:NSString.class] && [call[@"returns"] hasPrefix:@"never"];
+      return e;
+    }
+    if (line.value) {
+      e.memory = touches(line.value) || (line.place && line.place->kind == Node::load) ||
+                 line.after.find("raise_") != Text::npos;
+      collect(e.reads, line.value);
+      if (line.place && line.place->kind == Node::name)
+        e.writes.set(index.at(line.place->text));
+      else if (line.place && line.place->alias.empty())
+        collect(e.reads, line.place->of[0]);
+      e.ends = line.before == "return ";
+      return e;
+    }
+    if (code.empty() || code == "}" || code == "} else {" || code == "do {" || code == "while (1) {")
+      return e;
+    e.memory = true;
+    if (kind == "unknown.intrinsic" || kind == "unknown.flags") {
+      const size_t equal = code.find(" = ");
+      mention(e.reads, equal == Text::npos ? code : code.substr(equal + 3));
+      if (equal != Text::npos) mention(e.writes, code.substr(0, equal));
+      return e;
+    }
+    e.reads.set();
+    e.writes.set();
+    e.ends = kind.starts_with("leave.") || kind == "unresolved" || code.starts_with("return");
+    return e;
+  }
+
+public:
+  static Text variable(const Text &text) { // "uint64_t x0 = in_x0;" gives x0
+    const size_t gap = text.find(' '), end = text.find_first_of(" ;", gap == Text::npos ? gap : gap + 1);
+    return gap == Text::npos || end == Text::npos ? "" : text.substr(gap + 1, end - gap - 1);
+  }
+
+private:
+  // Edges between the printed lines. False when the nesting is not understood.
+  bool connect() {
+    const size_t n = lines.size();
+    next.assign(n, {}), before.assign(n, {}), anywhere.assign(n, false);
+    std::map<Text, size_t> labels;
+    bool hiddenJumps = false;
+    for (size_t i = 0; i < n; i++) {
+      if (!lines[i].label.empty()) labels[lines[i].label] = i;
+      hiddenJumps |= ir(i) == "leave.jump" || rows[lines[i].source][@"switch"] != nil;
+    }
+    struct Open { size_t head; bool loop; std::vector<size_t> breaks; };
+    std::vector<Open> open;
+    const auto edge = [&](size_t a, size_t b) { if (b < n) next[a].push_back(b), before[b].push_back(a); };
+    for (size_t i = 0; i < n; i++) {
+      const Line &line = lines[i];
+      const Text code = withoutComments(line.whole), kind = ir(i);
+      if (kind == "variable" || kind == "unreached" || code.empty()) { edge(i, i + 1); continue; }
+      if (code == "do {" || code == "while (1) {") {
+        open.push_back({i, true, {}});
+        edge(i, i + 1);
+      } else if (code.starts_with("if (") && code.ends_with(" {")) {
+        open.push_back({i, false, {}});
+        edge(i, i + 1);
+      } else if (code == "} else {") {
+        if (open.empty() || open.back().loop) return false;
+        edge(open.back().head, i + 1);
+        open.back() = {i, false, {}};
+        // The end of the first part continues after the second one.
+      } else if (code == "}" || (code.starts_with("} while (") && code.ends_with(");"))) {
+        if (open.empty()) return false;
+        const Open top = open.back();
+        open.pop_back();
+        const bool last = code != "}", endless = lines[top.head].whole.find("while (1) {") != Text::npos;
+        if (top.loop != (last || endless)) return false;
+        if (top.loop) edge(i, top.head);
+        else edge(top.head, i); // no else part, or the end of the first part
+        if (!top.loop || last) edge(i, i + 1);
+        for (const size_t b : top.breaks) edge(b, i + 1);
+      } else if (code.ends_with(" break;")) {
+        auto loop = std::find_if(open.rbegin(), open.rend(), [](const Open &o) { return o.loop; });
+        if (loop == open.rend()) return false;
+        loop->breaks.push_back(i);
+        edge(i, i + 1);
+      } else if (code.find('{') != Text::npos || code.find('}') != Text::npos) {
+        return false;
+      } else {
+        if (!line.target.empty()) {
+          const auto to = labels.find(line.target);
+          if (to == labels.end()) return false;
+          edge(i, to->second);
+        } else if (code.find("goto ") != Text::npos)
+          return false;
+        if (!line.jump && !effectOf(i).ends) edge(i, i + 1);
+      }
+    }
+    if (!open.empty()) return false;
+    // Nothing falls from the end of a first part into the second one.
+    while (first < n && ir(first) == "variable") first++;
+    for (size_t i = first + 1; i < n; i++)
+      anywhere[i] = before[i].empty() || (hiddenJumps && !lines[i].label.empty());
+    return true;
+  }
+
+  // Lines that may run after `from` and before `v` changes. Their readers.
+  void readers(size_t from, size_t v, std::vector<size_t> &out) const {
+    std::vector<bool> seen(lines.size());
+    std::vector<size_t> work = next[from];
+    while (!work.empty()) {
+      const size_t i = work.back();
+      work.pop_back();
+      if (seen[i]) continue;
+      seen[i] = true;
+      if (effects[i].reads[v]) out.push_back(i);
+      if (!effects[i].writes[v]) work.insert(work.end(), next[i].begin(), next[i].end());
+    }
+    std::sort(out.begin(), out.end());
+  }
+  // The lines that may have set `v` when `at` starts, and the lines in between.
+  // False when that is not known.
+  bool setters(size_t at, size_t v, std::set<size_t> &out, std::vector<size_t> &between) const {
+    std::vector<bool> seen(lines.size());
+    if (anywhere[at] || at == 0) return false;
+    std::vector<size_t> work = before[at];
+    while (!work.empty()) {
+      const size_t i = work.back();
+      work.pop_back();
+      if (seen[i]) continue;
+      seen[i] = true;
+      if (effects[i].writes[v]) { out.insert(i); continue; }
+      between.push_back(i);
+      if (anywhere[i] || i == 0) return false;
+      work.insert(work.end(), before[i].begin(), before[i].end());
+    }
+    return true;
+  }
+  // Whether `to` follows `from` with no other way in or out on the way.
+  bool straight(size_t from, size_t to) const {
+    for (size_t i = from; i != to;) {
+      if (next[i].size() != 1) return false;
+      i = next[i][0];
+      if (before[i].size() != 1 || anywhere[i]) return false;
+    }
+    return true;
+  }
+
+  static Tree replaced(const Tree &t, const Text &name, const Tree &with) {
+    if (t->kind == Node::name) return t->text == name ? with : t;
+    if (t->of.empty() || (t->kind == Node::load && !t->alias.empty())) return t;
+    Node copy = *t;
+    for (auto &k : copy.of) k = replaced(k, name, with);
+    return make(std::move(copy));
+  }
+  // How `name` occurs in `t`, in the order in which C evaluates it left to right.
+  struct Use {
+    int count = 0;
+    bool late = false;      // a load or call comes before it
+    bool sometimes = false; // only one side of ?:, && or ||
+    bool closed = false;    // inside an operation outside the model
+  };
+  void look(const Tree &t, const Text &name, Use &use, bool &event, bool optional = false) const {
+    if (t->kind == Node::name && t->text == name)
+      use.count++, use.late |= event, use.sometimes |= optional;
+    if (t->kind == Node::call) {
+      eachWord(t->text, [&](const Text &w) { use.closed |= w == name; });
+      event = true;
+    }
+    if (t->kind == Node::load && !t->alias.empty()) { event = true; return; }
+    for (size_t k = 0; k < t->of.size(); k++)
+      look(t->of[k], name, use, event, optional || (k && (t->kind == Node::choice || t->text == "&&" || t->text == "||")));
+    if (t->kind == Node::load) event = true;
+  }
+
+  // Replaces every read of one assigned name by the value, and leaves out the
+  // assignment. False when one of the conditions does not hold.
+  bool fold(size_t d) {
+    Line &def = lines[d];
+    if (!def.shown || !def.value || !def.place || def.place->kind != Node::name) return false;
+    const Text name = def.place->text;
+    const Type type = types.at(name);
+    const size_t v = index.at(name);
+    if (!type.known() || !def.value->type.known() || unusable[v]) return false;
+    std::vector<size_t> uses;
+    readers(d, v, uses);
+    if (uses.empty()) return false;
+    const Tree value = cast(type, def.value);
+    const Tree bare = def.value->kind == Node::cast ? def.value->of[0] : def.value;
+    const bool cheap = bare->kind == Node::name || bare->kind == Node::number, event = touches(def.value);
+    // x0 = x0 + 1 can move too: without it, x0 still has the value that it reads.
+    if (!cheap && uses.size() > 1) return false;
+    struct Change { Tree value, place; std::vector<Tree> arguments; };
+    std::vector<Change> changes;
+    for (const size_t u : uses) {
+      const Line &line = lines[u];
+      if (u == d || (!line.value && !line.call)) return false;
+      std::set<size_t> from;
+      std::vector<size_t> between;
+      if (!setters(u, v, from, between) || from != std::set<size_t>{d}) return false;
+      for (const size_t i : between)
+        if ((effects[i].writes & effects[d].reads).any() || (event && effects[i].memory)) return false;
+      if (!cheap && !straight(d, u)) return false;
+      Use use;
+      bool seen = false;
+      if (line.call) {
+        eachWord(line.callee, [&](const Text &w) { use.closed |= w == name; });
+        for (const auto &a : line.arguments) look(a.value, name, use, seen);
+      } else {
+        look(line.value, name, use, seen);
+        if (line.place && line.place->kind == Node::load && line.place->alias.empty())
+          look(line.place->of[0], name, use, seen);
+      }
+      if (!use.count || use.closed || (!cheap && use.count > 1) || (event && (use.late || use.sometimes))) return false;
+      Change c;
+      if (line.call)
+        for (const auto &a : line.arguments) c.arguments.push_back(argument(simplify(replaced(a.value, name, value))));
+      else {
+        c.value = simplify(replaced(line.value, name, value));
+        c.place = line.place;
+        if (line.place && line.place->kind == Node::load) {
+          c.place = simplify(replaced(line.place, name, value));
+          c.value = stored(c.value, line.place->type, true);
+        } else if (line.place)
+          c.value = stored(c.value, line.place->type, false);
+        else if (line.before == "return ")
+          c.value = stored(c.value, u64Type, false);
+      }
+      Line trial = line;
+      apply(trial, c);
+      // A long line is harder to read than two short ones.
+      if (!cheap && withoutComments(written(trial)).size() > 100) return false;
+      changes.push_back(std::move(c));
+    }
+    for (size_t k = 0; k < uses.size(); k++) {
+      Line &line = lines[uses[k]];
+      apply(line, changes[k]);
+      for (const size_t source : def.from)
+        if (std::find(line.from.begin(), line.from.end(), source) == line.from.end()) line.from.push_back(source);
+      effects[uses[k]] = effectOf(uses[k]);
+    }
+    def.shown = false;
+    effects[d] = {};
+    return true;
+  }
+  template <class C> static void apply(Line &line, const C &c) {
+    if (line.call)
+      for (size_t k = 0; k < c.arguments.size(); k++) line.arguments[k].value = c.arguments[k];
+    else
+      line.value = c.value, line.place = c.place;
+  }
+
+  // Names for stack slots. The engine gives the place of each access relative
+  // to the stack pointer at entry, so a name stands for one fixed address. A
+  // slot that is also accessed with another size or start keeps its address.
+  void nameSlots() {
+    struct Slot { long long at; unsigned bytes; };
+    std::vector<std::optional<Slot>> slots(lines.size());
+    std::map<long long, std::set<unsigned>> all;
+    for (size_t i = 0; i < lines.size(); i++) {
+      NSDictionary *stack = rows[lines[i].source][@"stack"];
+      if (![stack isKindOfClass:NSDictionary.class]) continue;
+      slots[i] = Slot{[stack[@"slot"] longLongValue], [stack[@"bytes"] unsignedIntValue]};
+      all[slots[i]->at].insert(slots[i]->bytes);
+    }
+    const auto alone = [&](const Slot &s) {
+      for (const auto &[at, sizes] : all)
+        for (const unsigned bytes : sizes)
+          if ((at != s.at || bytes != s.bytes) && at < s.at + (long long)s.bytes && s.at < at + (long long)bytes) return false;
+      return true;
+    };
+    const Text pointer = index.contains("rsp") ? "rsp" : "sp";
+    for (size_t i = 0; i < lines.size(); i++) {
+      Line &line = lines[i];
+      if (!slots[i] || !line.value || !alone(*slots[i])) continue;
+      int loads = 0;
+      Type type;
+      const auto count = [&](const Tree &n) { if (n->kind == Node::load) loads++, type = n->type; };
+      eachNode(line.value, count);
+      if (line.place) eachNode(line.place, count);
+      if (loads != 1 || type.bits != 8 * slots[i]->bytes) continue;
+      const long long at = slots[i]->at;
+      char name[40], address[80];
+      snprintf(name, sizeof name, at < 0 ? "var_%llx" : "caller_%llx", at < 0 ? -at : at);
+      Text shown = name;
+      // A slot read both with and without a sign gets a name for each.
+      if (type.sign) shown += "_signed";
+      if (types.contains(shown)) continue;
+      snprintf(address, sizeof address, at ? "(in_%s %c %lld)" : "in_%s", pointer.c_str(), at < 0 ? '-' : '+', at < 0 ? -at : at);
+      const auto rename = [&](const auto &self, const Tree &t) -> Tree {
+        Node copy = *t;
+        if (t->kind == Node::load) copy.alias = shown;
+        else for (auto &k : copy.of) k = self(self, k);
+        return make(std::move(copy));
+      };
+      line.value = rename(rename, line.value);
+      if (line.place) line.place = rename(rename, line.place);
+      aliases[shown] = @{@"shown" : @(shown.c_str()), @"type" : @(spell(type).c_str()),
+                         @"original" : @(("*(" + spell(type) + " *)" + address).c_str())};
+    }
+  }
+
+  // A register that is stored at entry and loaded again only to give it back.
+  template <class Hide> void foldSaves(const Hide &hide) {
+    for (size_t s = 0; s < lines.size(); s++) {
+      const Line &store = lines[s];
+      if (!store.shown || !store.place || store.place->alias.empty() || !store.value ||
+          store.value->kind != Node::name || weak(s) == 2) continue;
+      const Text name = store.value->text;
+      const size_t v = index.at(name);
+      std::set<size_t> from;
+      std::vector<size_t> between;
+      if (unusable[v] || !setters(s, v, from, between) || from.size() != 1 || ir(*from.begin()) != "variable" ||
+          !lines[*from.begin()].whole.ends_with(" = in_" + name + ";")) continue;
+      std::vector<size_t> loads;
+      bool good = true;
+      for (size_t i = 0; good && i < lines.size(); i++) {
+        if (i == s || !lines[i].shown || !lines[i].value) continue;
+        bool here = lines[i].place && lines[i].place->alias == store.place->alias, whole = false;
+        if (here) { good = false; break; }
+        eachNode(lines[i].value, [&](const Tree &n) { here |= n->alias == store.place->alias; });
+        if (!here) continue;
+        whole = lines[i].value->kind == Node::load && lines[i].place && lines[i].place->kind == Node::name && lines[i].place->text == name;
+        NSDictionary *stack = rows[lines[i].source][@"stack"];
+        std::vector<size_t> used;
+        if (whole) readers(i, v, used);
+        for (const size_t u : used) whole &= ir(u) == "leave.jump";
+        good = whole && weak(i) != 2 && [stack[@"value"] isEqual:@(("in_" + name).c_str())];
+        loads.push_back(i);
+      }
+      if (!good || loads.empty()) continue;
+      hide(lines[s], [NSString stringWithFormat:@"Saves %s for the caller.", name.c_str()]);
+      effects[s] = {};
+      for (const size_t i : loads) {
+        hide(lines[i], [NSString stringWithFormat:@"Gives %s back to the caller.", name.c_str()]);
+        effects[i] = {};
+      }
+    }
+  }
+
+  // Whether a line can go together with the lines that moved into it: none is
+  // unverified, and none is also part of another line.
+  bool removable(size_t i) const {
+    for (const size_t source : lines[i].from) {
+      if ([rows[source][@"confidence"] isEqual:@"unverified"]) return false;
+      for (size_t k = 0; lines[i].from.size() > 1 && k < lines.size(); k++)
+        if (k != i && lines[k].shown && std::find(lines[k].from.begin(), lines[k].from.end(), source) != lines[k].from.end()) return false;
+    }
+    return true;
+  }
+
+  // Changes of the stack or frame pointer that no shown line reads.
+  template <class Hide> void foldPointers(const Hide &hide) {
+    std::set<size_t> moves;
+    for (size_t i = 0; i < lines.size(); i++)
+      if (lines[i].shown && lines[i].value && lines[i].place && lines[i].place->kind == Node::name && removable(i) &&
+          !effects[i].memory && rows[lines[i].source][@"stackOffset"])
+        moves.insert(i);
+    for (bool again = true; again;) {
+      again = false;
+      Names read;
+      for (size_t i = 0; i < lines.size(); i++)
+        if (lines[i].shown && !moves.contains(i) && ir(i) != "leave.jump") read |= effects[i].reads;
+      for (auto it = moves.begin(); it != moves.end();)
+        if (read[index.at(lines[*it].place->text)]) it = moves.erase(it), again = true;
+        else ++it;
+    }
+    for (const size_t i : moves) {
+      hide(lines[i], @"Sets a stack address that no shown line reads.");
+      effects[i] = {};
+    }
+  }
+
+  // Values that nothing reads, such as x0 = 7 before return 7.
+  template <class Hide> void foldUnread(const Hide &hide) {
+    for (bool again = true; again;) {
+      again = false;
+      for (size_t i = 0; i < lines.size(); i++) {
+        Line &line = lines[i];
+        if (!line.shown || !line.value || !line.place || line.place->kind != Node::name || effects[i].memory ||
+            !removable(i) || !line.comment.empty() || unusable[index.at(line.place->text)]) continue;
+        std::vector<size_t> used;
+        readers(i, index.at(line.place->text), used);
+        if (!used.empty()) continue;
+        hide(line, @"No later line reads this value.");
+        effects[i] = {};
+        again = true;
+      }
+    }
+  }
+
+public:
+  Values(std::vector<Line> &lines, NSArray<NSDictionary *> *rows, const std::map<Text, Type> &types)
+      : lines(lines), rows(rows), types(types) {}
+  template <class Hide> NSArray *run(const Hide &hide) {
+    if (types.empty() || types.size() > limit) return @[];
+    for (const auto &[name, type] : types) index[name] = names.size(), names.push_back(name);
+    for (size_t i = 0; i < lines.size(); i++)
+      if (ir(i) == "variable" && !index.contains(variable(lines[i].whole))) return @[];
+    if (!connect()) return @[];
+    nameSlots();
+    for (size_t i = 0; i < lines.size(); i++) effects.push_back(effectOf(i));
+    // The engine names every register that is read after a call. If one is read
+    // that it neither kept nor named, nothing is assumed about that register.
+    for (size_t i = 0; i < lines.size(); i++) {
+      if (!lines[i].shown || ir(i) != "unknown.call") continue;
+      Names named;
+      const Text code = withoutComments(lines[i].whole);
+      if (const size_t equal = code.find(" = "); equal != Text::npos) mention(named, code.substr(0, equal));
+      for (size_t v = 0; v < names.size(); v++) {
+        if (!effects[i].writes[v] || named[v] || unusable[v]) continue;
+        std::vector<size_t> used;
+        readers(i, v, used);
+        for (const size_t u : used)
+          if (lines[u].value || lines[u].call || known(ir(u))) unusable.set(v);
+      }
+    }
+    foldSaves(hide);
+    for (bool again = true; again;) {
+      again = false;
+      for (size_t i = lines.size(); i-- > 0;) again |= fold(i);
+    }
+    foldPointers(hide);
+    foldUnread(hide);
+    std::set<Text> shown;
+    for (size_t i = 0; i < lines.size(); i++)
+      if (lines[i].shown && ir(i) != "variable") eachWord(withoutComments(written(lines[i])), [&](const Text &w) { shown.insert(w); });
+    for (size_t i = 0; i < first; i++)
+      if (weak(i) == 0 && !shown.contains(variable(lines[i].whole))) hide(lines[i], @"No shown line uses this name.");
+    NSMutableArray *out = NSMutableArray.array;
+    for (const auto &[name, entry] : aliases)
+      if (shown.contains(name)) [out addObject:entry];
+    return out;
+  }
+};
 
 unsigned weakness(NSString *confidence) {
   return [confidence isEqual:@"modeled"] ? 0 : [confidence isEqual:@"inferred"] ? 1 : 2;
@@ -537,31 +1192,34 @@ NSDictionary *view(NSDictionary *body) {
   for (NSDictionary *row in rows) {
     if (![row[@"ir"] isEqual:@"variable"]) continue;
     const Text text = [row[@"text"] UTF8String];
-    const size_t gap = text.find(' '), end = text.find_first_of(" ;", gap == Text::npos ? gap : gap + 1);
-    if (gap != Text::npos && end != Text::npos)
-      types[text.substr(gap + 1, end - gap - 1)] = named(text.substr(0, gap)).value_or(Type{});
+    if (const Text name = Values::variable(text); !name.empty())
+      types[name] = named(text.substr(0, text.find(' '))).value_or(Type{});
   }
   std::vector<Line> lines;
   for (NSUInteger i = 0; i < rows.count; i++) {
     const Text text = [rows[i][@"text"] UTF8String];
     if ([rows[i][@"ir"] isEqual:@"variable"])
       lines.push_back({.source = i, .whole = text, .from = {i}});
-    else
+    else {
       lines.push_back(read(i, text, types));
+      if ([rows[i][@"ir"] isEqual:@"unknown.call"]) readCall(lines.back(), rows[i], types);
+    }
   }
   NSMutableArray *hidden = NSMutableArray.array;
   const auto modeled = [&](const Line &line) { return weakness(rows[line.source][@"confidence"]) == 0; };
   const auto hide = [&](Line &line, NSString *reason) {
     line.shown = false;
-    [hidden addObject:@{@"line" : @(line.source), @"reason" : reason}];
+    for (const size_t source : line.from)
+      [hidden addObject:@{@"line" : @(source), @"reason" : reason}];
   };
+  NSArray *names = Values(lines, rows, types).run(hide);
   for (size_t i = 0; i < lines.size(); i++) {
     Line &line = lines[i];
     if (!line.shown) continue;
     if (line.jump && line.comment.empty() && modeled(line) && continuesAt(lines, i, line.target))
       hide(line, @"The next line is where this jump goes.");
     // if (c) goto A; goto B; A:   becomes   if (!c) goto B; A:
-    if (line.branch && line.comment.empty() && i + 1 < lines.size() && lines[i + 1].shown && lines[i + 1].jump &&
+    if (line.branch && line.value && line.comment.empty() && i + 1 < lines.size() && lines[i + 1].shown && lines[i + 1].jump &&
         lines[i + 1].comment.empty() && lines[i + 1].indent == line.indent && continuesAt(lines, i + 1, line.target)) {
       line.value = negated(line.value);
       line.target = lines[i + 1].target;
@@ -573,15 +1231,15 @@ NSDictionary *view(NSDictionary *body) {
   std::set<Text> targets;
   for (const auto &line : lines)
     if (line.shown) targets.insert(line.target);
+  // An indirect jump does not name the blocks that it may go to.
+  const bool table = std::any_of(lines.begin(), lines.end(), [&](const Line &l) { return [rows[l.source][@"ir"] isEqual:@"leave.jump"]; });
   for (auto &line : lines)
-    if (line.shown && !line.label.empty() && line.comment.empty() && modeled(line) && !targets.contains(line.label))
+    if (line.shown && !table && !line.label.empty() && line.comment.empty() && modeled(line) && !targets.contains(line.label))
       hide(line, @"No jump goes to this label.");
   NSMutableArray *out = NSMutableArray.array;
   for (const auto &line : lines) {
     if (!line.shown) continue;
-    const Text text = line.value ? line.indent + line.before + show(line.value) + line.after +
-                                       (line.comment.empty() ? "" : " " + line.comment)
-                                 : line.whole;
+    const Text text = written(line);
     NSMutableArray *from = NSMutableArray.array, *reasons = NSMutableArray.array;
     NSString *confidence = @"modeled";
     for (const size_t source : line.from) {
@@ -596,7 +1254,7 @@ NSDictionary *view(NSDictionary *body) {
     [out addObject:shown];
   }
   [hidden sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"line" ascending:YES] ]];
-  return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden};
+  return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden, @"names" : names};
 }
 } // namespace ghost::readable
 
