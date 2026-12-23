@@ -1256,6 +1256,63 @@ NSDictionary *view(NSDictionary *body) {
   [hidden sortUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"line" ascending:YES] ]];
   return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden, @"names" : names};
 }
+
+// Bind only entry initializers and field expressions identified by the
+// backend. A register may be overwritten later, even on the first line.
+static NSDictionary *typedView(NSDictionary *report, NSDictionary *view) {
+  NSDictionary *signature = report[@"signature"];
+  NSString *prototype = signature[@"suggestedPrototype"];
+  if (![prototype isKindOfClass:NSString.class] || ![view[@"status"] isEqual:@"available"])
+    return @{@"status": @"unavailable", @"reason": @"No suggested prototype and readable body are available together."};
+  NSMutableDictionary *params = NSMutableDictionary.dictionary;
+  for (NSDictionary *param in signature[@"parameters"]) {
+    // An imported int role describes a callee's use of the low bits only.
+    if ([param[@"suggestedType"] isEqual:@"int"])
+      return @{@"status": @"unavailable", @"reason": @"A suggested parameter could truncate an incoming register."};
+    params[param[@"register"]] = param;
+  }
+  NSMutableOrderedSet *declarations = NSMutableOrderedSet.orderedSet;
+  for (NSDictionary *layout in report[@"candidates"]) [declarations addObject:layout[@"declaration"]];
+  for (NSString *decl in report[@"referencedDeclarations"]) [declarations addObject:decl];
+
+  NSArray *rows = report[@"bestEffort"][@"lines"];
+  NSMutableArray *lines = NSMutableArray.array;
+  for (NSDictionary *line in view[@"lines"]) {
+    NSString *text = line[@"text"];
+    for (NSNumber *index in line[@"from"]) {
+      NSDictionary *row = rows[index.unsignedIntegerValue];
+      NSDictionary *field = row[@"field"];
+      if (field) {
+        NSDictionary *param = params[field[@"register"]];
+        NSString *name = param[@"name"];
+        NSString *expr = field[@"expression"];
+        if (!param[@"suggestedName"] || ![expr hasPrefix:[name stringByAppendingString:@"->"]] || ![text containsString:expr])
+          return @{@"status": @"unavailable", @"reason": @"A field could not be bound to a parameter."};
+        NSString *named = [param[@"suggestedName"] stringByAppendingString:[expr substringFromIndex:name.length]];
+        text = [text stringByReplacingOccurrencesOfString:expr withString:named];
+      } else if ([row[@"ir"] isEqual:@"variable"]) {
+        for (NSString *reg in params) {
+          NSString *initializer = [NSString stringWithFormat:@"uint64_t %@ = in_%@;", reg, reg];
+          if (![text isEqual:initializer]) continue;
+          NSDictionary *param = params[reg];
+          NSString *cast = [param[@"suggestedType"] hasSuffix:@"*"] ? @"(uintptr_t)" : @"";
+          text = [NSString stringWithFormat:@"uint64_t %@ = %@%@;", reg, cast, param[@"suggestedName"] ?: param[@"name"]];
+          break;
+        }
+      }
+    }
+    NSMutableDictionary *out = [line mutableCopy];
+    out[@"text"] = text;
+    if (![text isEqual:line[@"text"]] && weakness(line[@"confidence"]) == 0) out[@"confidence"] = @"inferred";
+    [lines addObject:out];
+  }
+  NSMutableDictionary *result = [view mutableCopy];
+  result[@"lines"] = lines;
+  result[@"prototype"] = prototype;
+  result[@"declarations"] = declarations.array;
+  result[@"confidence"] = @"inferred";
+  return result;
+}
 } // namespace ghost::readable
 
 extern "C" char *ghost_readable_function(const char *document) {
@@ -1265,7 +1322,9 @@ extern "C" char *ghost_readable_function(const char *document) {
     if (![report isKindOfClass:NSMutableDictionary.class] || ![report[@"bestEffort"] isKindOfClass:NSMutableDictionary.class])
       return document ? strdup(document) : nullptr;
     try {
-      report[@"bestEffort"][@"readable"] = ghost::readable::view(report[@"bestEffort"]);
+      NSDictionary *view = ghost::readable::view(report[@"bestEffort"]);
+      report[@"bestEffort"][@"readable"] = view;
+      if (report[@"signature"]) report[@"bestEffort"][@"typedReadable"] = ghost::readable::typedView(report, view);
     } catch (const std::exception &e) {
       report[@"bestEffort"][@"readable"] = @{@"status" : @"unavailable", @"reason" : @(e.what())};
     }

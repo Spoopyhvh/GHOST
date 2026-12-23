@@ -90,3 +90,19 @@ dist/GhostCLI sample --types 0x100001000 |
 ```
 
 Follow a readable line's zero-based `from` indices into `bestEffort.lines`. A field line there carries its original instruction and text in `original`. The separate `--readable` option still starts from ordinary best-effort output. This preview uses the committed milestone 2 readable pass.
+
+### Named pseudocode
+
+When a suggested signature is available, `bestEffort.typedReadable` binds the readable body to its parameter names. Print the declarations, signature and body together with this command.
+
+```sh
+dist/GhostCLI sample --types 0x100001000 |
+  jq -r '.bestEffort.typedReadable |
+    if .status == "available" then
+      .declarations[], (.prototype | sub(";$"; " {")), (.lines[] | "  " + .text), "}"
+    else .reason // "No typed body" end'
+```
+
+For example, a store through the second parameter can become `inOutRecord->field_0 = (uint32_t)(x0);`. Register initializers use parameter names and convert pointers through `uintptr_t`. Later writes to the same register still use the register name. The view preserves the positional readable view's evidence indices, hidden lines and stack names. Rewritten lines are at best inferred.
+
+The view stays unavailable when the signature is missing, a field cannot be matched, or a suggested `int` parameter could lose the upper register bits. The positional `bestEffort.readable` remains available independently. This is pseudocode. Some functions still require stack inputs, vector types or stand-ins for unsupported operations.

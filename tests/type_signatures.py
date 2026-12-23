@@ -12,7 +12,14 @@ with tempfile.TemporaryDirectory() as tmp:
         arm = arch == "arm64"
         asm, obj = root / "test.s", root / "test.o"
         asm.write_text((".p2align 2\n" if arm else ".intel_syntax noprefix\n") + f"""
-.globl _sparse, _gap, _idle, _vectors
+.globl _sparse, _gap, _idle, _vectors, _two
+_two:
+ {"ldr w8,[x0]" if arm else "mov eax,[rdi]"}
+ {"ldr w9,[x0,#4]" if arm else "mov ecx,[rdi+4]"}
+ {"ldr w8,[x1]" if arm else "mov eax,[rsi]"}
+ {"ldr w9,[x1,#4]" if arm else "mov ecx,[rsi+4]"}
+ {"add x0,x0,x1" if arm else "lea rax,[rdi+rsi]"}
+ ret
 _sparse:
  {"ldur x8,[x0,#1]" if arm else "mov rax,[rdi+1]"}
  {"ldrh w0,[x0,#16]" if arm else "movzx eax,word ptr [rdi+16]"}
@@ -35,6 +42,14 @@ _vectors:
             address = next(f["address"] for f in report()["functions"] if f["name"].lstrip("_") == name)
             return report("--types", address)
         run("clang", "-arch", arch, "-c", asm, "-o", obj)
+        assert inspect("gap")["bestEffort"]["typedReadable"]["status"] == "unavailable"
+        two = inspect("two")["bestEffort"]["typedReadable"]
+        assert len(two["declarations"]) == 2
+        for name in ("inputRecord", "inputRecord_1"):
+            assert "*" + name in two["prototype"]
+            assert any(name + "->field_4" in line["text"] for line in two["lines"])
+            assert any("(uintptr_t)" + name + ";" in line["text"] and line["confidence"] == "inferred"
+                       for line in two["lines"])
         sparse = inspect("sparse")
         layout, = sparse["candidates"]
         assert layout["minimumBytes"] == 18
@@ -72,6 +87,18 @@ unsigned long update(unsigned long input, struct record *p) {
                 f'_Static_assert(offsetof({layout["type"]}, {f["name"]}) == {f["offset"]}, "offset");'
                 for f in layout["fields"]]))
             run("clang", "-arch", arch, "-fsyntax-only", test)
+        typed = info["bestEffort"]["typedReadable"]
+        assert typed["prototype"] == signature["suggestedPrototype"]
+        assert typed["declarations"] == [record["declaration"]]
+        raw = info["bestEffort"]["readable"]
+        assert typed["hidden"] == raw["hidden"] and typed["names"] == raw["names"]
+        assert [l["from"] for l in typed["lines"]] == [l["from"] for l in raw["lines"]]
+        body = [l["text"] for l in typed["lines"]]
+        assert any("inOutRecord->field_0" in l for l in body)
+        assert any(" = arg0;" in l for l in body)
+        assert all("arg1->" not in l for l in body)
+        typed_code = code + typed["declarations"] + [typed["prototype"][:-1] + " {",
+                     "uint64_t frame[16], in_rsp=(uintptr_t)(frame+8), in_rbp=0;"] + body + ["}"]
         code += [record["declaration"], signature["prototype"][:-1] + " {",
                  "uint64_t frame[16], in_rsp=(uintptr_t)(frame+8), in_rbp=0;",
                  "uint64_t in_x0=arg0, in_rdi=arg0, in_x1=(uintptr_t)arg1, in_rsi=(uintptr_t)arg1;"]
@@ -93,4 +120,7 @@ int main(void) {
         test.write_text("\n".join(code))
         run("clang", "-arch", arch, "-O1", test, obj, "-o", exe)
         run(exe)
-        print(arch, "PASS inferred declarations, signature gaps and 1024 native comparisons")
+        test.write_text("\n".join(typed_code + [code[-1]]))
+        run("clang", "-arch", arch, "-O1", test, obj, "-o", exe)
+        run(exe)
+        print(arch, "PASS signature gaps and 1024 native comparisons per positional and typed body")
