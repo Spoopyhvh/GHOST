@@ -23,7 +23,23 @@ DRIVER = r"""
 #include <iostream>
 #include <iterator>
 #include <string>
-int main() { std::string in{std::istreambuf_iterator<char>(std::cin), {}}; char *out = ghost_readable_function(in.c_str()); std::cout << out; free(out); }
+#include "Readable.hpp"
+#include "SnapshotJSON.hpp"
+// Several documents may follow each other, with \x1e between them.
+int main(int count, char **) {
+  const std::string all{std::istreambuf_iterator<char>(std::cin), {}};
+  for (size_t from = 0, to; from != std::string::npos; from = to == std::string::npos ? to : to + 1) {
+    to = all.find('\x1e', from);
+    const std::string in = all.substr(from, to == std::string::npos ? to : to - from);
+    char *out = ghost_readable_function(in.c_str());
+    if (count > 1) @autoreleasepool { // the lines before if and loops are recovered
+      NSMutableDictionary *body = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:in.data() length:in.size()] options:NSJSONReadingMutableContainers error:nil];
+      body[@"bestEffort"][@"readable"] = ghost::readable::view(body[@"bestEffort"], false);
+      free(out), out = ghost::SnapshotJSON::encode(body);
+    }
+    std::cout << out << (to == std::string::npos ? "" : "\x1e"); free(out);
+  }
+}
 """
 NAMES = ["uint64_t x0 = in_x0;", "uint64_t x1 = in_x1;", "uint64_t x8;", "uint64_t cmp_l;", "uint64_t cmp_r;", "flags_t flags;", "vector_t xmm0 = in_xmm0;", "vector_t xmm1;"]
 # One line in, one line out. A line that maps to itself must not change.
@@ -99,26 +115,44 @@ def build(tmp):
     assert made.returncode == 0, made.stderr[:3000]
 
 
-def view(tmp, lines, reads=True):
-    """Lines are text, or (text, confidence, ir) with more fields after that.
+def views(tmp, bodies, nested=True):
+    """The pass on many bodies, given as rows. `check` runs on each result."""
+    size = 100
+    def part(k):
+        given = bodies[k:k + size]
+        done = run(tmp / "readable", *([] if nested else ["flat"]), input="\x1e".join(json.dumps({"bestEffort": {"status": "available", "lines": rows}}) for rows in given))
+        assert done.returncode == 0 and not done.stderr, done.stderr[:2000]
+        found = [json.loads(text)["bestEffort"] for text in done.stdout.split("\x1e")]
+        assert [out["lines"] for out in found] == given
+        for out in found:
+            check(out)
+        return [out["readable"] for out in found]
+    with ThreadPoolExecutor(6) as pool:
+        return [out for found in pool.map(part, range(0, len(bodies), size)) for out in found]
+
+
+def rows_of(lines):
+    """Lines are text, or (text, confidence, ir) with more fields after that."""
+    rows = [{"text": n, "ir": "variable", "address": "0x0", "confidence": "modeled"} for n in NAMES]
+    for i, line in enumerate(lines):
+        text, confidence, ir, *more = line if isinstance(line, tuple) else (line, "modeled", "copy.u64")
+        rows.append({"text": text, "ir": ir, "address": hex(4 * i), "confidence": confidence, **({"why": f"why {i}"} if confidence == "unverified" else {}), **(more[0] if more else {})})
+    return rows
+
+
+def view(tmp, lines, reads=True, nested=False):
+    """The shown lines after the declarations, and the whole view.
+
+    Without `nested`, jumps stay jumps, so that each other rule shows alone.
 
     With `reads`, a line of an unknown kind follows, which may read every name,
     so that no value moves or goes away.
     """
-    rows = [{"text": n, "ir": "variable", "address": "0x0", "confidence": "modeled"} for n in NAMES]
-    for i, line in enumerate([*lines, *([("new form", "modeled", "new.kind")] if reads else [])]):
-        text, confidence, ir, *more = line if isinstance(line, tuple) else (line, "modeled", "copy.u64")
-        rows.append({"text": text, "ir": ir, "address": hex(4 * i), "confidence": confidence, **({"why": f"why {i}"} if confidence == "unverified" else {}), **(more[0] if more else {})})
-    body = {"bestEffort": {"status": "available", "lines": rows}}
-    done = run(tmp / "readable", input=json.dumps(body))
-    assert done.returncode == 0 and not done.stderr, done.stderr[:2000]
-    out = json.loads(done.stdout)["bestEffort"]
-    assert out["lines"] == rows
-    check(out)
-    shown = [l for l in out["readable"]["lines"] if l["from"][0] >= len(NAMES)]
+    out, = views(tmp, [rows_of([*lines, *([("new form", "modeled", "new.kind")] if reads else [])])], nested)
+    shown = [l for l in out["lines"] if l["from"][0] >= len(NAMES)]
     if reads:
         assert shown.pop()["text"] == "new form"
-    return shown, out["readable"]
+    return shown, out
 
 
 ORDER = ["modeled", "inferred", "unverified"]
@@ -128,33 +162,240 @@ def loads(text):
     return re.findall(r"\*\((\w+) \*\)", re.sub(r"/\*.*?\*/", "", text))
 
 
+STRUCTURE = re.compile(r"(\} else \{|\}|do \{|while \(1\) \{|break;|continue;|goto \w+;)")
+
+
+def bare(text):
+    return re.sub(r" ?/\*.*?\*/", "", text).strip()
+
+
+LABEL, JUMP = r"(block_\d+):", r"goto (block_\d+);"
+
+
+def ends(row):
+    return (row["ir"].startswith("leave.") or row["ir"] == "unresolved" or bare(row["text"]).startswith("return") or
+            row.get("call", {}).get("returns", "").startswith("never"))
+
+
+def boolean(text):
+    """The && and || of a condition as nested tuples, with None for the rest."""
+    text = text.strip()
+
+    def parts(op):
+        out, depth, start = [], 0, 0
+        for i, c in enumerate(text):
+            depth += (c == "(") - (c == ")")
+            if not depth and text.startswith(op, i):
+                out.append(text[start:i])
+                start = i + 2
+        return [*out, text[start:]]
+    if " ? " not in re.sub(r"\(.*\)", "", text):
+        for op in ("||", "&&"):
+            if len(parts(op)) > 1:
+                return (op, *map(boolean, parts(op)))
+    turned = text.startswith("!(")
+    inside = text[1 + turned:-1]
+    depth, whole = 0, text.startswith(("(", "!("))
+    for c in inside:
+        depth += (c == "(") - (c == ")")
+        whole &= depth >= 0
+    found = boolean(inside) if whole and text.endswith(")") else None
+    return ("!", found) if turned and found else found
+
+
+def exits(tree, out, yes, no):
+    """Adds where control goes from each part of a condition, if it is true and
+    if it is false. A number is the position of another part."""
+    if tree is None:
+        out.append((yes, no))
+    elif tree[0] == "!":
+        exits(tree[1], out, no, yes)
+    else:
+        for part in tree[1:-1]:  # true or false, one of the two leads to the next part
+            start, further = len(out), object()
+            exits(part, out, *((further, no) if tree[0] == "&&" else (yes, further)))
+            out[start:] = [tuple(len(out) if w is further else w for w in pair) for pair in out[start:]]
+        exits(tree[-1], out, yes, no)
+
+
+def flow(rows, lines):
+    """Every way through the readable lines is a way through the original ones.
+
+    For each shown statement and condition, the next one must be the same in
+    both texts, on every path. A condition may be turned around here, which
+    only running both can find out.
+    """
+    old, new = [bare(r["text"]) for r in rows], [bare(l["text"]) for l in lines]
+    tests = [[n for n in l["from"] if re.match("if .* goto ", old[n])] for l in lines]
+    at = 0
+
+    def block():  # the lines up to a closing brace
+        nonlocal at
+        out = []
+        while at < len(new) and not new[at].startswith("}"):
+            i, t = at, new[at]
+            at += 1
+            if t in ("do {", "while (1) {") or t.startswith("while ("):
+                body = block()
+                last = at
+                at += 1
+                assert new[last] == "}" or t == "do {" and new[last].startswith("} while (")
+                out.append(("loop", i if t.startswith("while (") and t != "while (1) {" else None, last if new[last] != "}" else None, body))
+            elif t.startswith("if (") and t.endswith("{"):
+                out.append(choice(i))
+            elif m := re.fullmatch(r"if \(.*\) (break;|continue;|goto block_\d+;)", t):
+                out.append(("if", i, [("jump", m[1])], []))
+            elif re.fullmatch(LABEL, t):
+                out.append(("label", t[:-1]))
+            elif STRUCTURE.fullmatch(t):
+                out.append(("jump", t))
+            else:
+                out.append(("line", i))
+        return out
+
+    def choice(i):
+        nonlocal at
+        yes, no, t = block(), [], new[at]
+        at += 1
+        if t.startswith("} else if ("):
+            no = [choice(at - 1)]
+        elif t == "} else {":
+            no = block()
+            assert new[at] == "}"
+            at += 1
+        else:
+            assert t == "}", t
+        return ("if", i, yes, no)
+
+    whole = block()
+    assert at == len(new), "braces do not match"
+    places, ways = {}, {}
+
+    def link(items, k, then, leave, again):  # where control is when it reaches items[k]
+        if k == len(items):
+            return then
+        item, following = items[k], lambda seen: link(items, k + 1, then, leave, again)(seen)
+        if item[0] == "line":
+            return lambda seen: lines[item[1]]["from"][0]
+        if item[0] == "label":
+            return following
+        if item[0] == "jump":
+            return {"break;": leave, "continue;": again}.get(item[1]) or (lambda seen: "nowhere" if item[1] in seen else places[item[1][5:-1]](seen | {item[1]}))
+        if item[0] == "if":
+            return lambda seen: tests[item[1]][0]
+        if item[1] is not None:
+            return lambda seen: tests[item[1]][0]
+        return lambda seen: "nowhere" if id(item) in seen else link(item[3], 0, bottom(item), following, bottom(item))(seen | {id(item)})
+
+    def bottom(loop):  # the end of the body, which is also where continue goes
+        test = loop[1] if loop[1] is not None else loop[2]
+        return (lambda seen: tests[test][0]) if test is not None else (lambda seen: "nowhere" if id(loop) in seen else link(loop[3], 0, bottom(loop), None, bottom(loop))(seen | {id(loop)}))
+
+    def visit(items, then, leave, again, act):
+        for k, item in enumerate(items):
+            following = link(items, k + 1, then, leave, again)
+            act(items, k, item, then, leave, again, following)
+            if item[0] == "if":
+                visit(item[2], following, leave, again, act)
+                visit(item[3], following, leave, again, act)
+            elif item[0] == "loop":
+                visit(item[3], bottom(item), following, bottom(item), act)
+
+    def name(items, k, item, then, leave, again, following):
+        if item[0] == "label":
+            places[item[1]] = following
+
+    def record(items, k, item, then, leave, again, following):
+        def decide(i, yes, no):
+            condition = lambda text: text[text.index("(") + 1:text.rindex(")")]
+            pairs, start = [], 0
+            exits(boolean(condition(new[i])), pairs, (yes(frozenset()),), (no(frozenset()),))
+            sizes = []
+            for n in tests[i]:
+                exits(boolean(condition(old[n][:old[n].index(" goto ")])), own := [], 0, 0)
+                sizes.append(len(own))
+            assert sum(sizes) == len(pairs), (new[i], sizes, pairs)
+            # Where each condition is one opaque test, its direction shows too.
+            opaque = lambda t: re.findall(r"(!?)__\w+\(\)", t)
+            directed = len(opaque(new[i])) == len(tests[i]) == len(pairs) and all(re.fullmatch(r"if \(!?__\w+\(\)\) goto .*", old[n]) for n in tests[i])
+            if directed:
+                ways.update({n: tuple(w[0] if isinstance(w, tuple) else tests[i][w] for w in pair[::1 if turned == opaque(old[n])[0] else -1])
+                             for n, pair, turned in zip(tests[i], pairs, opaque(new[i]))})
+                return
+            owner = [n for n, size in zip(tests[i], sizes) for _ in range(size)]
+            for n, size in zip(tests[i], sizes):
+                assert n not in ways, "a condition is shown twice"
+                targets = {w for pair in pairs[start:start + size] for w in pair}
+                ways[n] = {w[0] if isinstance(w, tuple) else owner[w] for w in targets if isinstance(w, tuple) or owner[w] != n}
+                start += size
+        if item[0] == "line":
+            n = lines[item[1]]["from"][0]
+            assert n not in ways, "a line is shown twice"
+            ways[n] = {"end"} if ends(rows[n]) else {following(frozenset())}
+        elif item[0] == "if":
+            decide(item[1], link(item[2], 0, following, leave, again), link(item[3], 0, following, leave, again))
+        elif item[0] == "loop" and (item[1] is not None or item[2] is not None):
+            decide(item[1] if item[1] is not None else item[2], link(item[3], 0, bottom(item), following, bottom(item)), following)
+
+    finish = lambda seen: "end"
+    visit(whole, finish, None, None, name)
+    visit(whole, finish, None, None, record)
+    where = {m[1]: n for n, t in enumerate(old) if (m := re.fullmatch(LABEL, t))}
+
+    def reached(n):  # the same for the original lines
+        seen = set()
+        while n < len(old) and n not in ways:
+            if n in seen:
+                return "nowhere"
+            seen.add(n)
+            jump = re.fullmatch(JUMP, old[n])
+            n = where[jump[1]] if jump else n + 1
+        return n if n < len(old) else "end"
+    for n, found in ways.items():
+        if rows[n]["ir"] == "unreached":  # only a comment
+            continue
+        jump = re.fullmatch(rf"if .* {JUMP}", old[n])
+        wanted = type(found)((reached(where[jump[1]]), reached(n + 1))) if jump else {"end"} if ends(rows[n]) else {reached(n + 1)}
+        assert found == wanted, (n, old[n], found, wanted)
+
+
 def check(body):
     """What must hold for every body."""
     rows, shown = body["lines"], body["readable"]
     assert shown["status"] == "available", shown
     hidden = {h["line"]: h["reason"] for h in shown["hidden"]}
-    linked = Counter(n for l in shown["lines"] for n in l["from"])
-    assert set(hidden) | set(linked) == set(range(len(rows))) and not set(hidden) & set(linked), "a line is lost"
+    lines = [l for l in shown["lines"] if not STRUCTURE.fullmatch(bare(l["text"]))]
+    linked = Counter(n for l in lines for n in l["from"])
+    everything = set(linked) | {n for l in shown["lines"] for n in l["from"]}
+    assert set(hidden) | everything == set(range(len(rows))) and not set(hidden) & set(linked), "a line is lost"
     assert len(hidden) == len(shown["hidden"])
-    first = [l["from"][0] for l in shown["lines"]]
-    assert first == sorted(set(first)), "lines changed places"
+    # The new braces, loops and jumps only point to jumps, branches and labels.
+    nested = any(re.search("goto ", r["text"]) for r in rows)
+    first = [l["from"][0] for l in (lines if nested else shown["lines"])]
+    assert len(first) == len(set(first)) and (first == sorted(first) or nested), "lines changed places"
+    if nested:
+        for l in shown["lines"]:
+            assert l in lines or all(re.fullmatch(f"{LABEL}|(if .* )?{JUMP}", bare(rows[n]["text"])) for n in l["from"]), l
+        flow(rows, shown["lines"])
     code = " ".join(re.sub(r"/\*.*?\*/", "", l["text"]) for l in shown["lines"] if rows[l["from"][0]]["ir"] != "variable")
     words = set(re.findall(r"\w+", code))
     # Only a copy or a constant may appear in more than one place.
     for n, times in linked.items():
         assert times == 1 or re.fullmatch(r" *\w+ = [^*]*;", rows[n]["text"]) and "__" not in rows[n]["text"], rows[n]
+    # An indirect jump may go to any label.
+    assert not any(r["ir"] == "leave.jump" or "switch" in r for r in rows) or not any(rows[n]["ir"] == "label" for n in hidden), "a label is lost"
     saved = {}
     for n, reason in hidden.items():
         row, text = rows[n], rows[n]["text"].strip()
         assert row["confidence"] != "unverified", row
-        if reason in ("The next line is where this jump goes.", "No jump goes to this label."):
-            assert row["confidence"] == "modeled" and row["ir"] in ("label", "jump"), row
+        if reason in ("The next line is where this jump goes.", "The view gets to the same place without this jump.", "No jump goes to this label."):
+            assert row["confidence"] == "modeled" and re.fullmatch(f"{LABEL}|{JUMP}", text), row
         elif reason == "No shown line uses this name.":
             assert row["ir"] == "variable" and re.match(r"\w+ (\w+)", text)[1] not in words, row
         elif match := re.fullmatch(r"(Saves|Gives) (\w+) (for the caller|back to the caller)\.", reason):
             kind, name = match[1], match[2]
-            bare = re.sub(r" ?/\*.*?\*/", "", text)
-            assert re.fullmatch(rf"\*\(uint64_t \*\)\(.*\) = {name};" if kind == "Saves" else rf"{name} = \*\(uint64_t \*\)\(.*\);", bare), row
+            without = bare(text)
+            assert re.fullmatch(rf"\*\(uint64_t \*\)\(.*\) = {name};" if kind == "Saves" else rf"{name} = \*\(uint64_t \*\)\(.*\);", without), row
             assert kind == "Saves" or row["stack"]["value"] == "in_" + name, row
             saved.setdefault((name, row["stack"]["slot"]), []).append(kind)
         elif reason == "Sets a stack address that no shown line reads.":
@@ -168,6 +409,10 @@ def check(body):
     names = shown["names"]
     assert all(n["shown"] in words for n in names)
     for l in shown["lines"]:
+        if l not in lines:
+            assert l["confidence"] == max((rows[n]["confidence"] for n in l["from"]), key=ORDER.index) and l["address"] == rows[l["from"][0]]["address"], l
+            assert nested or l["text"] == rows[l["from"][0]]["text"]
+            continue
         sources = [rows[n] for n in l["from"]]
         main = sources[0]
         assert l["confidence"] == max((s["confidence"] for s in sources), key=ORDER.index), l
@@ -243,6 +488,113 @@ def jumps(tmp):
         assert run(tmp / "readable", input=given).stdout == given
     deep = "x0 = " + "(" * 5000 + "x0" + ")" * 5000 + ";"
     assert texts(deep) == [deep]
+
+
+def nesting(tmp):
+    """Where if, loops, break and continue replace jumps, and where jumps stay.
+
+    Jumps are written here as "if A goto 1", "goto 1" and "1:". Conditions and
+    statements are operations outside the model, which stay as they are.
+    """
+    def lines_of(text):
+        out = []
+        for part in (p.strip() for p in text.split(";")):
+            if m := re.fullmatch(r"if (\w) goto (\d+)", part):
+                out.append((f"if (__{m[1]}()) goto block_{m[2]};", "modeled", "branch"))
+            elif m := re.fullmatch(r"goto (\d+)", part):
+                out.append((f"goto block_{m[1]};", "modeled", "jump"))
+            elif m := re.fullmatch(r"(\d+):", part):
+                out.append((f"block_{m[1]}:", "modeled", "label"))
+            elif part == "return":
+                out.append(("return x0;", "modeled", "return.u64"))
+            else:
+                out.append((f"__{part}();", "unverified", "unknown.intrinsic"))
+        return out
+
+    def shown(lines):
+        return " ".join(re.sub(r"__(\w+)\(\)", r"\1", l["text"]).strip() for l in view(tmp, lines, False, True)[0]).replace("return x0;", "return;")
+
+    def same(text, wanted):
+        found = shown(lines_of(text))
+        assert found == wanted, (text, found, wanted)
+    # if, else, else if, and an if whose part never comes back.
+    same("if a goto 1; s; 1:; t; return", "if (!a) { s; } t; return;")
+    same("if a goto 1; s; goto 2; 1:; t; 2:; u; return", "if (!a) { s; } else { t; } u; return;")
+    same("if a goto 1; s; goto 3; 1:; if b goto 2; t; goto 3; 2:; u; 3:; return", "if (!a) { s; } else if (!b) { t; } else { u; } return;")
+    same("if a goto 1; s; return; 1:; t; u; return", "if (!a) { s; return; } t; u; return;")
+    same("if a goto 1; if b goto 1; s; 1:; return", "if (!a && !b) { s; } return;")
+    # Not joined when something happens between the two conditions.
+    same("if a goto 1; t; if b goto 1; s; 1:; return", "if (!a) { t; if (!b) { s; } } return;")
+    # Nor when the inner one has an else part.
+    same("1:; s; if a goto 1; if b goto 2; t; goto 1; 2:; u; if c goto 1; return",
+         "while (1) { s; if (!a) { if (!b) { t; } else { u; if (!c) break; } } } return;")
+    # A condition is tested even if both ways lead to the same place.
+    same("s; if a goto 1; 1:; t; return", "s; if (a) goto block_1; block_1: t; return;")
+    # Loops tested first, last, in the middle and never.
+    same("1:; if a goto 2; s; goto 1; 2:; return", "while (!a) { s; } return;")
+    same("goto 2; 1:; s; 2:; if a goto 1; return", "while (a) { s; } return;")
+    same("1:; s; if a goto 1; return", "do { s; } while (a); return;")
+    same("1:; s; if a goto 2; t; goto 1; 2:; return", "while (1) { s; if (a) break; t; } return;")
+    same("1:; s; goto 1", "while (1) { s; }")
+    same("1:; if a goto 1; return", "while (a) { } return;")
+    # break and continue belong to the innermost loop. Other jumps stay.
+    same("1:; if a goto 3; s; if b goto 1; t; goto 1; 3:; return", "while (!a) { s; if (!b) { t; } } return;")
+    same("1:; if a goto 3; if b goto 2; s; if c goto 1; t; 2:; u; goto 1; 3:; return", "while (!a) { if (!b) { s; if (c) continue; t; } u; } return;")
+    same("1:; s; 2:; t; if a goto 2; if b goto 1; return", "do { s; do { t; } while (a); } while (b); return;")
+    same("1:; s; 2:; t; if a goto 4; if b goto 2; u; goto 1; 4:; return", "while (1) { s; do { t; if (a) goto block_4; } while (b); u; } block_4: return;")
+    # In do { } while, continue goes to the condition.
+    same("1:; s; if a goto 2; t; if b goto 2; u; 2:; if c goto 1; return", "do { s; if (!a) { t; if (!b) { u; } } } while (c); return;")
+    same("1:; s; if a goto 2; t; if b goto 3; u; 2:; if c goto 1; v; 3:; return", "while (1) { s; if (!a) { t; if (b) break; u; } if (!c) { v; break; } } return;")
+    # A loop with two ways in has no nested form.
+    assert "goto" in shown(lines_of("if a goto 2; 1:; s; 2:; t; if b goto 1; return"))
+    # Lines that nothing leads to are still there.
+    same("if a goto 1; s; 1:; return; 2:; t; if b goto 2; return", "if (!a) { s; } return; do { t; } while (b); return;")
+    # Jumps and labels that are not modeled, or have a comment, stay.
+    m, label, jump, branch = "modeled", "label", "jump", "branch"
+    for odd in (("goto block_2;", "inferred", jump), ("goto block_2; /* why */", m, jump)):
+        found = view(tmp, [*lines_of("if a goto 1; s"), odd, *lines_of("1:; t; 2:; return")], False, True)[0]
+        assert odd[0] in [l["text"].strip() for l in found] and "block_2:" in [l["text"].strip() for l in found]
+    assert "block_1:" in shown([*lines_of("if a goto 1; s"), ("block_1:", "inferred", label), *lines_of("t; return")])
+    # The condition keeps its comment, its label and the lines behind it.
+    lines, _ = view(tmp, [("if (x0 == 0) goto block_1; /* note */", "unverified", branch), "x0 = 1;", ("block_1:", m, label), "return x0;"], False, True)
+    assert [l["text"] for l in lines] == ["if (x0 != 0) { /* note */", "  x0 = 1;", "}", "return x0;"]
+    assert [l["confidence"] for l in lines] == ["unverified", m, "unverified", m] and lines[0]["from"] == lines[2]["from"]
+    # A condition that cannot be read is turned around as a whole.
+    assert shown([("if (f(x0)) goto block_1;", m, branch), *lines_of("s; 1:; return")]) == "if (!(f(x0))) { s; } return;"
+    # An indirect jump may go to any label, so all of them stay.
+    table = [("__jump(); /* any block may be next */", "unverified", "leave.jump")]
+    found = shown([*lines_of("if a goto 1"), *table, *lines_of("1:; s; goto 3; 2:; t; 3:; return")])
+    assert all(f"block_{n}:" in found for n in (1, 2, 3)), found
+    # Forms the pass does not know, or a body that ends without a return.
+    for odd in ([*lines_of("if a goto 1; s; 1:"), "asm { x0 }", "return x0;"], lines_of("if a goto 1; s; 1:; t")):
+        assert "goto block_1;" in shown(odd)
+
+
+def graphs(tmp, count, seed=20261222):
+    """Random jumps between blocks. `check` follows every path through them."""
+    r, work, total = random.Random(seed), [], Counter()
+    for _ in range(count):
+        blocks, lines = r.randrange(2, 14), []
+        near = r.random() < 0.6  # mostly to a block close by, as compilers do
+        names = iter(range(1000))
+        place = lambda b: min(blocks - 1, max(0, b + r.randrange(-3, 5))) if near else r.randrange(blocks)
+        for b in range(blocks):
+            lines.append((f"block_{b}:", "modeled", "label"))
+            lines += [(f"__s{next(names)}();", "unverified", "unknown.intrinsic") for _ in range(r.choice([0, 0, 1, 1, 2]))]
+            kind = r.randrange(8)
+            if kind < 5:
+                lines.append((f"if ({r.choice(['', '!'])}__c{next(names)}()) goto block_{place(b)};", *r.choice([("modeled", "branch")] * 9 + [("unverified", "branch")])))
+            if kind == 6 and r.random() < 0.1:
+                lines.append(("__jump(); /* any block may be next */", "unverified", "leave.jump"))
+            elif kind == 5 or b + 1 == blocks:
+                lines.append(("return x0;", "modeled", "return.u64"))
+            elif kind >= 3:
+                lines.append((f"goto block_{place(b)};", *r.choice([("modeled", "jump")] * 19 + [("unverified", "jump")])))
+        work.append(lines)
+    for lines, out in zip(work, views(tmp, [rows_of(lines) for lines in work])):
+        total["before"] += sum("goto" in l[0] for l in lines)
+        total["after"] += sum("goto" in l["text"] for l in out["lines"])
+    return total
 
 
 def values(tmp):
@@ -451,17 +803,45 @@ def bodies(tmp):
     return total
 
 
+def typed_loops(tmp):
+    """A break or continue may bypass the second definition."""
+    for jump in ("continue", "break"):
+        rows = []
+        def row(ir, text, **details):
+            rows.append(dict(address="0x0", ir=ir, text=text, confidence="inferred", **details))
+        row("variable", "uint64_t x8;")
+        row("loop", "do {")
+        for offset in (0, 8):
+            expr = f"arg0->field_{offset}"
+            row("memory.load", f"  x8 = {expr};", field={"register": "x0", "expression": expr})
+            if not offset:
+                row("branch", f"  if (x8 == 0) {jump};")
+        row("loop", "} while (x8 != 0);")
+        row("return.u64", "return x8;")
+        param = dict(register="x0", name="arg0", suggestedName="inputRecord", suggestedType="struct record *")
+        doc = dict(bestEffort=dict(status="available", lines=rows),
+                   signature=dict(parameters=[param], suggestedPrototype="uint64_t f(struct record *inputRecord);"))
+        done = run(tmp / "readable", input=json.dumps(doc))
+        assert done.returncode == 0 and not done.stderr, done.stderr
+        typed = json.loads(done.stdout)["bestEffort"]["typedReadable"]
+        assert any(jump + ";" in l["text"] for l in typed["lines"])
+        assert "x8" not in typed["splitLocals"], (jump, typed["splitLocals"])
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="ghost-readable-rules-") as folder:
         tmp = Path(folder)
         build(tmp)
+        typed_loops(tmp)
         count = rules(tmp)
         jumps(tmp)
+        nesting(tmp)
+        paths = graphs(tmp, int(sys.argv[3]) if len(sys.argv) > 3 else 4000)
         values(tmp)
         tried, changed = fuzz(tmp, *map(int, sys.argv[1:3]))
         real = bodies(tmp)
-    print(f"PASS readable view: {count} line rules, jumps, labels and moved values, {tried} random expressions ({changed} shortened) equal as C, "
-          f"evidence links on {real} functions")
+    print(f"PASS readable view: {count} line rules, jumps, labels, nesting and moved values, {tried} random expressions ({changed} shortened) equal as C, "
+          f"random blocks with {paths['before']} jumps now {paths['after']}, evidence links on {real} functions")
 
 
 if __name__ == "__main__":

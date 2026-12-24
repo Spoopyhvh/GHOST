@@ -791,39 +791,46 @@ private:
       if (!lines[i].label.empty()) labels[lines[i].label] = i;
       hiddenJumps |= ir(i) == "leave.jump" || rows[lines[i].source][@"switch"] != nil;
     }
-    struct Open { size_t head; bool loop; std::vector<size_t> breaks; };
+    struct Open { size_t head; bool loop; std::vector<size_t> breaks, continues; };
     std::vector<Open> open;
     const auto edge = [&](size_t a, size_t b) { if (b < n) next[a].push_back(b), before[b].push_back(a); };
     for (size_t i = 0; i < n; i++) {
       const Line &line = lines[i];
       const Text code = withoutComments(line.whole), kind = ir(i);
       if (kind == "variable" || kind == "unreached" || code.empty()) { edge(i, i + 1); continue; }
-      if (code == "do {" || code == "while (1) {") {
-        open.push_back({i, true, {}});
+      if (code == "do {" || code == "while (1) {" ||
+          (display && code.starts_with("while (") && code.ends_with(") {"))) {
+        open.push_back({i, true, {}, {}});
         edge(i, i + 1);
       } else if (code.starts_with("if (") && code.ends_with(" {")) {
-        open.push_back({i, false, {}});
+        open.push_back({i, false, {}, {}});
         edge(i, i + 1);
       } else if (code == "} else {") {
         if (open.empty() || open.back().loop) return false;
         edge(open.back().head, i + 1);
-        open.back() = {i, false, {}};
+        open.back() = {i, false, {}, {}};
         // The end of the first part continues after the second one.
       } else if (code == "}" || (code.starts_with("} while (") && code.ends_with(");"))) {
         if (open.empty()) return false;
         const Open top = open.back();
         open.pop_back();
         const bool last = code != "}", endless = lines[top.head].whole.find("while (1) {") != Text::npos;
-        if (top.loop != (last || endless)) return false;
+        const bool pretest = display && !endless && withoutComments(lines[top.head].whole).starts_with("while (");
+        if (top.loop != (last || endless || pretest)) return false;
+        if (pretest) edge(top.head, i + 1);
+        // A do-loop continues at its closing test. Other loops retest at the head.
+        for (const size_t c : top.continues) edge(c, last ? i : top.head);
         if (top.loop) edge(i, top.head);
         else edge(top.head, i); // no else part, or the end of the first part
         if (!top.loop || last) edge(i, i + 1);
         for (const size_t b : top.breaks) edge(b, i + 1);
-      } else if (code.ends_with(" break;")) {
+      } else if (code.ends_with(" break;") ||
+                 (display && (code == "break;" || code == "continue;" || code.ends_with(" continue;")))) {
         auto loop = std::find_if(open.rbegin(), open.rend(), [](const Open &o) { return o.loop; });
         if (loop == open.rend()) return false;
-        loop->breaks.push_back(i);
-        edge(i, i + 1);
+        if (code.ends_with("continue;")) loop->continues.push_back(i);
+        else loop->breaks.push_back(i);
+        if (code != "break;" && code != "continue;") edge(i, i + 1);
       } else if (code.find('{') != Text::npos || code.find('}') != Text::npos) {
         return false;
       } else {
@@ -1196,6 +1203,602 @@ public:
   }
 };
 
+// Turns blocks and jumps into if, else, loops, break and continue.
+//
+// Every block is printed once. Where control goes after a block is written as
+// nothing when that place follows anyway, as break or continue when the
+// innermost loop gives it, and as goto otherwise. Dominators and loops only
+// decide where a block is printed, so an unusual flow costs a goto and nothing
+// else. The later rewrites each keep where every path goes.
+struct Unnested {}; // the nested form cannot be written
+class Shape {
+  static constexpr size_t none = SIZE_MAX;
+  struct Edge { size_t to = none, via = none; }; // via: the line of the jump
+  struct Block {
+    std::vector<size_t> labels, body;
+    size_t test = none;  // the line of the branch
+    Edge taken, next;    // next is also the only way on without a branch
+  };
+  enum class Kind { line, choice, loop, jump, label };
+  enum class Way { go, leave, again };
+  enum class Form { endless, before, after };
+  struct Test { Tree value; Text raw, comment; std::vector<size_t> from; };
+  struct Step {
+    Kind kind;
+    size_t at = none; // the line, or the block of a label, loop or jump
+    Test test;
+    std::vector<Step> yes, no; // the body of a loop is in `yes`
+    Way way = Way::go;
+    Form form = Form::endless;
+    size_t source = none;      // the original line behind a jump or loop
+    bool fixed = false;        // a jump that is not modeled, or has a comment
+  };
+  using List = std::vector<Step>;
+
+  std::vector<Line> &lines;
+  NSArray<NSDictionary *> *rows;
+  bool table; // an indirect jump may go to any label
+  bool bold;  // also moves a block without a label to the end of its loop
+  size_t start = 0;
+  std::vector<Block> blocks;
+  std::map<Text, size_t> labels;
+  std::vector<size_t> region, order, parent, roots;
+  std::vector<std::vector<size_t>> before, inside, after;
+  std::vector<std::vector<bool>> loops; // by first block, empty if it starts no loop
+  std::vector<bool> embedded;           // printed at the only edge that leads to it
+  std::vector<bool> gone;               // only a jump, and nothing leads to it
+  struct Around { size_t head, end; };
+  std::vector<Around> around;
+  std::vector<Line> out;
+
+  Text ir(size_t i) const { return [rows[lines[i].source][@"ir"] UTF8String]; }
+  bool fixed(size_t i) const {
+    if (!lines[i].comment.empty()) return true;
+    for (const size_t s : lines[i].from)
+      if (![rows[s][@"confidence"] isEqual:@"modeled"]) return true;
+    return false;
+  }
+  bool ends(size_t i) const {
+    const Text kind = ir(i);
+    if (kind.starts_with("leave.") || kind == "unresolved" || withoutComments(lines[i].whole).starts_with("return")) return true;
+    NSDictionary *call = rows[lines[i].source][@"call"];
+    return [call isKindOfClass:NSDictionary.class] && [call[@"returns"] isKindOfClass:NSString.class] && [call[@"returns"] hasPrefix:@"never"];
+  }
+
+  // False for lines that are nested already or that the pass cannot follow.
+  bool split() {
+    std::vector<std::pair<size_t, bool>> named; // edges whose label is not known yet
+    bool open = false, jumps = false;
+    size_t last = none; // a branch that waits for its second way
+    const auto fresh = [&] { blocks.emplace_back(); open = true; };
+    while (start < lines.size() && ir(start) == "variable") start++;
+    fresh();
+    for (size_t i = start; i < lines.size(); i++) {
+      const Line &line = lines[i];
+      if (!line.shown) continue;
+      if (!line.label.empty()) {
+        if (!open || !blocks.back().body.empty() || last != none) {
+          const bool falls = open;
+          fresh();
+          if (falls) blocks[blocks.size() - 2].next.to = blocks.size() - 1;
+          last = none;
+        }
+        if (!labels.emplace(line.label, blocks.size() - 1).second) return false;
+        blocks.back().labels.push_back(i);
+        continue;
+      }
+      if (line.jump) {
+        if (!open) fresh();
+        blocks.back().next.via = i;
+        jumps = true, open = false, last = none;
+        continue;
+      }
+      if (last != none) {
+        fresh();
+        blocks[blocks.size() - 2].next.to = blocks.size() - 1;
+        last = none;
+      }
+      const Text code = withoutComments(line.whole);
+      if (!open) {
+        fresh();
+        if (ir(i) == "unreached") { blocks.back().body.push_back(i), open = false; continue; }
+      }
+      if (line.branch) {
+        blocks.back().test = last = i;
+        blocks.back().taken.via = i;
+        jumps = true;
+        continue;
+      }
+      if (code.find('{') != Text::npos || code.find('}') != Text::npos || code.find("goto ") != Text::npos || ir(i) == "variable") return false;
+      blocks.back().body.push_back(i);
+      if (ends(i)) open = false;
+    }
+    if (!jumps || open) return false;
+    for (Block &b : blocks)
+      for (Edge *e : {&b.taken, &b.next}) {
+        if (e->via == none) continue;
+        const auto to = labels.find(lines[e->via].target);
+        if (to == labels.end()) return false;
+        e->to = to->second;
+      }
+    return true;
+  }
+
+  // A block that only jumps is left out, and what led to it goes on directly.
+  void skip() {
+    if (table) return;
+    std::vector<size_t> to(blocks.size());
+    for (size_t b = 0; b < blocks.size(); b++) {
+      size_t at = b;
+      for (size_t steps = 0; steps <= blocks.size(); steps++) {
+        const Block &k = blocks[at];
+        if (!k.body.empty() || k.test != none || k.next.to == none || (k.next.via != none && fixed(k.next.via)) ||
+            std::any_of(k.labels.begin(), k.labels.end(), [&](size_t i) { return fixed(i); }))
+          break;
+        if (steps == blocks.size()) { at = b; break; } // a loop without lines
+        at = k.next.to;
+      }
+      to[b] = at;
+    }
+    for (size_t b = 0; b < blocks.size(); b++)
+      for (Edge *e : {&blocks[b].taken, &blocks[b].next})
+        if (e->to != none && to[b] == b) e->to = to[e->to];
+    gone.assign(blocks.size(), false);
+    for (size_t b = 1; b < blocks.size(); b++) gone[b] = to[b] != b;
+  }
+
+  bool dominates(size_t a, size_t b) const {
+    while (b != a && parent[b] != none) b = parent[b];
+    return a == b;
+  }
+  std::vector<size_t> ways(size_t b) const {
+    std::vector<size_t> all;
+    for (const size_t to : {blocks[b].taken.to, blocks[b].next.to})
+      if (to != none) all.push_back(to);
+    return all;
+  }
+
+  void arrange() {
+    const size_t n = blocks.size();
+    region.assign(n, none), order.assign(n, 0), parent.assign(n, none);
+    before.assign(n, {}), inside.assign(n, {}), after.assign(n, {}), loops.assign(n, {}), embedded.assign(n, false);
+    if (gone.empty()) gone.assign(n, false);
+    // A part that nothing in the text leads to starts a tree of its own.
+    std::vector<size_t> sequence;
+    for (size_t root = 0; root < n; root++) {
+      if (region[root] != none || gone[root]) continue;
+      roots.push_back(root);
+      std::vector<size_t> post;
+      std::vector<std::pair<size_t, size_t>> work{{root, 0}};
+      region[root] = root;
+      while (!work.empty()) {
+        auto &[b, k] = work.back();
+        const auto to = ways(b);
+        if (k == to.size()) { post.push_back(b); work.pop_back(); continue; }
+        const size_t s = to[k++];
+        if (region[s] == none) region[s] = root, work.push_back({s, 0});
+      }
+      sequence.insert(sequence.end(), post.rbegin(), post.rend());
+    }
+    for (size_t k = 0; k < sequence.size(); k++) order[sequence[k]] = k;
+    for (const size_t b : sequence)
+      for (const size_t to : ways(b))
+        if (region[to] == region[b]) before[to].push_back(b);
+    for (bool again = true; again;) {
+      again = false;
+      for (const size_t b : sequence) {
+        if (region[b] == b) continue;
+        size_t best = none;
+        for (size_t p : before[b]) {
+          if (p != region[b] && parent[p] == none) continue;
+          if (best == none) { best = p; continue; }
+          while (best != p)
+            if (order[best] > order[p]) best = parent[best];
+            else p = parent[p];
+        }
+        if (parent[b] != best) parent[b] = best, again = true;
+      }
+    }
+    std::vector<size_t> weight(n);
+    for (auto it = sequence.rbegin(); it != sequence.rend(); ++it) {
+      weight[*it] += blocks[*it].body.size() + 1;
+      if (parent[*it] != none) weight[parent[*it]] += weight[*it];
+      for (const size_t from : before[*it]) {
+        if (!dominates(*it, from)) continue;
+        auto &loop = loops[*it];
+        loop.resize(n);
+        loop[*it] = true;
+        std::vector<size_t> work{from};
+        while (!work.empty()) {
+          const size_t b = work.back();
+          work.pop_back();
+          if (loop[b]) continue;
+          loop[b] = true;
+          work.insert(work.end(), before[b].begin(), before[b].end());
+        }
+      }
+    }
+    for (const size_t b : sequence)
+      embedded[b] = parent[b] != none && std::count_if(before[b].begin(), before[b].end(), [&](size_t p) { return !dominates(b, p); }) == 1;
+    // What follows a loop is printed after it, not at the exit.
+    for (const size_t head : sequence) {
+      const auto &loop = loops[head];
+      if (loop.empty()) continue;
+      size_t best = none, outer = parent[head]; // the loop around this one
+      while (outer != none && (loops[outer].empty() || !loops[outer][head])) outer = parent[outer];
+      bool other = false;
+      for (const size_t b : sequence) {
+        if (!loop[b]) continue;
+        for (const size_t to : ways(b)) {
+          if (loop[to]) continue;
+          // Leaving the outer loop too, or going on with it, is not what follows.
+          if (!embedded[to]) other |= outer == none || (loops[outer][to] && (loops[to].empty() || !loops[to][head]));
+          else if (best == none || weight[to] > weight[best]) best = to;
+        }
+      }
+      if (best != none && (bold || !blocks[best].labels.empty()) && (!other || weight[best] > 20)) embedded[best] = false;
+    }
+    for (const size_t b : sequence) {
+      if (parent[b] == none || embedded[b]) continue;
+      size_t loop = none;
+      for (size_t h = parent[b]; h != none; h = parent[h])
+        if (!loops[h].empty() && loops[h][parent[b]] && !loops[h][b]) loop = h; // the outermost one
+      (loop == none ? inside[parent[b]] : after[loop]).push_back(b); // in order, as `sequence` is
+    }
+  }
+
+  static bool leaves(const List &list) { // whether the end of the list is never reached
+    if (list.empty()) return false;
+    const Step &s = list.back();
+    if (s.kind == Kind::choice) return leaves(s.yes) && leaves(s.no);
+    return s.kind == Kind::jump || (s.kind == Kind::line && s.fixed);
+  }
+  static size_t size(const List &list) {
+    size_t n = 0;
+    for (const Step &s : list) n += 1 + size(s.yes) + size(s.no);
+    return n;
+  }
+  static void append(List &to, List more) { std::move(more.begin(), more.end(), std::back_inserter(to)); }
+  static bool plain(const Test &t) { return t.value && t.comment.empty(); }
+  // !(a && b) is !a || !b, tested in the same order.
+  static Tree opposite(const Tree &t) {
+    if (isBinary(t, "&&") || isBinary(t, "||"))
+      return binary(t->text == "&&" ? "||" : "&&", opposite(t->of[0]), opposite(t->of[1]));
+    if (t->kind == Node::unary && t->text == "!") return t->of[0]; // only zero or not matters here
+    return negated(t);
+  }
+  static void invert(Test &t) {
+    if (t.value) t.value = opposite(t.value);
+    else t.raw = t.raw.starts_with("!(") ? t.raw.substr(2, t.raw.size() - 3) : "!(" + t.raw + ")";
+  }
+  static Tree also(const Tree &a, const Tree &b) { // a && (b && c) is a && b && c
+    return isBinary(b, "&&") ? binary("&&", also(a, b->of[0]), b->of[1]) : binary("&&", a, b);
+  }
+  // a && b, if that is short enough to read.
+  static bool join(Test &a, const Test &b) {
+    if (!plain(a) || !plain(b)) return false;
+    // a && (b && c) is a && b && c.
+    const Tree both = also(a.value, b.value);
+    if (show(both).size() > 90) return false;
+    a.value = both;
+    a.from.insert(a.from.end(), b.from.begin(), b.from.end());
+    return true;
+  }
+
+  List follow(size_t b, const Edge &e, size_t next) {
+    List list;
+    Step jump{.kind = Kind::jump, .at = e.to, .source = e.via};
+    if (e.via == none || e.via == blocks[b].test)
+      jump.source = blocks[e.to].labels.empty() ? none : blocks[e.to].labels.back();
+    const bool here = embedded[e.to] && parent[e.to] == b;
+    if (e.via != none && e.via != blocks[b].test && fixed(e.via)) {
+      jump.fixed = true;
+      list.push_back(jump);
+      if (here) append(list, print(e.to, next));
+    } else if (here)
+      list = print(e.to, next);
+    else if (e.to != next) {
+      if (!around.empty() && e.to == around.back().end) jump.way = Way::leave;
+      else if (!around.empty() && e.to == around.back().head) jump.way = Way::again;
+      list.push_back(jump);
+    }
+    return list;
+  }
+  // One block and all that it dominates. `next` is the block that follows.
+  List print(size_t b, size_t next) {
+    List list{{.kind = Kind::label, .at = b}};
+    if (loops[b].empty()) {
+      append(list, contents(b, next));
+      return list;
+    }
+    const auto &rest = after[b];
+    around.push_back({b, rest.empty() ? next : rest[0]});
+    Step loop{.kind = Kind::loop, .at = b};
+    loop.source = blocks[b].labels.empty() ? none : blocks[b].labels.back();
+    loop.yes = contents(b, b);
+    around.pop_back();
+    list.push_back(std::move(loop));
+    for (size_t k = 0; k < rest.size(); k++) append(list, print(rest[k], k + 1 < rest.size() ? rest[k + 1] : next));
+    return list;
+  }
+  List contents(size_t b, size_t next) {
+    const Block &block = blocks[b];
+    const auto &rest = inside[b];
+    const size_t then = rest.empty() ? next : rest[0];
+    List list;
+    for (const size_t i : block.body) list.push_back({.kind = Kind::line, .at = i, .fixed = ends(i)});
+    if (block.test != none) {
+      const Line &line = lines[block.test];
+      Step s{.kind = Kind::choice, .at = block.test};
+      s.test = {line.value, "", line.comment, line.from};
+      if (!line.value) {
+        const size_t from = line.whole.find('(') + 1;
+        s.test.raw = line.whole.substr(from, line.whole.rfind(") goto ") - from);
+      }
+      s.yes = follow(b, block.taken, then);
+      s.no = follow(b, block.next, then);
+      if (s.yes.empty() && s.no.empty()) // both ways lead on, but the condition is still tested
+        s.yes.push_back({.kind = Kind::jump, .at = block.taken.to, .source = block.test, .fixed = true});
+      append(list, arranged(std::move(s)));
+    } else if (block.next.to != none)
+      append(list, follow(b, block.next, then));
+    for (size_t k = 0; k < rest.size(); k++) append(list, print(rest[k], k + 1 < rest.size() ? rest[k + 1] : next));
+    return list;
+  }
+  // An if whose first part is not empty, and what of its second part can
+  // stand after it, because the first part never gets there.
+  static List arranged(Step s) {
+    const bool yes = leaves(s.yes), no = leaves(s.no);
+    // Without a reason to choose, the order of the original lines stays.
+    if (s.yes.empty() || (!s.no.empty() && (yes == no ? !yes || size(s.no) < size(s.yes) : no)))
+      std::swap(s.yes, s.no), invert(s.test);
+    List list, tail;
+    if (leaves(s.yes)) tail = std::move(s.no), s.no.clear();
+    list.push_back(std::move(s));
+    append(list, std::move(tail));
+    return list;
+  }
+
+  template <class F> static void each(List &list, const F &f) {
+    for (Step &s : list) f(s), each(s.yes, f), each(s.no, f);
+  }
+  bool named(size_t b) const { // a label that has to stay
+    return std::any_of(blocks[b].labels.begin(), blocks[b].labels.end(), [&](size_t i) { return table || fixed(i); });
+  }
+  // Leaves out labels that nothing needs.
+  void dropLabels(List &all) {
+    std::set<size_t> used;
+    each(all, [&](Step &s) { if (s.kind == Kind::jump && s.way == Way::go) used.insert(s.at); });
+    const auto drop = [&](const auto &self, List &list) -> void {
+      std::erase_if(list, [&](const Step &s) { return s.kind == Kind::label && !used.contains(s.at) && !named(s.at); });
+      for (Step &s : list) self(self, s.yes), self(self, s.no);
+    };
+    drop(drop, all);
+  }
+  // Rewrites that need no other place. True if something changed. `next` is
+  // the block after the list, `end` the one after the loop around it.
+  bool tidy(List &list, size_t next, size_t end) {
+    bool changed = false;
+    for (size_t i = 0; i < list.size(); i++) {
+      const auto following = [&] { return i + 1 == list.size() ? next : list[i + 1].kind == Kind::label ? list[i + 1].at : none; };
+      if (list[i].kind == Kind::jump && !list[i].fixed) {
+        // A jump to what follows anyway, or to what follows the loop.
+        if (list[i].way != Way::leave && list[i].at == following()) {
+          list.erase(list.begin() + i--);
+          changed = true;
+          continue;
+        }
+        if (list[i].way == Way::go && end != none && list[i].at == end) list[i].way = Way::leave, changed = true;
+      }
+      if (list[i].kind == Kind::loop) {
+        changed |= tidy(list[i].yes, list[i].form == Form::after ? none : list[i].at, following());
+        changed |= shape(list[i]);
+      }
+      if (list[i].kind != Kind::choice) continue;
+      const Step old = list[i];
+      bool inner = tidy(list[i].yes, following(), end);
+      inner |= tidy(list[i].no, following(), end);
+      if (list[i].yes.empty() && list[i].no.empty()) {
+        list[i] = old; // the condition is still tested
+        for (List *l : {&list[i].yes, &list[i].no})
+          for (Step &s : *l) s.fixed |= s.kind == Kind::jump;
+        continue;
+      }
+      changed |= inner;
+      if (list[i].yes.empty()) std::swap(list[i].yes, list[i].no), invert(list[i].test);
+      // if (a) { if (b) { ... } }
+      Step &s = list[i];
+      if (s.no.empty() && s.yes.size() == 1 && s.yes[0].kind == Kind::choice && s.yes[0].no.empty() && join(s.test, s.yes[0].test)) {
+        List body = std::move(s.yes[0].yes);
+        s.yes = std::move(body);
+        changed = true;
+      }
+      // if (a) { ...; goto L; } ...; L:   has an else part.
+      if (Step &last = s.yes.back(); s.no.empty() && last.kind == Kind::jump && last.way == Way::go && !last.fixed) {
+        size_t k = i + 1;
+        while (k < list.size() && !(list[k].kind == Kind::label && list[k].at == last.at)) k++;
+        if (k > i + 1 && (k < list.size() || next == last.at)) {
+          s.yes.pop_back();
+          s.no.assign(std::make_move_iterator(list.begin() + i + 1), std::make_move_iterator(list.begin() + k));
+          list.erase(list.begin() + i + 1, list.begin() + k);
+          if (s.yes.empty()) std::swap(s.yes, s.no), invert(s.test);
+          changed = true;
+        }
+      }
+      // if (a) goto L; ...; goto L;   needs only the last jump.
+      if (const Step &only = s.yes[0], &last = list.back(); s.no.empty() && s.yes.size() == 1 && i + 2 < list.size() &&
+          only.kind == Kind::jump && last.kind == Kind::jump && !only.fixed && !last.fixed && only.way == last.way && only.at == last.at) {
+        s.yes.assign(std::make_move_iterator(list.begin() + i + 1), std::make_move_iterator(list.end() - 1));
+        list.erase(list.begin() + i + 1, list.end() - 1);
+        invert(s.test);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  static bool exits(const Step &s) { // if (...) break;
+    return s.kind == Kind::choice && s.no.empty() && s.yes.size() == 1 && s.yes[0].kind == Kind::jump &&
+           s.yes[0].way == Way::leave && !s.yes[0].fixed;
+  }
+  // The condition of a loop that is tested first or last.
+  bool shape(Step &loop) {
+    List &body = loop.yes;
+    if (loop.form == Form::before && !body.empty() && exits(body[0])) {
+      Test more = body[0].test;
+      invert(more);
+      if (!join(loop.test, more)) return false;
+      body.erase(body.begin());
+      return true;
+    }
+    if (loop.form != Form::endless || body.empty()) return false;
+    if (exits(body[0])) {
+      loop.test = body[0].test;
+      invert(loop.test);
+      loop.form = Form::before;
+      body.erase(body.begin());
+      return true;
+    }
+    if (!exits(body.back())) return false;
+    // In do { } while, continue goes to the condition, not to the start.
+    size_t again = 0;
+    const auto own = [&](const auto &self, List &list, const auto &f) -> void {
+      for (Step &s : list) {
+        f(s);
+        if (s.kind != Kind::loop) self(self, s.yes, f), self(self, s.no, f);
+      }
+    };
+    own(own, body, [&](Step &s) { again += s.kind == Kind::jump && s.way == Way::again; });
+    if (again) return false;
+    if (body.size() > 1 && body[body.size() - 2].kind == Kind::label) {
+      const size_t at = body[body.size() - 2].at;
+      size_t here = 0, all = 0, odd = 0;
+      const auto count = [&](size_t &n) { return [&n, at](Step &s) { n += s.kind == Kind::jump && s.way == Way::go && s.at == at; }; };
+      own(own, body, count(here));
+      own(own, body, [&](Step &s) { odd += s.kind == Kind::jump && s.at == at && s.fixed; });
+      each(*whole, count(all));
+      if (named(at) || here != all || odd) return false;
+      own(own, body, [&](Step &s) { if (s.kind == Kind::jump && s.way == Way::go && s.at == at) s.way = Way::again; });
+      body.erase(body.end() - 2);
+    }
+    loop.test = body.back().test;
+    invert(loop.test);
+    loop.form = Form::after;
+    body.pop_back();
+    return true;
+  }
+  List *whole = nullptr;
+
+  void put(size_t source, Text text, int depth) {
+    Line line{source};
+    line.whole = Text(2 * depth, ' ') + text;
+    line.from = {source};
+    out.push_back(std::move(line));
+  }
+  static Text condition(const Test &t) { return t.value ? show(t.value) : t.raw; }
+  void test(const Step &s, const Test &t, const Text &start, const Text &end, int depth, size_t more = none) {
+    put(lines[t.from[0]].source, start + condition(t) + end + (t.comment.empty() ? "" : " " + t.comment), depth);
+    out.back().from = t.from;
+    if (more != none && std::find(t.from.begin(), t.from.end(), more) == t.from.end()) out.back().from.push_back(more);
+  }
+  Text jump(const Step &s) const {
+    if (s.way == Way::leave) return "break;";
+    if (s.way == Way::again) return "continue;";
+    if (blocks[s.at].labels.empty()) throw Unnested{};
+    return "goto " + lines[blocks[s.at].labels.back()].label + ";";
+  }
+  void write(const List &list, int depth) {
+    for (const Step &s : list) {
+      switch (s.kind) {
+      case Kind::line: {
+        Line line = lines[s.at];
+        const Text indent(2 * depth, ' ');
+        line.whole = indent + line.whole.substr(line.indent.size());
+        line.indent = indent;
+        out.push_back(std::move(line));
+        break;
+      }
+      case Kind::label:
+        for (const size_t i : blocks[s.at].labels)
+          if (i == blocks[s.at].labels.back() || table || fixed(i)) out.push_back(lines[i]);
+        break;
+      case Kind::jump: {
+        if (s.source == none) throw Unnested{};
+        put(lines[s.source].source, jump(s) + (lines[s.source].jump && !lines[s.source].comment.empty() ? " " + lines[s.source].comment : ""), depth);
+        if (lines[s.source].jump) out.back().from = lines[s.source].from;
+        break;
+      }
+      case Kind::choice: {
+        const Step &first = s.yes[0];
+        if (s.no.empty() && s.yes.size() == 1 && first.kind == Kind::jump && (first.source == none || !lines[first.source].jump || lines[first.source].comment.empty())) {
+          const bool own = first.source != none && lines[first.source].jump;
+          test(s, s.test, "if (", ") " + jump(first), depth, own ? lines[first.source].source : none);
+          break;
+        }
+        test(s, s.test, "if (", ") {", depth);
+        write(s.yes, depth + 1);
+        const Step *other = &s;
+        while (other->no.size() == 1 && other->no[0].kind == Kind::choice) {
+          other = &other->no[0];
+          test(*other, other->test, "} else if (", ") {", depth);
+          write(other->yes, depth + 1);
+        }
+        if (!other->no.empty()) {
+          put(other->test.from[0], "} else {", depth);
+          write(other->no, depth + 1);
+        }
+        put(s.test.from[0], "}", depth);
+        break;
+      }
+      case Kind::loop: {
+        const size_t source = s.source == none ? s.test.from.empty() ? none : s.test.from[0] : lines[s.source].source;
+        if (source == none) throw Unnested{};
+        if (s.form == Form::before) test(s, s.test, "while (", ") {", depth);
+        else put(source, s.form == Form::after ? "do {" : "while (1) {", depth);
+        write(s.yes, depth + 1);
+        if (s.form == Form::after) test(s, s.test, "} while (", ");", depth);
+        else put(s.form == Form::before ? s.test.from[0] : source, "}", depth);
+        break;
+      }
+      }
+    }
+  }
+
+public:
+  Shape(std::vector<Line> &lines, NSArray<NSDictionary *> *rows, bool table, bool bold) : lines(lines), rows(rows), table(table), bold(bold) {}
+  // The new lines, or nothing if the lines stay as they are.
+  template <class Hide> bool run(const Hide &hide) {
+    if (!split()) return false;
+    skip();
+    arrange();
+    List all;
+    for (size_t k = 0; k < roots.size(); k++) append(all, print(roots[k], k + 1 < roots.size() ? roots[k + 1] : none));
+    whole = &all;
+    // Each rewrite leaves fewer jumps, conditions or loops to change.
+    size_t rounds = 0;
+    for (bool again = true; again;) {
+      if (rounds++ > lines.size() + 16) throw Unnested{};
+      dropLabels(all);
+      again = tidy(all, none, none);
+    }
+    dropLabels(all);
+    write(all, 0);
+    // A line that is neither shown nor a plain jump or label must not be lost.
+    std::set<size_t> shown;
+    for (const Line &line : out) shown.insert(line.from.begin(), line.from.end());
+    std::vector<size_t> rest;
+    for (size_t i = start; i < lines.size(); i++) {
+      if (!lines[i].shown || std::all_of(lines[i].from.begin(), lines[i].from.end(), [&](size_t s) { return shown.contains(s); })) continue;
+      require((lines[i].jump || !lines[i].label.empty()) && !fixed(i), "a line is missing from the nested form");
+      rest.push_back(i);
+    }
+    for (const size_t i : rest)
+      hide(lines[i], lines[i].jump ? @"The view gets to the same place without this jump." : @"No jump goes to this label.");
+    lines.erase(lines.begin() + start, lines.end());
+    std::move(out.begin(), out.end(), std::back_inserter(lines));
+    return true;
+  }
+};
+
 unsigned weakness(NSString *confidence) {
   return [confidence isEqual:@"modeled"] ? 0 : [confidence isEqual:@"inferred"] ? 1 : 2;
 }
@@ -1206,7 +1809,7 @@ NSString *utf8(const Text &s) {
 }
 } // namespace
 
-NSDictionary *view(NSDictionary *body) {
+NSDictionary *view(NSDictionary *body, bool nested) {
   NSArray<NSDictionary *> *rows = body[@"lines"];
   if (![body[@"status"] isEqual:@"available"] || !rows)
     return @{@"status" : @"unavailable", @"reason" : @"This function has no best-effort lines to shorten."};
@@ -1235,29 +1838,46 @@ NSDictionary *view(NSDictionary *body) {
       [hidden addObject:@{@"line" : @(source), @"reason" : reason}];
   };
   NSArray *names = Values(lines, rows, types).run(hide);
-  for (size_t i = 0; i < lines.size(); i++) {
-    Line &line = lines[i];
-    if (!line.shown) continue;
-    if (line.jump && line.comment.empty() && modeled(line) && continuesAt(lines, i, line.target))
-      hide(line, @"The next line is where this jump goes.");
-    // if (c) goto A; goto B; A:   becomes   if (!c) goto B; A:
-    if (line.branch && line.value && line.comment.empty() && i + 1 < lines.size() && lines[i + 1].shown && lines[i + 1].jump &&
-        lines[i + 1].comment.empty() && lines[i + 1].indent == line.indent && continuesAt(lines, i + 1, line.target)) {
-      line.value = negated(line.value);
-      line.target = lines[i + 1].target;
-      line.after = ") goto " + line.target + ";";
-      line.from.push_back(lines[i + 1].source);
-      lines[i + 1].shown = false;
-    }
-  }
-  std::set<Text> targets;
-  for (const auto &line : lines)
-    if (line.shown) targets.insert(line.target);
   // An indirect jump does not name the blocks that it may go to.
-  const bool table = std::any_of(lines.begin(), lines.end(), [&](const Line &l) { return [rows[l.source][@"ir"] isEqual:@"leave.jump"]; });
-  for (auto &line : lines)
-    if (line.shown && !table && !line.label.empty() && line.comment.empty() && modeled(line) && !targets.contains(line.label))
-      hide(line, @"No jump goes to this label.");
+  const bool table = std::any_of(lines.begin(), lines.end(), [&](const Line &l) {
+    return [rows[l.source][@"ir"] isEqual:@"leave.jump"] || rows[l.source][@"switch"] != nil;
+  });
+  // If the nested form cannot be built, the jumps stay.
+  bool jumps = true;
+  for (int tries = 0; nested && jumps && tries < 2; tries++)
+    try {
+      std::vector<Line> trial = lines;
+      std::vector<std::pair<Line, NSString *>> gone;
+      const bool done = Shape(trial, rows, table, tries == 0).run([&](Line &line, NSString *reason) { gone.push_back({line, reason}); });
+      if (!done) break;
+      for (auto &[line, reason] : gone) hide(line, reason);
+      lines = std::move(trial);
+      jumps = false;
+    } catch (const Unnested &) {
+    }
+  if (jumps) {
+    for (size_t i = 0; i < lines.size(); i++) {
+      Line &line = lines[i];
+      if (!line.shown) continue;
+      if (line.jump && line.comment.empty() && modeled(line) && continuesAt(lines, i, line.target))
+        hide(line, @"The next line is where this jump goes.");
+      // if (c) goto A; goto B; A:   becomes   if (!c) goto B; A:
+      if (line.branch && line.value && line.comment.empty() && i + 1 < lines.size() && lines[i + 1].shown && lines[i + 1].jump &&
+          lines[i + 1].comment.empty() && lines[i + 1].indent == line.indent && continuesAt(lines, i + 1, line.target)) {
+        line.value = negated(line.value);
+        line.target = lines[i + 1].target;
+        line.after = ") goto " + line.target + ";";
+        line.from.push_back(lines[i + 1].source);
+        lines[i + 1].shown = false;
+      }
+    }
+    std::set<Text> targets;
+    for (const auto &line : lines)
+      if (line.shown) targets.insert(line.target);
+    for (auto &line : lines)
+      if (line.shown && !table && !line.label.empty() && line.comment.empty() && modeled(line) && !targets.contains(line.label))
+        hide(line, @"No jump goes to this label.");
+  }
   NSMutableArray *out = NSMutableArray.array;
   for (const auto &line : lines) {
     if (!line.shown) continue;

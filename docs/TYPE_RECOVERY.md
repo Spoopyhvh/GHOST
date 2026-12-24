@@ -89,7 +89,7 @@ dist/GhostCLI sample --types 0x100001000 |
   jq -r '.bestEffort.readable.lines[].text'
 ```
 
-Follow a readable line's zero-based `from` indices into `bestEffort.lines`. A field line there carries its original instruction and text in `original`. The separate `--readable` option still starts from ordinary best-effort output. This preview uses the committed milestone 2 readable pass.
+Follow a readable line's zero-based `from` indices into `bestEffort.lines`. A field line there carries its original instruction and text in `original`. The separate `--readable` option still starts from ordinary best-effort output. This preview uses the milestone 3 readable pass from `eab5454`. It can recover conditionals, loops, `break` and `continue` before binding field and local names.
 
 ### Named pseudocode
 
