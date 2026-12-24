@@ -828,11 +828,48 @@ def typed_loops(tmp):
         assert "x8" not in typed["splitLocals"], (jump, typed["splitLocals"])
 
 
+def typed_else_if(tmp):
+    """A completed arm skips every later test, even when it writes x8."""
+    for ambiguous in (False, True):
+        rows = []
+        def row(ir, text, **details):
+            rows.append(dict(address="0x0", ir=ir, text=text, confidence="inferred", **details))
+        def load(offset):
+            expr = f"arg0->field_{offset}"
+            row("memory.load", f"x8 = {expr};", field={"register": "x0", "expression": expr})
+        row("variable", "uint64_t x8;")
+        load(0)
+        row("branch", "if (x8 == 0) {")
+        load(8)
+        row("branch", "} else if (x8 == 1) {")
+        load(10)
+        row("branch", "} else if (x8 == 2) {")
+        row("return.u64", "  return x8;")
+        row("branch", "} else {")
+        row("return.u64", "  return 0;")
+        row("branch", "}")
+        if not ambiguous:
+            load(18)
+        row("return.u64", "return x8;")
+        param = dict(register="x0", name="arg0", suggestedName="inputRecord", suggestedType="struct record *")
+        doc = dict(bestEffort=dict(status="available", lines=rows),
+                   signature=dict(parameters=[param], suggestedPrototype="uint64_t f(struct record *inputRecord);"))
+        done = run(tmp / "readable", input=json.dumps(doc))
+        assert done.returncode == 0 and not done.stderr, done.stderr
+        typed = json.loads(done.stdout)["bestEffort"]["typedReadable"]
+        if ambiguous:
+            assert "x8" not in typed["splitLocals"]
+        else:
+            values = typed["splitLocals"].get("x8", [])
+            assert [v["uses"] for v in values] == [[2, 4, 6, 7], [], [], [12]], values
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="ghost-readable-rules-") as folder:
         tmp = Path(folder)
         build(tmp)
         typed_loops(tmp)
+        typed_else_if(tmp)
         count = rules(tmp)
         jumps(tmp)
         nesting(tmp)

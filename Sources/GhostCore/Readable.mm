@@ -791,7 +791,13 @@ private:
       if (!lines[i].label.empty()) labels[lines[i].label] = i;
       hiddenJumps |= ir(i) == "leave.jump" || rows[lines[i].source][@"switch"] != nil;
     }
-    struct Open { size_t head; bool loop; std::vector<size_t> breaks, continues; };
+    struct Open {
+      size_t head;
+      bool loop;
+      std::vector<size_t> breaks, continues;
+      std::vector<size_t> completed = {};
+      bool hasElse = false;
+    };
     std::vector<Open> open;
     const auto edge = [&](size_t a, size_t b) { if (b < n) next[a].push_back(b), before[b].push_back(a); };
     for (size_t i = 0; i < n; i++) {
@@ -805,6 +811,20 @@ private:
       } else if (code.starts_with("if (") && code.ends_with(" {")) {
         open.push_back({i, false, {}, {}});
         edge(i, i + 1);
+      } else if (display && (code == "} else {" || (code.starts_with("} else if (") && code.ends_with(") {")))) {
+        if (open.empty() || open.back().loop || open.back().hasElse) return false;
+        auto &chain = open.back();
+        // Only a failed test reaches the next condition. Redirect the
+        // preceding arm's fallthroughs to the end of the entire chain.
+        for (size_t pred : before[i]) {
+          std::erase(next[pred], i);
+          chain.completed.push_back(pred);
+        }
+        before[i].clear();
+        edge(chain.head, i);
+        edge(i, i + 1);
+        chain.head = i;
+        chain.hasElse = code == "} else {";
       } else if (code == "} else {") {
         if (open.empty() || open.back().loop) return false;
         edge(open.back().head, i + 1);
@@ -821,7 +841,8 @@ private:
         // A do-loop continues at its closing test. Other loops retest at the head.
         for (const size_t c : top.continues) edge(c, last ? i : top.head);
         if (top.loop) edge(i, top.head);
-        else edge(top.head, i); // no else part, or the end of the first part
+        else if (!top.hasElse) edge(top.head, i);
+        for (const size_t pred : top.completed) edge(pred, i);
         if (!top.loop || last) edge(i, i + 1);
         for (const size_t b : top.breaks) edge(b, i + 1);
       } else if (code.ends_with(" break;") ||
