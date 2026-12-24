@@ -73,6 +73,97 @@ _vectors:
         vector, = inspect("vectors")["candidates"]
         assert "uint8_t field_0[16]" in vector["declaration"]
 
+        # One scratch register holds two fields. A branch can either exit
+        # before the second load or bring both definitions to one return.
+        asm.write_text(""".globl _separate, _merged, _backedge
+_backedge:
+ ldr x10,[x0,#16]
+ ldr x8,[x0]
+Lagain:
+ add x9,x8,#1
+ ldr x8,[x0,#8]
+ cbnz x8,Lagain
+ mov x0,x9
+ ret
+_separate:
+ ldr x8,[x0]
+ cbz x8,Lzero
+ ldr x8,[x0,#8]
+ add x0,x8,#1
+ ret
+Lzero:
+ mov x0,#0
+ ret
+_merged:
+ ldr x8,[x0]
+ cbz x8,Ljoin
+ ldr x8,[x0,#8]
+Ljoin:
+ add x0,x8,#1
+ ret
+""" if arm else """.intel_syntax noprefix
+.globl _separate, _merged, _backedge
+_backedge:
+ mov r10,[rdi+16]
+ mov r8,[rdi]
+Lagain:
+ lea rax,[r8+1]
+ mov r8,[rdi+8]
+ test r8,r8
+ jnz Lagain
+ ret
+_separate:
+ mov r8,[rdi]
+ test r8,r8
+ jz Lzero
+ mov r8,[rdi+8]
+ lea rax,[r8+1]
+ ret
+Lzero:
+ xor eax,eax
+ ret
+_merged:
+ mov r8,[rdi]
+ test r8,r8
+ jz Ljoin
+ mov r8,[rdi+8]
+Ljoin:
+ lea rax,[r8+1]
+ ret
+""")
+        run("clang", "-arch", arch, "-c", asm, "-o", obj)
+        split = inspect("separate")["bestEffort"]["typedReadable"]
+        merged = inspect("merged")["bestEffort"]["typedReadable"]
+        scratch = "x8" if arm else "r8"
+        assert scratch not in merged["splitLocals"]
+        backedge = inspect("backedge")["bestEffort"]["typedReadable"]
+        assert scratch not in backedge["splitLocals"]
+        assert any(scratch + " + 1" in l["text"] for l in backedge["lines"])
+        a, b = split["splitLocals"][scratch]
+        assert [a["name"], b["name"]] == ["inputRecord_field_0", "inputRecord_field_8"]
+        for item in (a, b):
+            for i in [item["definition"], *item["uses"]]:
+                assert item["name"] in split["lines"][i]["text"]
+                assert split["lines"][i]["confidence"] == "inferred"
+        assert any("return inputRecord_field_8 + 1;" in l["text"] for l in split["lines"])
+        check = root / "separate.c"
+        record_type = split["declarations"][0].split("{")[0].strip()
+        function = split["prototype"].split()[1].split("(")[0]
+        check.write_text("\n".join([
+            "#include <stdint.h>", *split["declarations"], split["prototype"][:-1] + " {",
+            *(l["text"] for l in split["lines"]), "}",
+            "extern uint64_t separate(void *);",
+            "int main(void) {",
+            "  for (uint64_t i=0; i<512; ++i) {",
+            "    " + record_type + " fields = {.field_0=i%2, .field_8=i*0x9e3779b97f4a7c15ULL};",
+            f"    if (separate(&fields) != {function}(&fields)) return 1;",
+            "  }",
+            "}",
+        ]))
+        run("clang", "-arch", arch, "-O1", check, obj, "-o", root / "separate")
+        run(root / "separate")
+        print(arch, "PASS 512 native split-local comparisons and ambiguous join")
+
         # A simple counted loop and a field preserved across a real call.
         lib = root / "names.dylib"
         asm.write_text(""".globl _loop,_caller,_other

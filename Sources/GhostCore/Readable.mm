@@ -782,7 +782,7 @@ public:
 
 private:
   // Edges between the printed lines. False when the nesting is not understood.
-  bool connect() {
+  bool connect(bool display = false) {
     const size_t n = lines.size();
     next.assign(n, {}), before.assign(n, {}), anywhere.assign(n, false);
     std::map<Text, size_t> labels;
@@ -833,7 +833,7 @@ private:
           edge(i, to->second);
         } else if (code.find("goto ") != Text::npos)
           return false;
-        if (!line.jump && !effectOf(i).ends) edge(i, i + 1);
+        if (!line.jump && !(display ? code.starts_with("return ") || code == "return;" : effectOf(i).ends)) edge(i, i + 1);
       }
     }
     if (!open.empty()) return false;
@@ -1132,6 +1132,28 @@ private:
 public:
   Values(std::vector<Line> &lines, NSArray<NSDictionary *> *rows, const std::map<Text, Type> &types)
       : lines(lines), rows(rows), types(types) {}
+  // On the final display lines, recover the same edges without redoing
+  // expression analysis. Each entry is a definition index, or n when a
+  // read has no unique origin (including paths with no assignment).
+  bool displayEdges() { return connect(true); }
+  std::vector<size_t> origins(const std::map<size_t, Text> &definitions) const {
+    const size_t n = lines.size(), unseen = n + 1;
+    std::vector<size_t> in(n, unseen), work;
+    for (size_t i = 0; i < n; ++i)
+      if (!i || anywhere[i]) in[i] = n, work.push_back(i);
+    while (!work.empty()) {
+      const size_t i = work.back();
+      work.pop_back();
+      const size_t out = definitions.contains(i) ? i : in[i];
+      for (size_t j : next[i]) {
+        if (in[j] == out || in[j] == n) continue;
+        in[j] = in[j] == unseen ? out : n;
+        work.push_back(j);
+      }
+    }
+    return in;
+  }
+
   template <class Hide> NSArray *run(const Hide &hide) {
     if (types.empty() || types.size() > limit) return @[];
     for (const auto &[name, type] : types) index[name] = names.size(), names.push_back(name);
@@ -1257,6 +1279,116 @@ NSDictionary *view(NSDictionary *body) {
   return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden, @"names" : names};
 }
 
+static void renameLine(NSMutableDictionary *line, NSDictionary *names) {
+  const Text text = [line[@"text"] UTF8String];
+  Text out;
+  for (size_t i = 0; i < text.size();) {
+    if (text.compare(i, 2, "/*") == 0) {
+      const size_t end = text.find("*/", i + 2);
+      const size_t next = end == Text::npos ? text.size() : end + 2;
+      out.append(text, i, next - i);
+      i = next;
+    } else if (isWord(text[i])) {
+      size_t end = i + 1;
+      while (end < text.size() && isWord(text[end])) ++end;
+      const Text word = text.substr(i, end - i);
+      NSString *replacement = names[utf8(word)];
+      out += replacement ? replacement.UTF8String : word;
+      i = end;
+    } else out += text[i++];
+  }
+  if (out != text && weakness(line[@"confidence"]) < 2) {
+    line[@"text"] = utf8(out);
+    line[@"confidence"] = @"inferred";
+  }
+}
+
+// Split only plain temporaries whose writes are all direct scalar field
+// loads. One ambiguous read keeps the original name for the whole local.
+static NSDictionary *splitLocals(NSArray *lines, NSArray *rows, NSDictionary *params) {
+  struct Local {
+    size_t declaration;
+    std::map<size_t, Text> fields;
+    std::vector<size_t> reads;
+    bool blocked = false;
+  };
+  std::map<Text, Local> locals;
+  std::set<Text> used;
+  std::vector<Line> display;
+  const std::map<Text, Type> types;
+  for (NSUInteger i = 0; i < lines.count; ++i) {
+    NSDictionary *line = lines[i];
+    const Text text = [line[@"text"] UTF8String];
+    const Text code = withoutComments(text);
+    if (weakness(line[@"confidence"]) > 1 || code.find_first_of("\"'") != Text::npos ||
+        code.find("memcpy(") != Text::npos) return @{};
+    for (NSNumber *index in line[@"from"]) {
+      NSDictionary *row = rows[index.unsignedIntegerValue];
+      if ([row[@"ir"] hasPrefix:@"unknown."] || [row[@"ir"] isEqual:@"leave.jump"] || row[@"switch"]) return @{};
+    }
+    NSNumber *first = [line[@"from"] firstObject];
+    NSDictionary *row = rows[first.unsignedIntegerValue];
+    display.push_back(read(first.unsignedIntegerValue, text, types));
+    const bool variable = [row[@"ir"] isEqual:@"variable"];
+    if (variable && code.starts_with("uint64_t ") && code.find('=') == Text::npos)
+      locals.emplace(Values::variable(code), Local{i});
+    const size_t equal = code.find(" = ");
+    const Text lhs = equal == Text::npos ? "" : code.substr(0, equal);
+    eachWord(code, [&](const Text &word) {
+      used.insert(word);
+      auto it = locals.find(word);
+      if (variable || it == locals.end()) return;
+      Local &local = it->second;
+      if (word != lhs) {
+        local.reads.push_back(i);
+        return;
+      }
+      NSDictionary *field = row[@"field"];
+      if (![row[@"ir"] isEqual:@"memory.load"] || !field) {
+        local.blocked = true;
+        return;
+      }
+      NSString *base = params[field[@"register"]][@"suggestedName"];
+      NSString *member = [[field[@"expression"] componentsSeparatedByString:@"->"] lastObject];
+      if (!base || !member || code.substr(equal + 3) != Text(base.UTF8String) + "->" + member.UTF8String + ";")
+        local.blocked = true;
+      else local.fields[i] = Text(base.UTF8String) + "_" + member.UTF8String;
+    });
+  }
+  Values flow(display, rows, types);
+  if (!flow.displayEdges()) return @{};
+  NSMutableDictionary *splits = NSMutableDictionary.dictionary;
+  for (const auto &[reg, local] : locals) {
+    if (local.blocked || local.fields.size() < 2 || local.reads.empty()) continue;
+    const auto origin = flow.origins(local.fields);
+    std::map<size_t, NSMutableOrderedSet *> uses;
+    for (const auto &[i, field] : local.fields) uses[i] = NSMutableOrderedSet.orderedSet;
+    bool unique = true;
+    for (size_t i : local.reads) {
+      if (!uses.contains(origin[i])) { unique = false; break; }
+      [uses.at(origin[i]) addObject:@(i)];
+    }
+    if (!unique) continue;
+    NSMutableArray *entries = NSMutableArray.array, *names = NSMutableArray.array;
+    for (const auto &[i, field] : local.fields) {
+      Text name = field;
+      if (!used.insert(name).second) {
+        name += "_" + std::to_string(i);
+        while (!used.insert(name).second) name += "_";
+      }
+      NSString *alias = utf8(name);
+      [names addObject:alias];
+      [entries addObject:@{@"name": alias, @"definition": @(i), @"uses": uses.at(i).array}];
+      NSDictionary *binding = @{utf8(reg): alias};
+      renameLine(lines[i], binding);
+      for (NSNumber *use in uses.at(i)) renameLine(lines[use.unsignedIntegerValue], binding);
+    }
+    renameLine(lines[local.declaration], @{utf8(reg): [names componentsJoinedByString:@", "]});
+    splits[utf8(reg)] = entries;
+  }
+  return splits;
+}
+
 // A folded write no longer reuses the local. Recognize one exception to
 // single assignment: a zero initializer followed by a unit-step do loop
 // whose closing comparison tests the updated value.
@@ -1335,29 +1467,7 @@ static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *par
     if ((hasCall || !name.ends_with("Copy")) && !invalid.contains(reg) && used.insert(name).second)
       names[utf8(reg)] = utf8(name);
   if (!names.count) return names;
-  for (NSMutableDictionary *line in lines) {
-    const Text text = [line[@"text"] UTF8String];
-    Text out;
-    for (size_t i = 0; i < text.size();) {
-      if (text.compare(i, 2, "/*") == 0) {
-        const size_t end = text.find("*/", i + 2);
-        const size_t next = end == Text::npos ? text.size() : end + 2;
-        out.append(text, i, next - i);
-        i = next;
-      } else if (isWord(text[i])) {
-        size_t end = i + 1;
-        while (end < text.size() && isWord(text[end])) ++end;
-        const Text word = text.substr(i, end - i);
-        NSString *replacement = names[utf8(word)];
-        out += replacement ? replacement.UTF8String : word;
-        i = end;
-      } else out += text[i++];
-    }
-    if (out != text && weakness(line[@"confidence"]) < 2) {
-      line[@"text"] = utf8(out);
-      line[@"confidence"] = @"inferred";
-    }
-  }
+  for (NSMutableDictionary *line in lines) renameLine(line, names);
   return names;
 }
 
@@ -1412,6 +1522,7 @@ static NSDictionary *typedView(NSDictionary *report, NSDictionary *view) {
   }
   NSMutableDictionary *result = [view mutableCopy];
   result[@"localNames"] = nameLocals(lines, rows, params);
+  result[@"splitLocals"] = splitLocals(lines, rows, params);
   result[@"lines"] = lines;
   result[@"prototype"] = prototype;
   result[@"declarations"] = declarations.array;

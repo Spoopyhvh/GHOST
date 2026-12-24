@@ -116,3 +116,19 @@ Names come from a single visible parameter initializer or direct field load befo
 Across calls, every call must list the register in `call.kept`. A direct copy of an incoming pointer may then appear as `inputRecordAddressCopy`. Registers in the call text keep their original names, and the call retains its unverified label and comments.
 
 A simple `do` loop can use `loopIndex` when a local starts at zero immediately before the loop, increases by one immediately before its closing test, and appears on the left of the test’s less-than comparison. Other strides, nested control flow and additional writes prevent that name.
+
+### Reused registers
+
+When a temporary holds several record fields in succession, the typed view can give each load its own name. For example, two checks that used the same register can appear as follows.
+
+```c
+uint64_t inputRecord_field_40, inputRecord_field_48;
+inputRecord_field_40 = inputRecord->field_40;
+if (inputRecord_field_40 == 0) goto block_10;
+inputRecord_field_48 = inputRecord->field_48;
+if (inputRecord_field_48 == 0) goto block_10;
+```
+
+The pass follows branches and loop edges. Each read must have exactly one possible defining load. If two loads can reach the same read, the register keeps its original spelling throughout. The pass only splits uninitialized 64-bit temporaries written by direct scalar field loads. It skips bodies with calls, indirect jumps or unverified lines.
+
+`bestEffort.typedReadable.splitLocals` maps each split register to a list of entries. Each entry gives the display `name`, the zero-based `definition` line and the list of `uses` in `typedReadable.lines`. Follow those lines' `from` indices for the original evidence. Grouped declarations keep line numbers stable. The one-to-one `localNames` mapping stays separate.
