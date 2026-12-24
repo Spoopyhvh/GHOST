@@ -31,11 +31,44 @@ struct BestEffortLine: Decodable {
   var counts: Bool { ir != "variable" }
 }
 
+// The shorter lines that the engine makes from the lines above. Each one names
+// the lines it stands for, the main one first.
+struct ReadableReply: Decodable {
+  struct Line: Decodable {
+    let address, text: String
+    let confidence: LineTrust
+    let why: String?
+    let from: [Int]
+  }
+  struct Name: Decodable { let shown, type, original: String }
+  let status: String
+  let reason: String?
+  let lines: [Line]?
+  let names: [Name]?
+
+  // Nil if a line has no source, or a stronger label than one of its sources.
+  func checked(against original: [BestEffortLine]) -> [BestEffortLine]? {
+    guard status == "available", let lines else { return nil }
+    let order = LineTrust.allCases
+    var out: [BestEffortLine] = []
+    for line in lines {
+      guard !line.from.isEmpty, line.from.allSatisfy(original.indices.contains),
+        let weakest = line.from.compactMap({ order.firstIndex(of: original[$0].confidence) }).max(),
+        order[weakest] == line.confidence, line.address == original[line.from[0]].address
+      else { return nil }
+      out.append(BestEffortLine(address: line.address, ir: original[line.from[0]].ir, text: line.text,
+                                confidence: line.confidence, why: line.why))
+    }
+    return out
+  }
+}
+
 struct BestEffortReply: Decodable {
   struct Body: Decodable {
     let status: String
     let reason: String?
     let lines: [BestEffortLine]?
+    let readable: ReadableReply?
   }
   let address, end, name, status: String
   let beyondReportBudget: Bool
@@ -47,8 +80,31 @@ struct BestEffortListing {
   let lines: [BestEffortLine]
   let counts: [LineTrust: Int]
   let beyondReportBudget: Bool
+  // Only for readable lines: the original lines behind each one.
+  let origins: [[BestEffortLine]]
+  let names: [ReadableReply.Name]
+  // The readable form of these lines: one listing, or none with the reason.
+  let short: [BestEffortListing]
+  let shortReason: String
 
   init(_ reply: BestEffortReply, lines: [BestEffortLine]) {
+    let view = reply.bestEffort.readable
+    var short: [BestEffortListing] = [], shortReason = ""
+    if let view, let shown = view.checked(against: lines) {
+      short = [BestEffortListing(reply, lines: shown, origins: view.lines!.map { $0.from.map { lines[$0] } }, names: view.names ?? [])]
+    } else {
+      shortReason = view?.status == "available" ? "The engine returned readable lines that do not match their sources."
+        : view?.reason ?? "The engine gave no readable lines."
+    }
+    self.init(reply, lines: lines, origins: [], names: [], short: short, shortReason: shortReason)
+  }
+
+  private init(_ reply: BestEffortReply, lines: [BestEffortLine], origins: [[BestEffortLine]], names: [ReadableReply.Name],
+               short: [BestEffortListing] = [], shortReason: String = "") {
+    self.origins = origins
+    self.names = names
+    self.short = short
+    self.shortReason = shortReason
     name = reply.name
     address = reply.address
     end = reply.end
@@ -66,6 +122,8 @@ struct BestEffortListing {
       .replacingOccurrences(of: "*/", with: "* /")
     let header = ["\(title), \(address) to \(end)",
       "GHOST best-effort output. Status: partial. This is not verified source code.",
+    ] + (origins.isEmpty ? [] : ["Readable view. Lines are shortened or joined, and keep the weakest label of the lines they stand for."])
+      + names.map { "\($0.shown): \($0.type) at \($0.original)" } + [
       "Lines: " + LineTrust.allCases.map { "\(count($0)) \($0.rawValue)" }.joined(separator: ", ")
         + ". Declarations are not counted."]
       + LineTrust.allCases.map { "\($0.rawValue): \($0.meaning)" }

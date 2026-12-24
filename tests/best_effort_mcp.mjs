@@ -95,6 +95,28 @@ try {
       const past = (await ask(name, { offset: 100000 })).bestEffort;
       assert.deepEqual([past.lines, past.next, past.omitted.lines], [[], null, engine.lines.length]);
     }
+    // The readable lines: the engine's own, page by page, with their sources.
+    for (const name of ["_calls", "_sum"]) {
+      const engine = JSON.parse(execFileSync(cli, [file, "auto", "0", "32768", "--readable", at(name)])).bestEffort;
+      for (const limit of [3, 256]) {
+        const seen = [];
+        for (let offset = 0; offset !== null;) {
+          const b = (await call({ project: id, address: at(name), readable: true, offset, limit })).bestEffort;
+          assert.equal(b.style, "readable");
+          assert.equal(b.total, engine.readable.lines.length);
+          assert.deepEqual(b.original, { lines: engine.lines.length, hidden: engine.readable.hidden.length });
+          assert(b.names.every((n) => b.lines.some((l) => l.text.includes(n.shown))));
+          const page = add(tally(b.lines.map((l) => ({ ...l, ir: engine.lines[l.from[0]].ir }))), b.omitted ?? tally([]));
+          assert.deepEqual(page, b.counts);
+          seen.push(...b.lines);
+          offset = b.next;
+          pages++;
+        }
+        assert.deepEqual(seen, engine.readable.lines.map(({ address, from, text, confidence, why }) => ({ address, from, text, confidence, ...(why ? { why } : {}) })));
+      }
+      // Without the option, nothing of it shows.
+      assert(!JSON.stringify(await ask(name)).includes('"readable"'));
+    }
     for (const [name, why] of [["_plus", /fully modeled/], ["_large", /128|block|limit/i]]) {
       const b = (await ask(name)).bestEffort;
       assert.deepEqual(Object.keys(b), ["status", "reason"]);

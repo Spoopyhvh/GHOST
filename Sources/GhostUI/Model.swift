@@ -240,7 +240,7 @@ private struct PrivacyState: Decodable { let offline: Bool }
       key: BestEffortKey(document: document, address: function.address), end: function.end,
       blocks: function.cfg.nodes.count, instructions: max(0, (bounds.1 ?? 0) - (bounds.0 ?? 0)), input: data,
       arguments: ["-", report.info.analysisMode ?? openedMode, String(report.info.sliceIndex ?? openedSlice),
-                  String(report.info.instructionBudget ?? openedBudget), "--function", function.address])
+                  String(report.info.instructionBudget ?? openedBudget), "--readable", function.address])
   }
   private func opened(_ new: Report) {
     bestEffort.close()

@@ -152,6 +152,27 @@ private func notice(_ state: BestEffortState) -> BestEffortNotice? {
       check(text.hasPrefix("/* " + line.confidence.rawValue) && text.contains(line.address) && text.contains(line.text)
         && (line.why.map { text.hasSuffix("// " + $0) } ?? true), text)
     }
+    // Readable lines, with the lines behind each one.
+    check(PartialView.allCases.first == .bestEffort && PartialView.bestEffort.lines(listing)?.origins.isEmpty == true, "default view")
+    guard let short = PartialView.readable.lines(listing) else { return check(false, listing.shortReason) }
+    check(short.lines.count < listing.lines.count && short.origins.count == short.lines.count, "readable lines")
+    for (line, origin) in zip(short.lines, short.origins) {
+      let order = LineTrust.allCases
+      check(origin.first?.address == line.address, line.text)
+      check(origin.map { order.firstIndex(of: $0.confidence)! }.max() == order.firstIndex(of: line.confidence), line.text)
+    }
+    let unknown = listing.lines.filter { $0.confidence == .unverified }.map(\.text)
+    check(unknown.allSatisfy { text in short.origins.joined().contains { $0.text == text } }, "an unverified line is lost")
+    check(short.labeledText.contains("Readable view.") && !listing.labeledText.contains("Readable view."), "copied title")
+    // Readable lines that do not fit their sources are not shown. The others are.
+    for (name, view) in [("no source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[]}"#),
+                         ("bad source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[9]}"#),
+                         ("stronger label", #"{"address":"0x10","text":"t","confidence":"modeled","from":[0]}"#),
+                         ("other address", #"{"address":"0x11","text":"t","confidence":"unverified","from":[0]}"#)] {
+      let body = #"{"status":"available","lines":[{"address":"0x10","ir":"x","text":"t","confidence":"unverified","why":"w"}],"readable":{"status":"available","lines":[\#(view)],"names":[]}}"#
+      let read = BestEffortLoader.read(reply("0x10", body: body), status: 0, for: request("0x10")).listing
+      check(read != nil && read!.short.isEmpty && read!.shortReason.contains("do not match"), name)
+    }
     check(notice(await load("_empty"))?.kind == .noCode, "empty start")
     let large = notice(await load("_large"))
     check(large?.kind == .tooLarge && large!.text.contains("\(routine("_large").cfg.nodes.count.formatted()) blocks"), "\(String(describing: large))")

@@ -351,7 +351,7 @@ struct Workbench: View {
                 studio.tab = "Assembly"
                 studio.go(address)
               }
-            } else if studio.tab == "Pseudocode", partialView == .bestEffort, let request = partialRequest {
+            } else if studio.tab == "Pseudocode", partialView != .blocks, let request = partialRequest {
               PartialHeader(loader: studio.bestEffort, key: request.key, view: $partialView)
               BestEffortPane(studio: studio, loader: studio.bestEffort, request: request, view: $partialView)
             } else {
