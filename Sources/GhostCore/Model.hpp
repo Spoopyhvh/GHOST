@@ -12,6 +12,11 @@
 #include <string>
 #include <vector>
 namespace ghost {
+// Counts changes in decoding or function starts that can move a function
+// boundary. A saved report with another number, or none, came from an engine
+// whose functions may not match. 1: 9.x and early 10.0, not recorded.
+// 2: decoding restarts at trusted starts. 3: FEAT_PAuth_LR is decoded.
+inline constexpr int boundaryRevision = 3;
 using U = uint64_t;
 using Str = std::string;
 template <class T> using Vec = std::vector<T>;
@@ -60,6 +65,14 @@ struct Symbol {
   Code code = Code::candidate;
   std::optional<U> importNameVA;
 };
+// One function, or part of one, described by unwind information.
+struct UnwindRange {
+  U start = 0, end = 0;
+  Str source;
+  bool functionStart = true, dwarf = false;
+  struct Row { U pc; Str reg; int64_t cfa; }; // caller's pointer = reg + cfa
+  Vec<Row> rows;
+};
 struct Image {
   Reader file;
   Str format, arch, uuid;
@@ -82,6 +95,12 @@ struct Image {
       pendingFixups; // File offsets requiring relocation in an object file.
   Vec<Symbol> symbols;
   std::map<U, Str> starts;
+  bool relocatable = false;
+  Vec<UnwindRange> unwind; // sorted by start
+  std::map<U, U> dataInCode; // data inside code sections: start, end
+  // Exact import names by stub address, by pointer slot, and by the address
+  // of the relocated field in an object file.
+  std::map<U, Str> importStubs, importSlots, importCalls;
   void section(Section s) {
     require(sections.size() < 4096 && s.size <= UINT64_MAX - s.va,
             "section limits exceeded");
@@ -121,16 +140,25 @@ struct Ins {
   std::optional<EffectiveAddress> lea;
   bool needsRelocation = false;
   bool indirectOperand = false;
+  bool afterPACM = false; // ARM64: the previous instruction is PACM
 };
 struct Function {
   U start, end;
   Str name, source;
   Vec<U> blocks;
+  Str noCode = {}; // why a listed start has no valid code
+};
+// An instruction that covers a trusted function start and was kept whole.
+struct Crossing {
+  U start, instruction;
+  Str source, reason;
 };
 struct Analysis {
   Vec<Ins> ins, recursive;
   Vec<Function> funcs;
+  Vec<Crossing> crossings;
   bool truncated = false, recursiveTruncated = false;
 };
-Analysis analyze(const Image &, unsigned limit = 32768);
+// The recursive listing serves the report only.
+Analysis analyze(const Image &, unsigned limit = 32768, bool recursive = true);
 } // namespace ghost

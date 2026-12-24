@@ -1,4 +1,4 @@
-#include "Model.hpp"
+#include "Unwind.hpp"
 #include <mach-o/fat.h>
 #include <mach-o/loader.h>
 namespace ghost {
@@ -26,7 +26,13 @@ static void macho(Image &m) {
   U count = n(16), length = n(20);
   r.range(32, length);
   require(count <= 65536, "load command count limit");
-  U off = 32, sym = 0, entryOff = 0, starts = 0;
+  U off = 32, sym = 0, entryOff = 0, starts = 0, indirect = 0, indirectCount = 0;
+  U tables = 0, tablesSize = 0;
+  m.relocatable = n(12) == MH_OBJECT;
+  struct Pointers { U va, size, first, step; bool stubs; };
+  Vec<Pointers> pointers;
+  struct Fixup { U va, symbol; };
+  Vec<Fixup> external;
   bool main = false;
   bool linked = n(12) == MH_EXECUTE || n(12) == MH_DYLIB;
   std::optional<Reader> chains;
@@ -60,7 +66,15 @@ static void macho(Image &m) {
             U rel = r.num(ro + 8 * k, 4);
             if (rel < size)
               m.pendingFixups.insert(m.sliceOffset + offset + rel);
+            // r_extern: the low 24 bits index the symbol table.
+            const U info = r.num(ro + 8 * k + 4, 4);
+            if (rel < size && (info & 0x08000000))
+              external.push_back({c.num(p + 32, 8) + rel, info & 0xffffff});
           }
+        if (type == S_SYMBOL_STUBS || type == S_NON_LAZY_SYMBOL_POINTERS ||
+            type == S_LAZY_SYMBOL_POINTERS)
+          pointers.push_back({c.num(p + 32, 8), size, c.num(p + 68, 4),
+                              type == S_SYMBOL_STUBS ? c.num(p + 72, 4) : 8, type == S_SYMBOL_STUBS});
         bool zero = type == 1 || type == 12 || type == 18;
         m.section({c.name(p, 16), c.name(p + 16, 16), c.num(p + 32, 8), size,
                    offset, zero ? 0 : size, bool(flags & 0x80000400),
@@ -78,6 +92,11 @@ static void macho(Image &m) {
       if (c.num(12,4) || c.num(20,4) || c.num(28,4) || c.num(36,4)) linked = false;
     } else if (cmd == LC_DYSYMTAB) {
       if (c.num(68,4) || c.num(76,4)) linked = false;
+      indirect = c.num(56, 4);
+      indirectCount = c.num(60, 4);
+    } else if (cmd == LC_DATA_IN_CODE) {
+      tables = c.num(8, 4);
+      tablesSize = c.num(12, 4);
     } else if (cmd == LC_UUID) {
       const char *digits = "0123456789abcdef";
       auto bytes = c.range(8, 16);
@@ -159,7 +178,37 @@ static void macho(Image &m) {
       }
       m.symbols.push_back({name, kind, va, code});
     }
+    // Optional evidence: an entry that does not resolve exactly is skipped.
+    auto import = [&](U i) -> Str {
+      if (i >= count) return {};
+      const U p = table + i * 16, idx = n(p), type = r.num(p + 4, 1);
+      return (type & 0xee) || !idx || idx >= size ? Str{} : r.name(strings + idx, size - idx);
+    };
+    for (const auto &fixup : external)
+      if (auto name = import(fixup.symbol); !name.empty())
+        m.importCalls[fixup.va] = name;
+    if (indirectCount <= 100000 && indirect <= r.data.size() && indirectCount * 4 <= r.data.size() - indirect)
+      for (const auto &s : pointers)
+        for (U i = 0; s.step && i < s.size / s.step && s.first + i < indirectCount; i++)
+          if (auto name = import(n(indirect + 4 * (s.first + i))); !name.empty())
+            (s.stubs ? m.importStubs : m.importSlots)[s.va + i * s.step] = name;
   }
+  // File offset, length, kind. An entry outside a code section, or overlapping
+  // another one, is ignored. Object files use other offsets.
+  if (!m.relocatable && tablesSize <= r.data.size() && tables <= r.data.size() - tablesSize)
+    for (U at = tables; at + 8 <= tables + tablesSize && m.dataInCode.size() < 100000; at += 8) {
+      const U from = n(at), bytes = r.num(at + 4, 2), step = m.arch == "arm64" ? 4 : 1;
+      for (const auto &s : m.sections)
+        if (s.exec && bytes && from >= s.offset && from - s.offset < s.fileSize &&
+            bytes <= s.fileSize - (from - s.offset) && (from - s.offset) % step == 0 && bytes % step == 0) {
+          const U va = s.va + (from - s.offset);
+          const auto next = m.dataInCode.lower_bound(va);
+          if ((next == m.dataInCode.end() || next->first >= va + bytes) &&
+              (next == m.dataInCode.begin() || std::prev(next)->second <= va))
+            m.dataInCode.emplace(va, va + bytes);
+          break;
+        }
+    }
   if (starts) {
     auto data = r.range(n(starts + 8), n(starts + 12));
     U va = m.base, delta = 0;
@@ -192,6 +241,7 @@ static void elf(Image &m) {
   r.big = order == 2;
   m.format = "ELF64";
   const bool relocatable = r.num(16, 2) == 1;
+  m.relocatable = relocatable;
   auto machine = r.num(18, 2);
   m.arch = machine == 183   ? "arm64"
            : machine == 62  ? "x86_64"
@@ -298,6 +348,27 @@ static void elf(Image &m) {
           }
         }
       }
+      // Names of undefined symbols that a relocation points at.
+      if (type == 4 && (!relocatable || (r.num(table + r.num(p + 44, 4) * stride + 8, 8) & 4))) {
+        const U link = r.num(p + 40, 4), linked = table + link * stride;
+        const U target = relocatable ? table + r.num(p + 44, 4) * stride : 0;
+        if (link < count && (r.num(linked + 4, 4) == 2 || r.num(linked + 4, 4) == 11)) {
+          const U symbols = r.num(linked + 24, 8), total = r.num(linked + 32, 8) / 24;
+          const U textual = r.num(linked + 40, 4);
+          if (textual < count && symbols <= r.data.size() && total <= (r.data.size() - symbols) / 24) {
+            const U strings = r.num(table + textual * stride + 24, 8), limit = r.num(table + textual * stride + 32, 8);
+            for (U j = 0; j < bytes / step; j++) {
+              const U s = r.num(fo + j * step + 8, 8) >> 32;
+              if (!s || s >= total) continue;
+              const U record = symbols + s * 24, label = r.num(record, 4);
+              if (r.num(record + 6, 2) || !label || label >= limit || strings > r.data.size() ||
+                  limit > r.data.size() - strings) continue;
+              (relocatable ? m.importCalls : m.importSlots)[r.num(fo + j * step, 8) +
+                  (relocatable ? r.num(target + 16, 8) : 0)] = r.name(strings + label, limit - label);
+            }
+          }
+        }
+      }
       for (U j = 0; j < bytes / step; j++)
         m.relocations.push_back({r.name(base + s, size - s),
                                  r.num(fo + j * step, 8),
@@ -355,6 +426,7 @@ Image parse(Reader r, Str mode, unsigned slice) {
   }
   if (m.slices.empty())
     m.slices.push_back(m.arch);
+  unwind::load(m);
   return m;
 }
 } // namespace ghost

@@ -8,6 +8,38 @@ python3 tests/native_widths.py
 python3 tests/titan_arm_shifted.py
 python3 tests/titan_x86_movzx.py
 python3 tests/titan_padding_discovery.py
+python3 tests/data_in_code.py
+python3 tests/trusted_starts.py
+python3 tests/best_effort_registers.py
+python3 tests/best_effort.py
+python3 tests/best_effort_calls.py
+python3 tests/best_effort_arguments.py
+python3 tests/best_effort_tail.py
+python3 tests/type_recovery.py
+python3 tests/type_signatures.py
+python3 tests/type_hints.py
+python3 tests/best_effort_stack.py
+python3 tests/best_effort_pointer_auth.py
+python3 tests/best_effort_pointer_auth_lr.py
+python3 tests/best_effort_reasons.py
+python3 tests/best_effort_noreturn.py
+python3 tests/best_effort_memory.py
+python3 tests/best_effort_arithmetic.py
+python3 tests/best_effort_integers.py
+python3 tests/best_effort_flag_rules.py
+python3 tests/best_effort_execution.py
+python3 tests/best_effort_zlib.py
+python3 tests/best_effort_cap.py
+python3 tests/best_effort_request.py
+python3 tests/readable.py
+python3 tests/readable_execution.py
+for name in execution zlib integers flag_rules arithmetic; do
+  GHOST_TEST_CLI="$PWD/tests/readable_cli.py" python3 "tests/best_effort_$name.py"
+done
+node tests/best_effort_proof.mjs
+node tests/best_effort_readers.mjs
+node tests/best_effort_mcp.mjs
+node tests/engine_versions_mcp.mjs
 node tests/titan_types.mjs
 node tests/titan_layout.mjs
 node tests/titan_signatures.mjs
@@ -16,6 +48,7 @@ node tests/titan_navigation.mjs
 node tests/titan_runtime_boundaries.mjs
 node tests/titan_declarations.mjs
 scripts/titan-desktop-tests.sh
+scripts/best-effort-desktop-tests.sh
 python3 tests/titan_failure_test.py
 node tests/titan_memory_dependencies.mjs
 node tests/native-navigation.mjs

@@ -273,9 +273,15 @@ struct Workbench: View {
     theme.media.animates(visible: visible, reducedMotion: reducedMotion, analyzing: studio.busy)
   }
   private var isGuts: Bool { appearance == GutsTheme.name }
+  @AppStorage("partialView") private var partialView = PartialView.bestEffort
+  // Nil for a function whose body is already complete.
+  private var partialRequest: BestEffortRequest? {
+    studio.current.flatMap { $0.isPartial ? studio.bestEffortRequest(for: $0, typed: partialView == .typed) : nil }
+  }
   var body: some View {
     VStack(spacing: 0) {
       if isGuts { GutsMasthead() }
+      if studio.report?.outdated == true { OutdatedBar(studio: studio) }
       if let language = studio.report?.language {
         LanguageWorkspace(studio: studio, snapshot: language).id(studio.documentName)
       } else if let lua = studio.report?.lua {
@@ -345,9 +351,13 @@ struct Workbench: View {
                 studio.tab = "Assembly"
                 studio.go(address)
               }
+            } else if studio.tab == "Pseudocode", partialView != .blocks, let request = partialRequest {
+              PartialHeader(loader: studio.bestEffort, key: request.key, view: $partialView)
+              BestEffortPane(studio: studio, loader: studio.bestEffort, request: request, view: $partialView)
             } else {
-              if studio.tab == "Pseudocode", let function = studio.current,
-                 function.semantic?.status != "modeled", function.integerLeafLines == nil, function.stackFunctionLines == nil, function.floatingPointLines == nil, function.bufferFunctionLines == nil {
+              if studio.tab == "Pseudocode", partialRequest != nil {
+                PartialBanner(listing: nil, view: $partialView)
+              } else if studio.tab == "Pseudocode", studio.current?.isPartial == true {
                 Text("Partial analysis · block-local expressions")
                   .font(.caption).foregroundStyle(.orange).padding(.horizontal, 12)
               }

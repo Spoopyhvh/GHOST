@@ -52,7 +52,7 @@ dist/ghost-project list
 
 GhostCLI emits a JSON snapshot. Its first argument is a path or a hyphen for stdin. The optional second argument selects a format or raw instruction set. Native modes include auto, arm64, x86_64, x86, arm, thumb, riscv32 and riscv64. The third is a zero-based slice index. An optional fourth argument sets the per-traversal instruction budget from 1 to 65,536. The default remains 32,768.
 
-This release reads existing saved snapshots directly. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
+This release reads existing saved snapshots directly. If an older engine saved one, the app asks to analyze it again. `dist/ghost-project reanalyze ID` does the same from the saved bytes and keeps the ID, grants and annotations. To compute SSA for an earlier snapshot, save the same original bytes again with the same format mode and slice. The default-budget project keeps its ID, grants and annotations. To attach debug metadata, run `dist/ghost-project attach-debug ID /path/to/Program.dSYM` locally. Ghost checks the UUID and selected architecture before committing any declarations or source mappings. Use the content ID printed by the local project manager in subsequent MCP calls.
 
 ## Bytecode, mapped images, and proof inspection
 

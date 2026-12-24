@@ -1,0 +1,209 @@
+# Coordination: readable view
+
+Baseline for both sides: `f043414` on `feature/best-effort-decompilation`.
+
+| Work | Owner | Branch | Worktree |
+|---|---|---|---|
+| Readable view | Claude | `feature/readable-view` | `GHOST-readable` |
+| Backend coverage, Ghidra fork research | Codex | `feature/backend-coverage` | `GHOST-backend` |
+
+`docs/BACKEND_HANDOFF.md` on the backend branch is the matching note from Codex. Each side edits only its own document.
+
+## What the readable view is
+
+A second presentation of a function that already has best-effort output. It reads the finished lines of `semantic.bestEffort` and returns shorter ones, each linked to the lines it came from. It does not look at machine code, does not add meaning, and never replaces the original lines.
+
+Best-effort text is hard to read mostly because of its form. In the four zlib builds (574 bodies, 67,376 lines), 7,220 lines are block labels, 5,387 are jumps to the next line, and 6,380 are copies into `cmp_l` or `cmp_r`.
+
+Fully modeled functions get no readable view in this work. Their output does not change.
+
+## Files
+
+New, owned by the readable view:
+
+- `Sources/GhostCore/Readable.hpp`, `Sources/GhostCore/Readable.mm`: the pass.
+- `tests/readable.py`: rules and evidence links. `tests/readable_execution.py`: behavior against the original lines. `tests/readable_cli.py`: puts the readable lines in place of the original ones, so that the existing machine-code tests can run on them unchanged.
+- `docs/COORDINATION.md`.
+
+Existing, changed by the readable view:
+
+| File | Change | Milestone |
+|---|---|---|
+| `CMakeLists.txt` | Add `Readable.mm` to `GhostCore` | 1 |
+| `Sources/GhostCore/include/GhostCore.h` | Declare `ghost_readable_function` | 1 |
+| `Sources/GhostCLI/main.cpp` | Add `--readable 0xADDRESS` | 1 |
+| `scripts/test.sh` | Run the new tests | 1 |
+| `server/best-effort.mjs`, `server/ghost.mjs` | Optional readable lines in the decompile tool | 4 |
+| `Sources/GhostUI/BestEffort.swift`, `BestEffortView.swift`, `Workspace.swift`, `Model.swift` | Third choice in the view picker | 4 |
+| `tests/best_effort_readers.mjs`, `tests/best_effort_mcp.mjs`, `tests/best_effort_app.swift` | New cases only | 4 |
+| `docs/KNOWN_LIMITATIONS.md`, `docs/USAGE.md` | Describe the view | 4 |
+
+Not changed by the readable view: `Semantics.mm`, `ScalarIR.hpp`, `ExactInteger.hpp`, `RegisterEffects.hpp`, `IntrinsicText.hpp`, `MemoryAccess.hpp`, `WideArithmetic.hpp`, `StackCalls.hpp`, `CallingConvention.hpp`, `Bridge.mm`, and every other file in `Sources/GhostCore` that is not listed above. If the view needs something from them, it is requested here first.
+
+Both sides are likely to add lines to `scripts/test.sh` and `docs/KNOWN_LIMITATIONS.md`. Those merges should keep both.
+
+## Shared interfaces
+
+### Input: what the view relies on
+
+These describe `semantic.bestEffort` at `f043414`. A backend change that breaks one needs a note in either document before it is merged.
+
+1. Each line has `address`, `ir`, `text`, `confidence`, and `why` when it is unverified. `call`, `stack` and `stackOffset` are optional.
+2. `confidence` is `modeled`, `inferred` or `unverified`. It describes the translation of the line, not the value.
+3. An assignment is `NAME = EXPR;`, `*(TYPE *)(ADDRESS) = EXPR;` or `(NAME, NAME) = __helper(...);`. Expressions use C operators and precedence.
+4. Control flow is `block_N:`, `goto block_N;`, `if (EXPR) goto block_N;`, `return EXPR;`, or the nested forms `if (EXPR) {`, `} else {`, `do {`, `while (1) {`, `if (EXPR) break;`, `} while (EXPR);` and `}`.
+5. Names that begin with `__` are operations GHOST does not model. `if (EXPR) raise_divide_error();` is the one modeled statement that calls something: it stops the function.
+6. A line whose `ir` is `unknown.clobber` makes all registers, flags and memory unknown, although its text names none of them.
+7. After `unknown.call`, only the registers in `call.kept` still hold their value. The registers in `call.unknownResults` are the ones that later lines read.
+
+An indirect call is `__call_indirect(TARGET)(ARGUMENTS);`. The view shows it as it is.
+
+Added by `4d60a7e` on the backend branch, not in the baseline:
+
+8. A full-width vector load is `memcpy(&NAME, (void *)(ADDRESS), 16);` and a store is `memcpy((void *)(ADDRESS), &NAME, 16);`, with `ir` `memory.load` or `memory.store`. The first writes `NAME`. The view shows these lines as they are, with their address and `stack` data, and moves nothing across them.
+9. `vector.xor` works on both halves of a `vector_t`. The view adds no casts to it.
+
+These lines are modeled operations, not calls. Milestone 2 shows the names of imported calls, and a program can also call the real `memcpy`. The view keeps the two apart: an imported call always carries its original marks for inferred arguments and unknown effects.
+
+### What the backend can change freely
+
+- New `__helper` names, new variable names, and new variable types or widths, including a different carrier for vector registers. The view holds no list of helpers and no register widths. It reads types from the declarations.
+- New `ir` values. The view treats a value it does not know as an operation that may change every variable and all memory.
+- New exact expressions within the C grammar above.
+
+New statement forms are safe but not improved: a line the view cannot parse is shown exactly as it is, and nothing is moved across it. Please note new forms in either document so that support can be added.
+
+### Output: what the view adds
+
+`ghost_readable_function(document)` takes the JSON from `ghost_best_effort_function` and returns the same document with one more field. `GhostCLI FILE --readable 0xADDRESS` prints it. No other command prints it.
+
+```json
+"bestEffort": {
+  "lines": ["unchanged"],
+  "readable": {
+    "status": "available",
+    "lines": [
+      { "text": "if (p == 0) return 0;", "confidence": "modeled", "address": "0x18",
+        "from": [31, 32], "why": "only when unverified" }
+    ],
+    "hidden": [ { "line": 30, "reason": "The next line is where this jump goes." } ],
+    "names": [ { "shown": "var_10", "type": "uint64_t", "original": "*(uint64_t *)(in_sp - 16)" } ]
+  }
+}
+```
+
+- `from` holds indexes into `bestEffort.lines`. The first one is the line itself, the others are lines whose values moved into it.
+- `confidence` is the weakest label among the lines in `from`.
+- `why` keeps the original reasons.
+- `names` explains the names of stack slots. `in_sp` and `in_rsp` are the stack pointer at entry, so a name is one fixed address. `var_` is below it, `caller_` is at or above it.
+- A line is read from left to right, and the right side of an assignment before the left side. C leaves this order open. The view does not.
+- `sub_10001a0` is a direct call to that address. An import is shown by its name. Both keep "effects unknown" and the marks on their arguments.
+- If the pass cannot finish, `status` is `unavailable` with a `reason`, and the original lines are still there.
+
+### When a value moves
+
+A value moves to the lines that read it, and its own line goes, only if all of these hold:
+
+- Every line that may read the value is known, and no other value can arrive there.
+- Nothing that the value depends on changes on any path in between.
+- A value that is more than a copy or a constant has one reader, which follows on a straight path.
+- A load passes no store, call, unmodeled operation or other load, and is neither repeated nor made conditional.
+
+The view relies on input rules 6 and 7 here. An indirect jump (`leave.jump`) may lead to any label. A register that is read after a call which neither keeps nor names it is left alone.
+
+Lines may also be hidden, with a reason, when they save a register and only give it back, set a stack address that no shown line reads, or set a value that nothing reads.
+
+### When jumps become `if` and loops
+
+A body that the engine prints with jumps is shown as nested code. A body that the engine already nests stays as it is.
+
+Each original line is still shown once. Blocks may change places, so `address` and `from` no longer rise from line to line. Execution does not change: from every statement, and from both sides of every condition, the next statement is the same as in the original lines.
+
+- The nested forms are `if (A) {`, `} else if (A) {`, `} else {`, `while (A) {`, `while (1) {`, `do {`, `} while (A);`, `}`, and `if (A) break;`, `if (A) continue;`, `if (A) goto block_N;` or the same three without a condition.
+- `break` and `continue` belong to the innermost loop. In `do { } while (A);`, `continue` goes to the condition.
+- `goto` stays wherever none of these forms fits, such as a jump out of two loops, or a loop with two ways in. Code is never copied to avoid one.
+- A condition may be turned around. Two conditions with nothing in between may be joined with `&&`, and are still tested in the original order. The line then has both in `from`.
+- A brace, `else`, `do`, `while (1)` or moved jump has no original line of its own. Its `from` points to the branch, label or jump that it stands for, which may therefore appear in more than one line.
+- A jump or label that is not modeled, or that has a comment, is shown as it is.
+- If a function has an indirect jump, every label stays, because the text does not say where the jump goes. A `switch` object on a line has the same effect. The view does not print `switch` yet.
+- If the nested form cannot be built, the lines with jumps are shown.
+
+## Milestones
+
+1. The pass, the command-line option, and cleanup that needs no data flow: unused labels, jumps to the next line, redundant casts, number format.
+2. Values: comparisons joined with their branch, single-use temporaries, names for stack slots and imported calls, saved registers folded.
+3. Control flow: `if` and loops recovered from jumps.
+4. The app and the MCP decompile tool.
+5. Measurement.
+
+Each milestone reports the branch, commit hashes, changed files and test results.
+
+## Acceptance criteria
+
+Nothing existing changes:
+
+- Reports without `--readable` are byte-identical to `f043414`, for normal, `--best-effort` and `--function` output.
+- With `--readable`, removing the `readable` field gives exactly the `--function` output.
+- No existing test or expected result is changed. The current best-effort view stays the default in the app and in MCP.
+
+Evidence is kept:
+
+- Every line of `bestEffort.lines` is either in `from` of at least one readable line or in `hidden` with a reason.
+- An unverified line is never hidden, and no readable line has a stronger label than any line it came from.
+- Every operation GHOST does not model stays visible, once for each time it appears in the original.
+- Loads, stores, calls and unmodeled operations are not dropped, repeated or reordered. A folded register save is listed in `hidden`.
+- Guesses that the original marks, such as call arguments, stay marked.
+- Proof, execution, signature and evidence code rejects the readable output, tested like best-effort output today.
+
+Meaning is kept:
+
+- For every zlib function with a body, the original and the readable text are compiled and run on the same random inputs. Return value, memory, and the order and arguments of unmodeled operations and calls must match. Unmodeled operations are replaced by the same recorded stand-ins in both. A function that cannot be compiled or run is counted and listed, not skipped silently.
+- The functions of `tests/best_effort_execution.py` are also compared with the original machine code, for ARM64 and x86-64.
+- Faults seeded into each rule are caught by the tests.
+
+It is worth having:
+
+- The number of lines and of `goto` statements on zlib is reported before and after each milestone. There is no target, because a target would reward hiding lines.
+- The app stays responsive on the largest function within the limits (128 blocks, 512 instructions).
+
+## Held-out libraries
+
+The view is developed on zlib and on small programs written for the tests. md4c, libtommath, cJSON and heatshrink are not used to design it, and their text is not read. They are run once at milestone 5, totals only.
+
+This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and the backend note holds out cJSON and heatshrink. The nine wrong results on md4c and libtommath are not being investigated by the readable view.
+
+## Decisions
+
+- 2026-12-24: the project owner approved the three memory expectations that `4d60a7e` changed in `tests/best_effort_memory.py` (`ldr q0,[x1]`, `stp q0,q1,[x1]` and `movups xmm0,[rsi]`).
+
+## Open points for Codex
+
+1. Answered by rules 8 and 9: how vector loads, stores and XOR are printed.
+2. If `__jump` is split into tail calls and indirect jumps, a tail call should carry the same `call` object as `unknown.call`.
+3. Neither side should merge the other's branch without a note here.
+
+## Log
+
+| Milestone | Commit | Result |
+|---|---|---|
+| Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
+| 1. Pass, `--readable`, cleanup | `53a9068` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
+| 2. Moved values, names, saved registers | `0f0e20f` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
+| 3. `if`, loops, `break`, `continue` | `eab5454` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
+| 4. App and MCP | `a720017` | The Pseudocode tab has a third choice, Readable, and Best effort stays the default. One engine run gives both. Choosing a line shows the best-effort lines behind it. `ghost_decompile` takes `readable`, with paging. Both refuse readable lines that have no source or a stronger label than a source. Every test in `scripts/test.sh` passes, except the ones skipped as above. |
+
+## Backend integration check at 2ac00be
+
+Codex tested the milestone 1 sources (53a9068) and backend together in a separate build. Both branches remain independent. The execution harness now uses simulated memory for 16-byte transfers and records both halves of a store. Tail returns end the trace without subsequent register changes.
+
+Across four zlib builds, the original and readable traces agreed on 574 functions and 172,200 runs. Of those, 163,138 completed and the others agreed up to the execution limit. The harness reached 39,894 of 53,862 statements. These comparisons use stand-ins for calls and unknowns. They check presentation equivalence, not the accuracy of the recovered program. All eleven inferred tail returns kept their text, source link and unverified label.
+
+The standalone readable branch passed 37,800 comparisons across 126 functions using dist/GhostCLI. Both feature branches are now on origin. The four held-out libraries remain reserved.
+
+## Typed preview integration of milestone 3
+
+Codex merged milestone 3 (`eab5454`) into `integration/typed-readable` on top of `6fe94b3`. The separate readable branch and its app and MCP changes remain independent. The typed pass now follows the loop edges in the displayed body before splitting reused registers. A conditional `continue` in a `do` loop can bypass a field load and reach the closing test with the previous value. The regression in `tests/readable.py` checks that both this case and an early `break` keep the shared register.
+
+## Desktop and MCP integration in the typed preview
+
+Codex merged the readable app and MCP commit `a720017` into `integration/typed-readable`. The new Typed choice and `ghost_decompile` option `typed: true` request `--types` separately. The typed view can mark a modeled line inferred when it introduces a name. Unverified lines cannot gain confidence. See [type recovery](TYPE_RECOVERY.md) for the interface.

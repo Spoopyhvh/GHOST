@@ -1,3 +1,4 @@
+import { requireSameEngine } from "../engine-revision.mjs";
 import {partialResult,recoveredLines} from "../partial-result.mjs";
 import {fileURLToPath as pathFromURL} from "node:url";
 import {scalarFieldAccess} from "../../Sources/GhostIntelligence/layout.mjs";
@@ -798,6 +799,7 @@ function setDiff(left, right) {
 async function compare(ctx, a) {
   const other = a.other ?? a.project;
   const left = ctx.report(a.project), right = ctx.report(other);
+  requireSameEngine([{ id: a.project, report: left }, { id: other, report: right }]);
   const legend = new Legend();
   const base = { format: "ghost-compact/1", tool: "compare", rev: ctx.rev(a.project), ...(other !== a.project ? { otherRev: ctx.rev(other) } : {}) };
   if (!a.address) {

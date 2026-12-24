@@ -92,6 +92,7 @@ void pe(Image &m) {
         sym = d.name(2, d.data.size() - 2);
         nameVA = m.base + val + 2;
       }
+      m.importSlots[m.base + iat + off] = m.libraries.back() + "!" + sym;
       m.symbols.push_back({m.libraries.back() + "!" + sym, "import", 0, Symbol::Code::excluded, nameVA});
     }
   }
@@ -115,6 +116,21 @@ void pe(Image &m) {
       }
     }
   }
+  // The x64 exception directory lists every function that uses the stack.
+  if (machine == 0x8664)
+    try {
+      auto table = directory(3);
+      for (U pos = 0; pos + 12 <= table.data.size() && m.unwind.size() < 100000; pos += 12) {
+        const U start = table.num(pos, 4), end = table.num(pos + 4, 4), info = table.num(pos + 8, 4);
+        if (!start || end <= start) break;
+        UnwindRange range{m.base + start, m.base + end, "PE exception directory"};
+        // A chained record continues another function.
+        range.functionStart = !(info & 1) && !((region(info).num(0, 1) >> 3) & 4);
+        m.unwind.push_back(std::move(range));
+      }
+    } catch (const std::exception &) {
+      m.unwind.clear();
+    }
   auto fixups = directory(5);
   for (U pos = 0; pos < fixups.data.size();) {
     U page = fixups.num(pos, 4), size = fixups.num(pos + 4, 4);

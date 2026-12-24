@@ -19,6 +19,7 @@ import { join, basename } from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { boundaryRevision, outdated } from "./engine-revision.mjs";
 import { fileURLToPath } from "node:url";
 
 import { isMainThread } from "node:worker_threads";
@@ -103,6 +104,21 @@ export function approve(
   }
   if (!/^[1-9][0-9]*$/.test(budget) || Number(budget) > 65536)
     throw Error("Invalid instruction budget");
+  return capture(bytes, basename(path), mode, slice, share, budget, process.env.GHOST_EXPECT_ID);
+}
+// Analyzes the saved bytes of a project again with the installed engine. The
+// project keeps its identity, name, annotations and sharing.
+export function reanalyze(id) {
+  const row = db.prepare("SELECT name,report,source FROM projects WHERE id=?").get(id);
+  if (!row) throw Error("Unknown project");
+  const report = JSON.parse(row.report), { info } = report;
+  if (!outdated(report)) return id;
+  const slice = info?.captureSlice ?? info?.sliceIndex, budget = info?.instructionBudget;
+  if (typeof info?.analysisMode !== "string" || slice === undefined || budget === undefined)
+    throw Error("This project does not record how it was analyzed. Open and save the original file again.");
+  return capture(Buffer.from(row.source), row.name, info.analysisMode, String(slice), false, String(budget), id);
+}
+function capture(bytes, name, mode, slice, share, budget, expected) {
   const id = createHash("sha256")
     .update(
       mode +
@@ -115,16 +131,17 @@ export function approve(
     .digest("hex");
   const sourceHash = createHash("sha256").update(bytes).digest("hex");
   const revision = "10.0-titan.2";
-  if (process.env.GHOST_EXPECT_ID && process.env.GHOST_EXPECT_ID !== id)
+  if (expected && expected !== id)
     throw Error("The file has changed. Open it again before approving.");
   const cached = db
     .prepare(
       "SELECT approved FROM projects WHERE id=? AND source_hash=? AND source=?" +
         " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.engineRevision') END=?" +
         " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.bufferFunctionRevision') END=9" +
-        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.triageRevision') END=2",
+        " AND CASE WHEN json_valid(info) THEN json_extract(info,'$.triageRevision') END=2" +
+        " AND CASE WHEN json_valid(report) THEN json_extract(report,'$.boundaryRevision') END=?",
     )
-    .get(id, sourceHash, bytes, revision);
+    .get(id, sourceHash, bytes, revision, boundaryRevision);
   if (cached) {
     if (share && !cached.approved)
       db.prepare(
@@ -157,7 +174,7 @@ export function approve(
     "INSERT INTO projects(id,name,info,report,source,approved,source_hash) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET approved=max(approved,excluded.approved),info=excluded.info,report=excluded.report,source=excluded.source,source_hash=excluded.source_hash,report_revision=projects.report_revision+1",
   ).run(
     id,
-    basename(path),
+    name,
     JSON.stringify(report.info),
     serialized,
     bytes,

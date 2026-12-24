@@ -8,7 +8,9 @@ export const proofRevision = "10.0-titan.2";
 const cli = fileURLToPath(new URL("../dist/GhostCLI", import.meta.url));
 const modes = new Set(["auto", "arm64", "x86_64", "x86", "arm", "thumb", "riscv32", "riscv64"]);
 
-export function reanalyzeCapture(db,id,report,timeout=30000) {
+// The saved bytes and engine arguments of an approved project, after checking
+// that they are the ones its identity was made from.
+export function captureInput(db,id,report) {
   const capture = db.prepare(
     "SELECT source, source_hash AS hash FROM projects WHERE approved=1 AND id=?",
   ).get(id);
@@ -26,7 +28,14 @@ export function reanalyzeCapture(db,id,report,timeout=30000) {
   const prefix = mode + "|" + sliceKey + "|" + (budget === 32768 ? "" : "budget=" + budget + "|");
   if (id !== createHash("sha256").update(prefix).update(source).digest("hex"))
     throw Error("Native proof profile does not match the saved capture identity.");
-  const check = spawnSync(cli, ["-", mode, String(slice), String(budget)], {
+  return { cli, source, args: [mode, String(slice), String(budget)] };
+}
+
+export function reanalyzeCapture(db,id,report,timeout=30000) {
+  const { source, args } = captureInput(db,id,report);
+  // Best-effort output is never evidence. Leaving it out also keeps this
+  // re-lift inside its time limit.
+  const check = spawnSync(cli, ["-", ...args, "--evidence-only"], {
     input: source, timeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024,
   });
   if (check.error || check.status !== 0)

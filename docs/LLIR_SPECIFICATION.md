@@ -7,3 +7,51 @@ GhostCore validates sorted unique block starts with decoded instructions, nonemp
 Logical shifts act on an unsigned operand of the operation width before arithmetic. ARM extended-register arithmetic truncates to 32 bits, applies signed or unsigned extension, then shifts. Byte/word MOVZX reads the encoded source lane before zero extension. Detailed effects for supported condition producers name comparison values; the format does not represent every architectural flag at every point. Refer to the function's scope for its return projection. Floating-point state, most SIMD effects, general memory, fault delivery and unconstrained calls remain open.
 
 [Decoder and effects](../Sources/GhostCore/ScalarIR.hpp) · [Byte validation and dataflow](../Sources/GhostCore/Semantics.mm)
+
+## Best-effort bodies
+
+A function that is not fully modeled can have a best-effort body. A normal report leaves it out. `GhostCLI --best-effort` adds it to every such function as `semantic.bestEffort`, and `GhostCLI --function 0xADDRESS` returns the same body for one function. The desktop app and `ghost_decompile` use the second form. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
+
+Every line has a `confidence`:
+
+| Label | Meaning |
+| --- | --- |
+| `modeled` | The line is an exact translation of the instruction, and so is everything it uses. |
+| `inferred` | The same, provided that calls follow the platform convention or that a named import does not return. |
+| `unverified` | The line, or something it uses, comes from an operation or a call that GHOST does not model. |
+
+An `unverified` line also has `why`, one sentence that names its own operation or the nearest unknown value it depends on. Other lines never have it.
+
+**The label describes the translation, not the value.** This definition changed. Before memory was modeled, a load was always `unverified` because its value was not known, and so was everything computed from it. An ordinary load is now `modeled` when its address is. The loaded value counts like a function input. A value that is known to come from an unmodeled operation or a call stays `unverified` when it is loaded back.
+
+Ordinary loads and stores print as C accesses with their exact width and extension, such as `x0 = (uint32_t)*(int8_t *)(x1 - 1);`. Atomic, exclusive, acquire/release, segment-relative, 32-bit addressed, vector and floating-point accesses stay intrinsics, whose names begin with `__`. An x86 operation with a memory operand prints as separate steps through the variable `mem`.
+
+Integer multiplication and division print as exact C. A high half uses `uint128_t` or `int128_t`. ARM64 division by zero gives 0. x86-64 division raises an error when the divisor is zero or the quotient does not fit, which prints as `raise_divide_error()` before the division. Flags that the architecture leaves undefined are unknown.
+
+A condition prints as a comparison of `cmp_l` and `cmp_r` when one kind of comparison reaches it on every path. Otherwise it tests bits of `flags`, if every instruction that reaches it sets those bits exactly. `flags` then holds only the flags that some line reads, the others are 0: on ARM64 N, Z, C and V in bits 3 to 0, on x86-64 CF, ZF, SF and OF in bits 0, 6, 7 and 11. In all other cases the condition is `__cond_...(flags)` and unverified. An 8- or 16-bit x86-64 register write prints with the bits of the register that it keeps.
+
+A call lists its arguments with the evidence for each, `likely` or `possible`. A register counts when it was set for the call, or when it still holds an entry value that the function uses itself. An argument on the stack prints as the slot it is read from, such as `*(uint64_t *)(rsp + 8) /* likely, on the stack */`. It counts when a store to that slot reaches the call and the function never loads the slot. On Apple ARM64 variable arguments use the stack before the registers are full. Elsewhere all argument registers must be set first. The line ends with `stack arguments may be missing` when a later slot could hold one or the stack pointer is not known. The same facts are in `call.stackArguments` and `call.stackArgumentsMayBeMissing`.
+
+A load from the frame can say more: `/* value stored at 0x1008 */`, with the same facts in `stack`. GHOST makes this claim only under these rules:
+
+1. The offset from the entry stack pointer and the width match one earlier store, on every path, and nothing in between can have changed any of its bytes.
+2. A store through an unknown pointer changes every slot once the address of any slot has escaped, because the size of the escaped object is not known. If the pointer could come from the stack, it changes all slots.
+3. An address escapes when it is stored, is in a register other than the stack and frame pointer at a call, is used by an unmodeled operation, or merges with an unknown value.
+4. After a call the claim is `inferred`. Memory below the stack pointer, possible stack arguments and the 32-byte Microsoft x64 shadow space are unknown.
+5. A slot that holds the entry value of a saved register is not part of a program object, so another slot's escaped address does not reach it. This is `inferred`. It does not apply if the address of that slot itself escapes.
+
+Globals and memory of the caller are always read anew.
+
+### Full vector transfers in best-effort output
+
+The C representation of vector_t is an unsigned 128-bit integer. Legacy register MOVAPS and MOVUPS copy all 128 bits. Register XORPS uses bitwise XOR across both halves, and self-XOR and ARM64 MOVI with a zero byte in all 16 lanes clear the register. Full ARM64 Q transfers and legacy MOVUPS and MOVAPS memory transfers use memcpy for 16 bytes per register. As with scalar memory accesses, this describes successful accesses only. MOVAPS requires a 16-byte aligned address and the text does not simulate alignment faults. Partial vector writes and wider registers retain their existing fallback behavior.
+
+Legacy MOVDQA, MOVDQU, MOVAPD and MOVUPD use the same full-width transfer rules. MOVDQA and MOVAPD require 16-byte alignment for memory operands. Register PXOR, XORPD and ARM64 EOR on 16 byte lanes use the same bitwise XOR rule, including clearing the destination when both sources are identical.
+
+### Best-effort transfers
+
+A direct Mach-O branch between linker-recorded function starts can be an inferred tail call when the entry block only prepares integer argument registers and optionally saves and restores the x86-64 frame pointer. The line remains unverified. Its call object adds tail and target. The return expression assumes an integer result. Unchanged integer arguments are possible forwards. Stack and vector arguments may be missing.
+
+Indirect dispatch lines retain the unknown jump. When the control-flow pass recovered a table, the line's switch object repeats its selector, default target and case mapping. Null targets are unresolved. A table does not establish that all possible destinations are known.
+
+A linked Mach-O import stub can also identify a direct tail destination. The call metadata includes the loader's import name. Imports inferred never to return have no return expression. Other wrappers still assume an integer result, which does not establish the imported function's source signature. Register-only ARM64 MUL and two-operand x86-64 IMUL are accepted when every operand is an integer argument register. An implicit product, saved-register write or unresolved relocation does not qualify.

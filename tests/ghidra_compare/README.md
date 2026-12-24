@@ -1,0 +1,54 @@
+# GHOST against Ghidra
+
+`compare.py` builds zlib 1.3.1, cJSON 1.7.19 and heatshrink 0.4.1 for ARM64 and x86-64 at `-O0` and `-O2`, strips them, and gives the same files to both tools. GHOST was developed against zlib. It was not tuned on the other two.
+
+- [RESULTS.md](RESULTS.md): the tables
+- [RESULTS.json](RESULTS.json): every function, without its text, and the versions
+- [FIVE.md](FIVE.md): five functions side by side
+
+RESULTS and FIVE describe GHOST before its integer operations were modeled. Later runs of the same comparison are kept apart:
+
+| | tested | GHOST matches | Ghidra matches | both compile | GHOST wrong | Ghidra wrong |
+|---|---:|---:|---:|---:|---:|---:|
+| Three libraries, before | 989 | 464 | 831 | 471 | 9 (1.9%) | 42 (8.9%) |
+| [ffce79b](after-ffce79b/RESULTS.md) | 989 | 716 | 832 | 714 | 0 (0.0%) | 59 (8.3%) |
+| [64a12e8](after-64a12e8/RESULTS.md) | 989 | 749 | 832 | 747 | 0 (0.0%) | 67 (9.0%) |
+| Two held-out libraries, before | 887 | 369 | 558 | 382 | 19 (5.0%) | 73 (19.1%) |
+| [ffce79b](after-ffce79b/HELD_OUT.md) | 887 | 631 | 558 | 627 | 10 (1.6%) | 155 (24.7%) |
+| [64a12e8](after-64a12e8/HELD_OUT.md) | 887 | 656 | 558 | 651 | 9 (1.4%) | 163 (25.0%) |
+
+The number of functions that both tools compile grows with GHOST, so the rates of different rows are not over the same functions. The held-out libraries are md4c 0.5.2 and libtommath 1.3.0, chosen before the integer work. Only their totals were ever looked at. Wrong results there have not been explained.
+
+## Settings
+
+Both tools run with default settings. Ghidra runs headless with its default analyzers and its default decompiler timeout; `GhostExport.java` only writes down what the decompiler returns. GHOST runs with `--best-effort`, which is the output the app shows for functions that are not fully modeled. Nothing is given to either tool except the stripped program.
+
+## How a function is tested
+
+The program is patched so that one function jumps to the recovered one, compiled on its own at `-O1`. The library's workload then runs, and its whole output must equal the original's. Before that, the function is replaced by one that returns a constant. If the workload does not notice, the function is not counted.
+
+A match means that the workload saw no difference. It is not a proof of equality.
+
+## Fixing
+
+No recovered function is edited by hand. Each tool gets fixed rewriting rules for its own notation:
+
+| | GHOST | Ghidra |
+|---|---|---|
+| Calls to a known address | address from the line's comment | address from the function's name |
+| Data | already printed as addresses | names bound to addresses, with Ghidra's types |
+| Types | fixed-width types, 128-bit integers | Ghidra's type names; a 16-byte array that holds a register becomes an integer |
+| Documented helpers | `raise_divide_error` | `CONCAT`, `SUB`, `ZEXT`, `SEXT`, carry and borrow tests, partial variables |
+| Register state at entry | a private stack, with the caller's stack arguments copied above it | not needed |
+| Attempts | one | two: calls with Ghidra's own prototypes, then without them |
+
+An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. That covers GHOST's names that begin with `__`, and Ghidra's processor operations such as `NEON_uqsub`.
+
+## What to keep in mind
+
+- The two outputs aim at different things. GHOST prints one line for each effect of an instruction and marks what it does not know. Ghidra prints simplified C, and does not mark a guessed call or type.
+- Nearly half of Ghidra's wrong results (66 of 145) call a library function with the wrong number of arguments. On ARM64 there is often one too many: `x8` is passed as a first argument that does not exist. Others leave out arguments that are still in their registers from the entry. Some of the rest print a structure on the stack as separate variables. Its optional Decompiler Parameter ID analyzer may help with the calls. That was not tested.
+- Six of Ghidra's failures return a narrower type than the source, and the caller reads the full register. GHOST cannot fail that way, since it returns a whole register everywhere.
+- GHOST has no types. Its arguments and results all count as 64-bit unsigned integers, so `kind and width` only counts the places where that is right.
+- GHOST's 9 failures at run time are all in functions with calls. In 6 of them the output says that a call may have further arguments. In the other 3 (`deflateInit_` for x86-64 at both levels, and `cJSON_Version` for x86-64 at `-O2`) arguments passed on the stack are missing from the call, and the output does not say so.
+- The library functions are called from a workload written for this comparison. Three libraries say little about other kinds of programs.

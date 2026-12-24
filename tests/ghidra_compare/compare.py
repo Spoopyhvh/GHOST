@@ -1,0 +1,604 @@
+"""GHOST against Ghidra on the same stripped programs.
+
+    python3 tests/ghidra_compare/compare.py TOOLS OUT.json [--sources DIR] [--held-out]
+
+TOOLS is a folder with an unpacked Ghidra release (app/ghidra_*), a JDK
+(jdk/*/Contents/Home) and room for the library sources. Both tools run with
+default settings. Everything after their output is the same code for both,
+except the name fixes in Ghost.source and Ghidra.source, listed in README.md.
+"""
+import collections
+import concurrent.futures as futures
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+CLI = Path(os.environ.get("GHOST_TEST_CLI", ROOT / "dist/GhostCLI"))
+SOURCES = {
+    "zlib": ("https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+             "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23", "1.3.1",
+             "adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil".split(),
+             ["-DHAVE_UNISTD_H", "-DSTDC"]),
+    "cjson": ("https://codeload.github.com/DaveGamble/cJSON/tar.gz/c859b25da02955fef659d658b8f324b5cde87be3",
+              "880a86445ad5cf38f877bac31198268d8fac5d2ce996ebf55d3066a4109ddd8d", "1.7.19", ["cJSON"], ["-DCJSON_HIDE_SYMBOLS"]),
+    "heatshrink": ("https://codeload.github.com/atomicobject/heatshrink/tar.gz/b9ac05e912e1184b55c5d815b280486de10f331f",
+                   "f44fe0e842e7c557a745a57449ebab413d62616e62d27f85c9c26e25e5f7a893", "0.4.1", ["heatshrink_encoder", "heatshrink_decoder"], []),
+}
+# Chosen before GHOST's integer work and never looked at one by one. Only the
+# totals of these are kept.
+HELD_OUT = {
+    "md4c": ("https://codeload.github.com/mity/md4c/tar.gz/refs/tags/release-0.5.2",
+             "55d0111d48fb11883aaee91465e642b8b640775a4d6993c2d0e7a8092758ef21", "0.5.2", ["src/md4c", "src/md4c-html", "src/entity"], []),
+    "tommath": ("https://codeload.github.com/libtom/libtommath/tar.gz/refs/tags/v1.3.0",
+                "6d099e93ff00fa9b18346f4bcd97dcc48c3e91286f7e16c4ac5515a7171c3149", "1.3.0", ["bn_[!d]*"], ["-Wl,-undefined,dynamic_lookup"]),
+}
+if "--held-out" in sys.argv:
+    SOURCES = HELD_OUT
+    # libtommath names random sources of other systems in code that never runs.
+ARCHES, LEVELS = ("arm64", "x86_64"), ("O0", "O2")
+CARRIERS = {"arm64": ["x%d" % n for n in range(8)], "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]}
+QUIET = ["-std=gnu17", "-fno-strict-aliasing", "-fwrapv", "-w", "-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-return-type",
+         "-Wno-incompatible-function-pointer-types", "-Werror=implicit-function-declaration", "-Wno-return-mismatch"]
+LIMIT = 10
+
+
+def run(*args, timeout=120, **more):
+    return subprocess.run([str(a) for a in args], capture_output=True, text=True, errors="replace", timeout=timeout, **more)
+
+
+def need(done):
+    assert done.returncode == 0, (done.args, done.stderr[-3000:])
+    return done.stdout
+
+
+# --- Programs ---------------------------------------------------------------
+def fetch(folder):
+    for name, (url, digest, *_) in SOURCES.items():
+        archive, tree = folder / f"{name}.tgz", folder / name
+        if not archive.exists():
+            archive.write_bytes(urllib.request.urlopen(url).read())
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest, archive
+        if not tree.exists():
+            tree.mkdir()
+            need(run("tar", "xzf", archive, "-C", tree, "--strip-components", "1"))
+
+
+def build(work, sources, lib, arch, level):
+    """The program with symbols, and two stripped copies of it."""
+    _, _, _, files, defines = SOURCES[lib]
+    p = work / f"{lib}-{arch}-{level}"
+    p.mkdir()
+    files = [str(f.relative_to(sources / lib))[:-2] for pattern in files for f in sorted((sources / lib).glob(pattern + ".c"))]
+    unit = {f: p / (Path(f).name + ".o") for f in files}
+    cc = ["clang", "-arch", arch]
+    for f in files:
+        need(run(*cc, "-" + level, "-g", "-fvisibility=hidden", *defines, "-c", sources / lib / (f + ".c"), "-o", unit[f]))
+    need(run(*cc, "-" + level, "-c", HERE / "main.c", "-o", p / "main.o"))
+    objects = [p / "main.o"] + list(unit.values())
+    for name, more in (("full", []), ("bare-full", ["-Wl,-no_function_starts"])):
+        need(run(*cc, *objects, *defines, *more, "-o", p / name))
+    need(run("dsymutil", p / "full", "-o", p / "full.dSYM"))
+    for full, stripped in (("full", "program"), ("bare-full", "bare")):
+        shutil.copy(p / full, p / stripped)
+        need(run("strip", p / stripped))
+    left = [l for l in need(run("nm", p / "program")).splitlines() if " T " in l or " t " in l]
+    assert all("__mh_execute_header" in l for l in left), left[:3]
+    # The harness, with a jump to each library function the workload names.
+    symbols = truth_symbols(p)
+    workload, shims = p / "workload.o", []
+    need(run(*cc, "-O1", *defines, *QUIET[3:], "-I", sources / lib, "-c", HERE / f"{lib}_workload.c", "-o", workload))
+    for line in need(run("nm", "-u", workload)).split():
+        if line in symbols:
+            a = symbols[line]
+            jump = (f" movz x16,#{a & 0xffff}\n movk x16,#{a >> 16 & 0xffff},lsl #16\n movk x16,#{a >> 32 & 0xffff},lsl #32\n br x16"
+                    if arch == "arm64" else f" movabsq ${a},%r11\n jmpq *%r11")
+            shims.append(f".globl {line}\n{line}:\n{jump}\n")
+    (p / "shims.s").write_text(".text\n.p2align 2\n" + "".join(shims))
+    need(run(*cc, "-dynamiclib", workload, p / "shims.s", "-o", p / "harness.dylib"))
+    # Every test copy uses a jump at one entry to the slot in the data segment.
+    return p
+
+
+def truth_symbols(p):
+    return {n: int(a, 16) for a, _, n in (l.split() for l in need(run("nm", p / "full")).splitlines() if not l.startswith(" "))}
+
+
+def code_starts(program):
+    """Function starts in the code section, from the symbol table."""
+    text = need(run("otool", "-l", program))
+    m = re.search(r"sectname __text\n\s+segname __TEXT\n\s+addr (\w+)\n\s+size (\w+)\n\s+offset (\d+)", text)
+    low, size, offset = int(m[1], 16), int(m[2], 16), int(m[3])
+    starts = {}
+    for l in need(run("nm", program)).splitlines():
+        part = l.split()
+        if len(part) == 3 and part[1] in "tT" and low <= int(part[0], 16) < low + size:
+            starts.setdefault(int(part[0], 16), part[2].lstrip("_"))
+    return low, size, offset, starts
+
+
+def truth(p):
+    """Starts from the symbol table, prototypes from the debug information."""
+    low, size, offset, starts = code_starts(p / "full")
+    entries, stack = {}, []
+    for block in re.split(r"\n\n+", need(run("dwarfdump", "--debug-info", p / "full.dSYM"))):
+        m = re.match(r"(0x\w+):( +)(DW_TAG_\w+|NULL)(.*)", block, re.S)
+        if not m:
+            continue
+        depth = len(m[2])
+        del stack[max(0, (depth - 3) // 2):]
+        attributes = {}
+        for a in re.finditer(r"DW_AT_(\w+)\s+\((.*?)\)\n?(?=\s*DW_AT|\s*$)", m[4], re.S):
+            attributes[a[1]] = a[2]
+        entry = {"tag": m[3][7:], "at": attributes, "in": stack[-1] if stack else None, "kids": []}
+        if stack:
+            stack[-1]["kids"].append(entry)
+        entries[int(m[1], 16)] = entry
+        stack.append(entry)
+
+    def kind(ref):
+        """(kind, bytes) of a type, with typedefs and qualifiers removed."""
+        if ref is None:
+            return ["void", 0]
+        e = entries.get(int(ref.split()[0], 16))
+        if e is None:
+            return ["unknown", 0]
+        t = e["tag"]
+        if t in ("typedef", "const_type", "volatile_type", "restrict_type", "atomic_type"):
+            return kind(e["at"].get("type"))
+        if t == "pointer_type":
+            return ["pointer", 8]
+        size = int(e["at"].get("byte_size", "0"), 0)
+        if t == "enumeration_type":
+            return ["int" if "signed" in str(kind(e["at"].get("type"))) else "uint", size]
+        if t == "base_type":
+            code = e["at"].get("encoding", "")
+            return ["float" if "float" in code else "uint" if "unsigned" in code or "boolean" in code else "int", size]
+        return ["struct", size]
+
+    functions = {}
+    for e in entries.values():
+        if e["tag"] != "subprogram" or "low_pc" not in e["at"]:
+            continue
+        a, origin = int(e["at"]["low_pc"], 16), e
+        kids = e["kids"]
+        if "abstract_origin" in e["at"]:
+            origin = entries[int(e["at"]["abstract_origin"].split()[0], 16)]
+            kids = origin["kids"]
+        params = [kind(k["at"].get("type")) for k in kids if k["tag"] == "formal_parameter"]
+        functions[a] = {"name": origin["at"].get("name", "?").strip('"'), "size": int(e["at"]["high_pc"], 16) - a,
+                        "params": params, "returns": kind(origin["at"].get("type")),
+                        "varargs": any(k["tag"] == "unspecified_parameters" for k in kids),
+                        # The compiler says that this one no longer follows the platform convention.
+                        "custom": "DW_CC_nocall" in e["at"].get("calling_convention", "")}
+    return {"text": [low, size, offset], "starts": starts, "functions": functions}
+
+
+# --- The two tools ----------------------------------------------------------
+def cached(tools, program, kind, version, work):
+    """A tool's answer for one program, kept so that only counting is repeated."""
+    key = hashlib.sha256(program.read_bytes() + version).hexdigest()
+    store = tools / "answers" / f"{kind}-{key}.json"
+    if not store.exists():
+        store.parent.mkdir(exist_ok=True)
+        began = time.time()
+        report = work()
+        store.write_text(json.dumps({"seconds": time.time() - began, "report": report}))
+    answer = json.loads(store.read_text())
+    return answer["seconds"], answer["report"]
+
+
+class Ghost:
+    name = "GHOST"
+    registers = re.compile(r"\b(?:in_)?(?:[xwvdsqbh]\d+|sp|flags|cmp_[lr]|r[a-ds][xpi]|r[sd]i|r\d+|e[a-ds][xpi]|e[sd]i|xmm\d+)\b")
+
+    def __init__(self, program, arch, tools):
+        self.arch = arch
+        self.seconds, self.report = cached(tools, program, "ghost", CLI.read_bytes(), lambda: json.loads(
+            need(run(CLI, program, "auto", "0", "65536", "--best-effort", timeout=60))))
+        self.functions = {int(f["address"], 16): f for f in self.report["functions"]}
+
+    def starts(self):
+        return set(self.functions)
+
+    def lines(self, a):
+        f = self.functions.get(a)
+        if not f:
+            return None
+        s = f["semantic"]
+        for k in ("integerLeafLines", "stackFunctionLines", "bufferFunctionLines", "floatingPointLines"):
+            if f.get(k):
+                return f[k]
+        return s["lines"] if s["status"] == "modeled" else s.get("bestEffort", {}).get("lines")
+
+    def text(self, a):
+        lines = self.lines(a)
+        return None if lines is None else "\n".join(l["text"] for l in lines)
+
+    def unknown(self, a):
+        """Operations the output itself calls unknown. Calls are not among them."""
+        return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", re.sub(r"/\*.*?\*/", "", l["text"]))
+                       if n not in ("__call", "__call_indirect")})
+
+    def prototype(self, a):
+        text = re.sub(r"/\*.*?\*/", "", self.text(a) or "")
+        used = {n for n in CARRIERS[self.arch] if re.search(rf"\bin_{n}\b", text)}
+        used |= set(self.functions[a]["semantic"].get("inputs") or []) & set(CARRIERS[self.arch]) if self.functions[a]["semantic"]["status"] == "modeled" else set()
+        count = max((CARRIERS[self.arch].index(n) + 1 for n in used), default=0)
+        returned = re.findall(r"\breturn\b([^;]*);", text)
+        return {"params": [["uint", 8]] * count, "returns": ["uint", 8] if any(r.strip() for r in returned) else ["void", 0]}
+
+    def call(self, text):
+        """Put each argument where the line says it is: a named register or the stack."""
+        m = re.search(r"(__call(?:_indirect\([^()]*\))?)\((.*)\);$", text)
+        if not m:
+            return text
+        carriers, arm = CARRIERS[self.arch], self.arch == "arm64"
+        given = [p.strip() for p in re.split(r",(?![^(]*\))", m[2]) if p.strip()]
+        stack = [p for p in given if p.startswith("*(")]
+        other = [p for p in given if p not in carriers and p not in stack]
+        # vector_t is an integer for bitwise arithmetic. At a call boundary
+        # it would consume integer registers or stack slots instead of XMM.
+        if not arm:
+            other = [f"(unsigned long long __attribute__((vector_size(16)))){p}"
+                     if re.fullmatch(r"xmm[0-7]", p) else p for p in other]
+        last = max((carriers.index(p) + 1 for p in given if p in carriers), default=0)
+        full = len(carriers) if stack and not arm else last
+        args = [n if n in given else "0" for n in carriers[:full]] + other + stack
+        shape = "()"
+        if stack and arm:
+            # Variable arguments use the stack, however many registers are free.
+            rest = [re.match(r"[*][(](\w+)", p)[1] for p in stack] if full == len(carriers) else ["..."]
+            shape = "(" + ", ".join(["uint64_t"] * len(args[:full]) + rest) + ")"
+        return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
+
+    def sources(self, a):
+        code = []
+        for l in self.lines(a):
+            if l["ir"] == "unreached":
+                continue
+            raw = l["text"]
+            text = self.call(re.sub(r"/\*.*?\*/", "", raw).strip())
+            # The target of a direct call is in the comment.
+            if "__call<" in text:
+                target = re.search(r"/\* (?:bl|call|b|jmp) #?(0x[0-9a-f]+)", raw)
+                if target:
+                    text = re.sub(r"__call<(.*?)>\(", rf"((uint64_t(*)\1){target[1]}ull)(", text)
+            text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
+            text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
+            # Several registers change; only the first one is a result.
+            text = re.sub(r"^\((\w+)(?:, \w+)+\) = ", r"\1 = ", text)
+            code.append(text + ";" if re.fullmatch(r"\w+:", text) else text)
+        body = "\n  ".join(code)
+        entry = set(re.findall(r"\bin_(\w+)", body))
+        carriers = CARRIERS[self.arch]
+        for n in self.functions[a]["semantic"].get("inputs") or []:
+            if not re.search(rf"\b{n}\b[^;\n]*;", "\n".join(c for c in code if re.match(r"u?int\d+_t ", c))):
+                body = f"uint64_t {n} = in_{n};\n  " + body
+                entry.add(n)
+        top = "(uint64_t)(frame + sizeof frame - 512)"
+        # The recovered body uses its own stack, with the caller's arguments above it.
+        setup = ["_Alignas(16) unsigned char frame[16384]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
+                 + ("16" if self.arch == "arm64" else "8") + ", 256);"] if entry & {"sp", "rsp"} else []
+        for n in sorted(entry - set(carriers)):
+            setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
+        header = f"uint64_t recovered({', '.join('uint64_t in_' + n for n in carriers)})"
+        return [f'#include "ghost_prelude.h"\n{header} {{\n  ' + "\n  ".join(setup) + f"\n  {body}\n}}\n"]
+
+
+class Ghidra:
+    name = "Ghidra"
+    registers = re.compile(r"\b(?:in|unaff|extraout|extraout_var|register)_\w+\b")
+    trouble = re.compile(r"halt_baddata|UNRECOVERED_JUMPTABLE|WARNING: (?:Bad instruction|Truncating|Control flow encountered|Could not recover jumptable|Unimplemented)[^*\n]*")
+    known = re.compile(r"CONCAT\d+|SUB\d+|ZEXT\d+|SEXT\d+|S?CARRY\d|SBORROW\d|ABS|NAN|SQRT|POPCOUNT|LZCOUNT")
+
+    def __init__(self, program, arch, tools):
+        app, java = next((tools / "app").glob("ghidra_*")), next((tools / "jdk").glob("*/Contents/Home"))
+        self.arch = arch
+
+        def analyze():
+            with tempfile.TemporaryDirectory(prefix="ghidra-compare-") as folder:
+                out = Path(folder) / "out.json"
+                log = run(app / "support/analyzeHeadless", folder, "compare", "-import", program, "-scriptPath", HERE, "-postScript",
+                          "GhostExport.java", out, "-deleteProject", timeout=900, env={**os.environ, "JAVA_HOME": str(java)})
+                assert out.exists(), log.stdout[-3000:]
+                return json.loads(out.read_text())
+        self.seconds, self.report = cached(tools, program, "ghidra", (HERE / "GhostExport.java").read_bytes() + app.name.encode(), analyze)
+        self.all = {int(f["address"], 16): f for f in self.report["functions"]}
+        self.functions = {a: f for a, f in self.all.items() if f["block"] == "__text"}
+        self.symbols = {s["name"]: s for s in self.report["symbols"]}
+        self.byname = {f["name"]: (a, f) for a, f in self.all.items() if f["block"] != "EXTERNAL"}
+
+    def starts(self):
+        return set(self.functions)
+
+    def text(self, a):
+        f = self.functions.get(a)
+        return f.get("c") if f and f.get("completed") else None
+
+    def unknown(self, a):
+        text = self.functions[a]["c"]
+        bad = {m[0].strip() for m in self.trouble.finditer(text)}
+        plain = re.sub(r'/\*.*?\*/|"(?:\\.|[^"\\])*"', "", text, flags=re.S)
+        for n in re.findall(r"\b([A-Za-z]\w*)\s*\(", plain):
+            if not (self.known.fullmatch(n) or n in self.byname or n in ("if", "for", "while", "switch", "return", "sizeof", "code", "do", "else", "case")
+                    or re.fullmatch(TYPES, n)
+                    or re.match(r"_|FUN_|thunk_|entry$|\w*(?:printf|mem\w+|str\w+)$", n) or n in LIBC):
+                bad.add(n)
+        return sorted(bad)
+
+    def prototype(self, a):
+        f = self.functions[a]
+        shape = lambda t: ["pointer", 8] if t["kind"] == "pointer" else [t["kind"], t["size"]]
+        names = {"BooleanDataType": "uint", "CharDataType": "int"}
+        fix = lambda p: [names.get(p[0], p[0]), p[1]]
+        return {"params": [fix(shape(t)) for t in f["params"]], "returns": fix(shape(f["returns"]))}
+
+    def helpers(self, text):
+        out = []
+        for n, digits in sorted(set(re.findall(r"\b(CONCAT|SUB|ZEXT|SEXT)(\d+)\b", text))):
+            splits = [(int(digits[:i]), int(digits[i:])) for i in range(1, len(digits)) if digits[i] != "0"]
+            good = [(x, y) for x, y in splits if x <= 16 and y <= 16 and (x + y <= 16 if n == "CONCAT" else x > y if n == "SUB" else y > x)]
+            if len(good) != 1:
+                continue
+            x, y = good[0]
+            made = {"CONCAT": x + y, "SUB": y, "ZEXT": y, "SEXT": y}[n]
+            t = "undefined%d" % next(s for s in (1, 2, 4, 8, 16) if s >= made)
+            out.append({"CONCAT": f"#define CONCAT{digits}(h, l) CAT({t}, h, l, {y})", "ZEXT": f"#define ZEXT{digits}(v) (({t})((undefined16)(v) & MASK({x})))",
+                        "SEXT": f"#define SEXT{digits}(v) (({t})SIGN(v, {x}))",
+                        "SUB": f"#define SUB{digits}(v, o) (({t})(((undefined16)(v) >> ((o) * 8)) & MASK({y})))"}[n])
+        return out
+
+    def sources(self, a):
+        f = self.functions[a]
+        text = f["c"]
+        plain = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        plain = re.sub(rf"\b{re.escape(f['name'])}\b", "recovered", plain)
+        # Documented notation for a part of a variable: x._offset_size_.
+        plain = re.sub(r"\b(\w+)\._(\d+)_(\d+)_", lambda m: f"(*(undefined{m[3]} *)((char *)&{m[1]} + {m[2]}))", plain)
+        # A 16-byte register is printed as an array, which C cannot assign or return.
+        plain = re.sub(r"^undefined1\s+\[16\](?=\s*recovered\b)", "bytes16", plain, flags=re.M)
+        plain = re.sub(r"\bundefined1 \(\*\) ?\[16\]", "bytes16 *", plain)
+        for n in set(re.findall(r"\bundefined1 (\w+) \[16\]", plain)):
+            if not re.search(rf"\b{n}\[", plain):
+                plain = re.sub(rf"\bundefined1 {n} \[16\]", f"bytes16 {n}", plain)
+        used = set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"(?:\\.|[^"\\])*"', "", plain)))
+        both = []
+        for typed in (True, False):
+            names = self.helpers(plain)
+            for n in sorted(used & set(self.byname)):
+                at, g = self.byname[n]
+                if n == f["name"]:
+                    continue
+                if n.startswith("_") and not n.startswith("__") and n[1:] in LIBC:
+                    names.append(f"#define {n} {n[1:]}")
+                elif g.get("thunk") or "returns" not in g:
+                    # A variable argument list needs its prototype on ARM64.
+                    shape = VARIADIC.get(n)
+                    names.append(f"extern {shape[0]} imported{n}({shape[1]}) __asm__(\"{n}\");\n#define {n} imported{n}" if shape
+                                 else f"#define {n} (*(undefined8(*)()){at:#x}ul)")
+                else:
+                    # A caller may use a result that the callee's own output calls void.
+                    returns = g["returns"]["name"] if typed or g["returns"]["name"] != "void" else "undefined8"
+                    params = ", ".join(t["name"] for t in g["params"]) or "void"
+                    names.append(f"#define {n} (*({returns}(*)({params if typed else ''})){at:#x}ul)")
+            here = {g["symbol"]: g for g in f.get("globals", [])}
+            labels = set(re.findall(r"^\s*(\w+):", plain, re.M)) | set(re.findall(r"\bgoto (\w+)", plain))
+            for n in sorted(used - set(self.byname) - labels):
+                g = here.get(n) or here.get(n.lstrip("_")) or self.symbols.get(n) or self.symbols.get(n[1:] if n.startswith("_") else n)
+                if not g:
+                    continue
+                t = g.get("name") if "symbol" in g else g.get("type")
+                m = re.fullmatch(r"(.+?) ?\[(\d+)\]", t or "")
+                if t in ("string", "TerminatedCString") or (t or "").startswith("char["):
+                    names.append(f"#define {n} (*(char(*)[{max(1, g.get('size', 1))}]){g['address']}ul)")
+                elif m:
+                    names.append(f"#define {n} (*({m[1]}(*)[{m[2]}]){g['address']}ul)")
+                else:
+                    names.append(f"#define {n} (*({t or 'undefined'} *){g['address']}ul)")
+            both.append('#include "ghidra_prelude.h"\n' + "\n".join(names) + "\n" + plain)
+        return both
+
+
+LIBC = set("malloc free calloc realloc memcpy memset memmove memchr memcmp strlen strcpy strcat strcmp strncmp strcasecmp strtod strerror tolower toupper open read write close lseek snprintf sprintf sscanf vsnprintf localeconv abort fabs".split())
+VARIADIC = {"___sprintf_chk": ("int", "char *, int, size_t, const char *, ..."), "___snprintf_chk": ("int", "char *, size_t, int, size_t, const char *, ...")}
+
+# --- Counting ----------------------------------------------------------------
+TYPES = (r"(?:unsigned |signed |const |struct )*(?:u?int\d*(?:_t)?|uint128_t|u?long(?:long)?|u?short|u?char|s?byte|bool|code|void|float\d*|double|undefined\d*|"
+         r"size_t|ssize_t|off_t|pointer|word|dword|qword|mode_t|FILE)")
+CAST = re.compile(rf"\(\s*{TYPES}(?:\s*\*+)?\s*\)(?=\s*[\w(&*~!\-\"'.])")
+
+
+def count(text, registers):
+    """The same counting for both. Comments, blank lines and lone braces are not lines."""
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    header, brace, body = text.partition("\n{\n")
+    body = body if brace else text
+    lines = [l.strip() for l in body.splitlines()]
+    lines = [l for l in lines if l and l not in ("{", "}")]
+    declared = [l for l in lines if re.fullmatch(rf"(?:{TYPES}|\w+_t) [*\s]*\w+(?:\s*\[\d+\])*(?: = in_\w+)?;", l)]
+    code = [l for l in lines if l not in declared]
+    joined = re.sub(r'"(?:\\.|[^"\\])*"', '""', "\n".join(code))
+    return {"lines": len(code), "declarations": len(declared), "statements": joined.count(";"), "gotos": len(re.findall(r"\bgoto\b", joined)),
+            "casts": len(CAST.findall(joined)), "registerUses": len(registers.findall(joined)), "registerNames": len(set(registers.findall(joined)))}
+
+
+# --- Running -----------------------------------------------------------------
+def patched(p, facts, symbols, address, arch):
+    """A copy of the program that jumps to the slot when it enters one function."""
+    image = bytearray((p / "program").read_bytes())
+    low, _, offset = facts["text"]
+    place = lambda a: a - low + offset  # __TEXT is mapped in one piece
+    cave, slot = symbols["_harness_cave"], symbols["_harness_slot"]
+    if arch == "arm64":
+        jump = struct.pack("<I", 0x14000000 | (cave - address >> 2) & 0x3ffffff)
+        pages = (slot >> 12) - (cave >> 12)
+        code = struct.pack("<III", 0x90000010 | (pages & 3) << 29 | (pages >> 2 & 0x7ffff) << 5, 0xf9400210 | (slot & 0xfff) // 8 << 10, 0xd61f0200)
+    else:
+        jump = b"\xe9" + struct.pack("<i", cave - address - 5)
+        code = b"\xff\x25" + struct.pack("<i", slot - cave - 6)
+    image[place(address):place(address) + len(jump)] = jump
+    image[place(cave):place(cave) + len(code)] = code
+    out = p / f"run-{address:x}"
+    out.write_bytes(image)
+    out.chmod(0o755)
+    need(run("codesign", "-f", "-s", "-", out))
+    return out
+
+
+ENTRY = {"arm64": """.globl _recovered_entry
+.p2align 2
+_recovered_entry: adrp x16,_recovered_calls@PAGE
+ ldr x17,[x16,_recovered_calls@PAGEOFF]
+ add x17,x17,#1
+ str x17,[x16,_recovered_calls@PAGEOFF]
+ b _recovered
+.globl _recovered_calls
+.zerofill __DATA,__bss,_recovered_calls,8,3
+""", "x86_64": """.globl _recovered_entry
+_recovered_entry: incq _recovered_calls(%rip)
+ jmp _recovered
+.globl _recovered_calls
+.zerofill __DATA,__bss,_recovered_calls,8,3
+"""}
+
+
+def execute(spawn, p, program, slot="", use=""):
+    try:
+        r = run(spawn, p / "harness.dylib", slot, use, program, timeout=LIMIT)
+        return r.returncode, r.stdout, r.stderr
+    except subprocess.TimeoutExpired:
+        return "timeout", "", ""
+
+
+def attempt(tool, spawn, p, program, slot, address, arch, expected):
+    """Compile one recovered function and run the workload with it."""
+    row, base = {}, p / f"{tool.name}-{address:x}"
+    for n, source in enumerate(tool.sources(address)):
+        file, library = base.with_suffix(f".{n}.c"), base.with_suffix(".dylib")
+        file.write_text(source)
+        made = run("clang", "-arch", arch, "-O1", *QUIET, "-I", HERE, "-dynamiclib", file, p / "entry.o", "-o", library)
+        if made.returncode == 0:
+            break
+        errors = [l for l in made.stderr.splitlines() if "error:" in l or "_" in l and "referenced from" in l]
+        row["error"] = re.sub(r"^.*?error: ", "", errors[0])[:160] if errors else made.stderr[-160:]
+    else:
+        return {**row, "compiled": False, "matched": False}
+    status, output, notes = execute(spawn, p, program, slot, library)
+    called = re.search(r"calls (\d+)", notes)
+    same = status == 0 and output == expected
+    row = {"compiled": True, "attempt": n + 1, "matched": same and bool(called) and int(called[1]) > 0}
+    if not same:
+        row["why"] = "timeout" if status == "timeout" else output.splitlines()[-1] if status == 3 and output else "different output" if status == 0 else f"exit {status}: {notes[-120:]}"
+    return row
+
+
+def main():
+    tools, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    sources = Path(sys.argv[sys.argv.index("--sources") + 1]).resolve() if "--sources" in sys.argv else tools / "src"
+    sources.mkdir(exist_ok=True)
+    fetch(sources)
+    keep = Path(sys.argv[sys.argv.index("--keep") + 1]).resolve() if "--keep" in sys.argv else None
+    results = {"programs": {}, "functions": []}
+    with tempfile.TemporaryDirectory(prefix="ghidra-compare-") as folder, futures.ThreadPoolExecutor(8) as pool:
+        work = keep or Path(folder).resolve()
+        if keep:
+            shutil.rmtree(keep, ignore_errors=True)
+            keep.mkdir(parents=True)
+        spawn = work / "spawn"
+        need(run("clang", "-O1", HERE / "spawn.c", "-o", spawn))
+        cases = [(l, a, o) for l in SOURCES for a in ARCHES for o in LEVELS]
+        places = dict(zip(cases, pool.map(lambda c: build(work, sources, *c), cases)))
+        # Ghidra uses several cores by itself.
+        with futures.ThreadPoolExecutor(3) as few:
+            def both(job):
+                case, variant = job
+                return Ghost(places[case] / variant, case[1], tools), Ghidra(places[case] / variant, case[1], tools)
+            jobs = [(c, v) for c in cases for v in ("program", "bare")]
+            read = dict(zip(jobs, few.map(both, jobs)))
+        first = read[cases[0], "program"]
+        results["versions"] = {"ghost": {"commit": os.environ.get("GHOST_TEST_COMMIT") or need(run("git", "-C", ROOT, "rev-parse", "HEAD")).strip(), "engine": first[0].report["info"]["engineRevision"],
+                                         "decoder": first[0].report["info"]["decoder"], "sha256": hashlib.sha256(CLI.read_bytes()).hexdigest()},
+                               "ghidra": {"version": first[1].report["ghidra"], "decompileTimeout": first[1].report["timeout"],
+                                          "java": next((tools / "jdk").glob("*/Contents/Home")).parents[1].name},
+                               "clang": need(run("clang", "--version")).splitlines()[0], "macOS": need(run("sw_vers", "-productVersion")).strip(),
+                               "libraries": {k: {"version": v[2], "sha256": v[1]} for k, v in SOURCES.items()}}
+        tests = []
+        for case in cases:
+            lib, arch, level = case
+            p, key = places[case], "-".join(case)
+            facts, symbols = truth(p), truth_symbols(p)
+            found = set(facts["starts"])
+            entry = {"sha256": hashlib.sha256((p / "program").read_bytes()).hexdigest(), "starts": len(found), "tools": {}}
+            for variant, full in (("program", "full"), ("bare", "bare-full")):
+                low, size, _, names = code_starts(p / full)
+                found = set(names)
+                for tool in read[case, variant]:
+                    mine = {a for a in tool.starts() if low <= a < low + size}
+                    entry["tools"].setdefault(tool.name, {})[variant] = {
+                        "found": len(found & mine), "missed": len(found - mine), "extra": len(mine - found), "seconds": round(tool.seconds, 2),
+                        "missedNames": sorted(names[a] for a in found - mine)[:20]}
+            ghidra = read[case, "program"][1].report
+            entry["ghidra"] = {k: ghidra[k] for k in ("language", "compiler", "loader")}
+            results["programs"][key] = entry
+            (p / "entry.s").write_text(ENTRY[arch])
+            need(run("clang", "-arch", arch, "-c", p / "entry.s", "-o", p / "entry.o"))
+            status, expected, notes = execute(spawn, p, p / "program")
+            assert status == 0 and expected.count("\n") > 100, (key, status, notes, expected[-300:])
+            assert execute(spawn, p, p / "program")[1] == expected, key + ": the workload is not repeatable"
+            entry["workloadLines"] = expected.count("\n")
+            for address, fact in sorted(facts["functions"].items()):
+                if fact["name"] == "main":
+                    continue
+                row = {"program": key, "library": lib, "arch": arch, "level": level, "address": hex(address), **fact, "tools": {}}
+                results["functions"].append(row)
+                for tool in read[case, "program"]:
+                    text = tool.text(address)
+                    cell = row["tools"][tool.name] = {"body": text is not None}
+                    if text is None:
+                        f = tool.functions.get(address)
+                        cell["reason"] = "start not found" if not f else (f["semantic"].get("bestEffort", {}).get("reason") if tool.name == "GHOST" else f.get("error") or "no result")
+                        continue
+                    unknown = tool.unknown(address)
+                    cell.update(complete=not unknown, unknown=unknown, **count(text, tool.registers), **{"prototype": tool.prototype(address)}, text=text)
+                    if tool.name == "GHOST":
+                        cell["status"] = tool.functions[address]["semantic"]["status"]
+                tests.append(pool.submit(check, spawn, p, facts, symbols, address, arch, expected, read[case, "program"], row))
+        for t in tests:
+            t.result()
+    if "--held-out" in sys.argv:
+        # Nothing about a single function leaves this process.
+        out.write_text(need(run(sys.executable, HERE / "summary.py", "--totals", "-", input=json.dumps(results))))
+        return
+    out.write_text(json.dumps(results, indent=1) + "\n")
+    print(json.dumps(results["versions"], indent=1))
+
+
+def check(spawn, p, facts, symbols, address, arch, expected, both, row):
+    if row["size"] < (4 if arch == "arm64" else 5):
+        row["observable"] = False
+        return
+    program, slot = patched(p, facts, symbols, address, arch), hex(symbols["_harness_slot"])
+    # A function counts only if the workload notices when it is wrong.
+    row["observable"] = any(execute(spawn, p, program, slot, use)[1] != expected for use in ("one", "zero"))
+    for tool in both:
+        cell = row["tools"][tool.name]
+        if cell["body"]:
+            cell["run"] = attempt(tool, spawn, p, program, slot, address, arch, expected)
+    program.unlink()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,19 +1,34 @@
 #pragma once
-#include "Model.hpp"
+#include "MemoryAccess.hpp"
 #include <charconv>
+#include <memory>
 #include <optional>
 namespace ghost::scalar {
-enum class Flags { unchanged, subtract, add, armLogic, x86Logic };
+// After an x86 multiplication only carry and overflow are defined, and they are
+// equal. cmp_l holds them as 0 or 1. Best-effort pass only.
+// INC and DEC keep the carry flag, so no condition may take it from them.
+enum class Flags { unchanged, subtract, add, armLogic, x86Logic, multiply, increment, decrement };
 inline Str flagKind(Flags flags) {
   switch (flags) {
   case Flags::subtract: return "subtract";
   case Flags::add: return "add";
   case Flags::armLogic: return "arm-logical";
   case Flags::x86Logic: return "x86-logical";
+  case Flags::multiply: return "x86-multiply";
+  case Flags::increment: return "x86-increment";
+  case Flags::decrement: return "x86-decrement";
   case Flags::unchanged: return "unchanged";
   }
   return "unchanged";
 }
+struct Exact;
+struct FlagValues;
+struct Effect {
+  Str dest, code;
+  Vec<Str> args;
+  unsigned bits;
+  std::shared_ptr<const Exact> tree = {}; // best-effort pass only
+};
 struct Op {
   U address;
   Str code = "opaque", dest;
@@ -29,7 +44,35 @@ struct Op {
   std::optional<int> frameOffset;
   Vec<Str> storedBytes;
   bool armCondition = false;
+  // Best-effort pass only. The modeled pass leaves these at their defaults.
+  bool observed = false;     // always live and always printed
+  bool definesFlags = false; // also produces the raw architectural flags
+  Vec<Str> unknownWrites;    // each receives a new unknown SSA value
+  Vec<Str> keptWrites;       // a call keeps these if it follows the convention
+  Vec<Str> lowWrites;        // a call keeps only the low part of these
+  Vec<Str> targetReads;      // registers that hold an indirect call target
+  Vec<Effect> exact;         // modeled part of an operation, reads the old state
+  Str import;                // exact import name that a call reaches
+  bool noReturn = false;     // that import never returns
+  bool exactFirst = false;   // print that part before the statement
+  Vec<besteffort::Access> accesses; // memory with a described address
+  enum class Memory { none, reads, writes, unknown } memory = Memory::none; // otherwise
+  bool authenticates = false; // signs or checks a pointer, never uses it
+  bool signsLink = false;     // signs the return address in x30 with SP
+  Str linkKey;                // key of a PACIxSP or AUTIxSP without a second modifier
+  Str statement;             // text for an operation outside the model
+  Str predicateText;         // condition that the integer model cannot express
+  bool exactPredicate = false; // that text is exact: it tests bits of `flags`
+  bool conditional = false;  // the last two operands are the comparison
+  bool ownFlags = false;     // `exact` sets cmp_l and cmp_r
+  unsigned flagsNeeded = 0;  // bits of `flags` that must be known here
+  std::shared_ptr<FlagValues> flagValues; // each flag, when flagOutput cannot say
+  std::optional<Effect> packedFlags;      // exact `flags`, when a line reads them
 };
+// Values the engine cannot compute. Constant folding must never evaluate them.
+inline bool unknownValue(const Str &code) {
+  return code == "input" || code == "memory.load" || code.starts_with("unknown.");
+}
 inline bool stackLoad(const Str &code) {
   return code == "load32" || code == "load64";
 }
@@ -159,7 +202,10 @@ inline Flags x86Flags(const Str &op) {
   if (op == "and" || op == "or" || op == "xor") return Flags::x86Logic;
   return Flags::unchanged;
 }
-inline Op decode(const Ins &i, bool arm, bool wide = false) {
+// `stackPointer` also decodes arithmetic on SP and RSP as ordinary 64-bit
+// arithmetic. Only the best-effort pass asks for it.
+inline Op decode(const Ins &i, bool arm, bool wide = false, bool stackPointer = false) {
+  const bool armStack = stackPointer && arm && wide, x86Stack = stackPointer && !arm && wide;
   Op op{i.va};
   op.armCondition = arm;
   if (i.needsRelocation) {
@@ -178,13 +224,20 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
   for (size_t p = 0; p < i.operands.size();) {
     auto end = i.operands.find(", ", p);
     raw.push_back(i.operands.substr(p, end - p));
-    args.push_back(operand(raw.back(), arm, wide));
+    args.push_back(armStack && raw.back() == "sp" ? "sp" : operand(raw.back(), arm, wide));
     if (end == Str::npos)
       break;
     p = end + 2;
   }
-  if (wide && !raw.empty() && isWideRegister(raw[0], arm))
+  if (wide && !raw.empty() && (isWideRegister(raw[0], arm) || (armStack && raw[0] == "sp")))
     op.valueBits = 64;
+  // The only shift that an immediate operand of ADD or SUB can have.
+  if (armStack && raw.size() == 4 && raw[3] == "lsl #12" && immediate(args[2]) &&
+      (i.mnemonic == "add" || i.mnemonic == "sub" || i.mnemonic == "adds" || i.mnemonic == "subs")) {
+    args[2] = "#" + std::to_string(std::stoull(args[2].substr(1)) << 12);
+    args.pop_back();
+    raw.pop_back();
+  }
   const auto &m = i.mnemonic;
   auto linkRegister = [](const Str &r) {
     return r == "lr" || r == "x30" || r == "w30";
@@ -218,7 +271,7 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     };
     auto base = project(e.base), index = project(e.index);
     auto dest = operand(e.dest, false, wide);
-    if (!base.empty() && !index.empty() && dest != "esp" && dest != "rsp" &&
+    if (!base.empty() && !index.empty() && dest != "esp" && (dest != "rsp" || (x86Stack && e.dest == "rsp")) &&
         !dest.empty() &&
         (e.scale == 1 || e.scale == 2 || e.scale == 4 || e.scale == 8)) {
       op.valueBits = wide && isWideRegister(e.dest, false) ? 64 : 32;
@@ -268,7 +321,8 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
       return set("stack.adjust", "", {});
     }
   }
-  if (!arm && !args.empty() && (args[0] == "esp" || args[0] == "rsp"))
+  if (!arm && !args.empty() && (args[0] == "esp" || args[0] == "rsp") &&
+      !(x86Stack && raw[0] == "rsp"))
     return op;
   if (i.flow == "return" && m == "ret" && i.operands.empty()) {
     op.valueBits = wide ? 64 : 32;
@@ -382,7 +436,8 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
   // left shift. SP addressing is deliberately handled by the stack model.
   if (arm && wide && (m == "add" || m == "sub") && raw.size() == 4 &&
       !args[0].empty() && !immediate(args[0]) && !args[1].empty() && !args[2].empty() &&
-      raw[0][0] == 'x' && raw[1][0] == 'x' && raw[2][0] == 'w') {
+      (raw[0][0] == 'x' || args[0] == "sp") && (raw[1][0] == 'x' || args[1] == "sp") &&
+      raw[2][0] == 'w') {
     const auto space = raw[3].find(' ');
     const Str ext = raw[3].substr(0, space);
     if (ext == "sxtw" || ext == "uxtw") {
@@ -401,10 +456,11 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     const auto base = baseOps.find(m);
     const bool left = raw[3].starts_with("lsl #");
     const bool right = raw[3].starts_with("lsr #");
-    const bool sameWidth = raw[0][0] == raw[1][0] && raw[1][0] == raw[2][0];
+    auto width = [](const Str &r) { return r == "sp" ? 'x' : r[0]; };
+    const bool sameWidth = width(raw[0]) == width(raw[1]) && width(raw[1]) == width(raw[2]);
     if (base != baseOps.end() && (left || right) && sameWidth &&
         !args[1].empty() && !args[2].empty() &&
-        !register64(raw[1], true).empty() && !register64(raw[2], true).empty()) {
+        (args[1] == "sp" || !register64(raw[1], true).empty()) && !register64(raw[2], true).empty()) {
       auto shift = operand(raw[3].substr(4), true, wide);
       if (immediate(shift) && std::stoull(shift.substr(1)) < op.valueBits)
         return set(base->second + (left ? ".lsl" : ".lsr"), args[0],
@@ -495,24 +551,35 @@ inline Op decode(const Ins &i, bool arm, bool wide = false) {
     return set(a->second, args[0], {args[1], args[2]});
   return op;
 }
-struct Effect {
-  Str dest, code;
-  Vec<Str> args;
-  unsigned bits;
-};
 inline bool logical(Flags flags) {
   return flags == Flags::armLogic || flags == Flags::x86Logic;
 }
 inline bool consumesFlags(const Op &op) {
-  return op.code == "select" || op.code == "setcc8" ||
-         (op.code == "branch" && op.args.front() == "cmp_l");
+  if (op.exactPredicate)
+    return false;
+  return op.code == "select" || op.code == "setcc8" || op.conditional ||
+         ((op.code == "branch" || op.code == "branch.open") &&
+          op.args.front() == "cmp_l");
 }
 inline Vec<Effect> effects(const Op &op) {
   Vec<Effect> result;
+  for (const auto &reg : op.unknownWrites)
+    result.push_back({reg, "unknown.write", {}, 64});
+  for (const auto &reg : op.keptWrites)
+    result.push_back({reg, "call.keep", {reg}, 64});
+  for (const auto &reg : op.lowWrites)
+    result.push_back({reg, "unknown.low", {reg}, 64});
+  for (const auto &access : op.accesses)
+    if (access.typed && !access.store && !access.value.empty())
+      result.push_back({access.value, "memory.load", access.reads(), 64});
+  // Flags come first, so that printed text reads the old operands.
+  if (op.definesFlags)
+    result.push_back(op.packedFlags ? *op.packedFlags : Effect{"flags", "unknown.flags", op.args, 64});
+  result.insert(result.end(), op.exact.begin(), op.exact.end());
   auto append = [&](Str dest, Str code, Vec<Str> args, unsigned bits = 0) {
     result.push_back({dest, code, args, bits ? bits : op.valueBits});
   };
-  if (op.code == "compare" || op.flagOutput != Flags::unchanged) {
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply && !op.ownFlags)) {
     if (logical(op.flagOutput)) {
       const bool byteOr = op.code == "or8";
       append("cmp_l", byteOr ? "or.low8" : op.code, op.args, op.flagBits);
@@ -530,9 +597,18 @@ inline Vec<Effect> effects(const Op &op) {
   return result;
 }
 inline Vec<Str> writes(const Op &op) {
-  Vec<Str> out;
-  if (op.code == "compare" || op.flagOutput != Flags::unchanged)
-    out = {"cmp_l", "cmp_r"};
+  Vec<Str> out = op.unknownWrites;
+  out.insert(out.end(), op.keptWrites.begin(), op.keptWrites.end());
+  out.insert(out.end(), op.lowWrites.begin(), op.lowWrites.end());
+  for (const auto &access : op.accesses)
+    if (access.typed && !access.store && !access.value.empty())
+      out.push_back(access.value);
+  for (const auto &effect : op.exact)
+    out.push_back(effect.dest);
+  if (op.definesFlags)
+    out.push_back("flags");
+  if (op.code == "compare" || (op.flagOutput != Flags::unchanged && op.flagOutput != Flags::multiply && !op.ownFlags))
+    out.insert(out.end(), {"cmp_l", "cmp_r"});
   if (!op.dest.empty())
     out.push_back(op.dest);
   out.insert(out.end(), op.storedBytes.begin(), op.storedBytes.end());
@@ -556,21 +632,30 @@ inline Str widthCast(const Str &value, unsigned bits) {
   return "(uint" + std::to_string(bits) + "_t)(" + value + ")";
 }
 inline Str condition(const Op &op) {
+  if (!op.predicateText.empty())
+    return op.predicateText;
   const unsigned bits = op.predicateBits ? op.predicateBits : op.valueBits;
-  const size_t start = op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
+  const size_t start = op.conditional ? op.args.size() - 2 : op.code == "select" ? 2 : op.code == "setcc8" ? 1 : 0;
   const auto l = widthCast(cValue(op.args[start], bits), bits);
   const auto r = widthCast(cValue(op.args[start + 1], bits), bits);
   if (op.relation == "bit-eq" || op.relation == "bit-ne")
     return "((" + l + " >> " + r + ") & 1u) " +
            (op.relation == "bit-eq" ? "==" : "!=") + " 0u";
+  if (op.flagInput == Flags::multiply)
+    return op.args[start] + (op.relation == "ult" || op.relation == "overflow" ? " != 0" : " == 0");
   const auto sign = cLiteral(signBit(bits), bits);
   const auto signedIf = [&](const Str &value) { return "(" + value + " ^ " + sign + ")"; };
-  if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract) {
+  if (op.relation == "mi" || op.relation == "pl") {
+    const Str value = logical(op.flagInput) ? l
+        : widthCast(l + (op.flagInput == Flags::add || op.flagInput == Flags::increment ? " + " : " - ") + r, bits);
+    return "(" + value + " & " + sign + ") " + (op.relation == "mi" ? "!=" : "==") + " 0u";
+  }
+  if (op.flagInput == Flags::unchanged || op.flagInput == Flags::subtract || op.flagInput == Flags::decrement) {
     const bool signedRelation = op.relation.starts_with("s");
     return (signedRelation ? signedIf(l) : l) + " " + binary(op.relation) +
            " " + (signedRelation ? signedIf(r) : r);
   }
-  bool addition = op.flagInput == Flags::add;
+  bool addition = op.flagInput == Flags::add || op.flagInput == Flags::increment;
   Str res = addition ? widthCast(l + " + " + r, bits) : l;
   Str zero = "(" + res + " == 0u)";
   Str negative = "((" + res + " & " + sign + ") != 0u)";

@@ -1,6 +1,7 @@
 import {reanalyzeCapture} from "./proof-capture.mjs";
 import {partialResult,recoveredLines} from "./partial-result.mjs";
 import {isDeepStrictEqual} from "node:util";
+import { outdated, requireSameEngine } from "./engine-revision.mjs";
 import { declarationView, checkLayoutEdit } from "./declaration-view.mjs";
 import { decideGrant, holdAllGrants, listGrantReview, revokeProject } from "./grant-review.mjs";
 import { indexAtlas } from "./atlas.mjs";
@@ -11,7 +12,7 @@ import { replay } from "./history.mjs";
 import { diffIntervals } from "./diff.mjs";
 const [action, ...args] = process.argv.slice(2);
 try {
-  const { db, approve, listProjects } = action === "backup" ? {} : await import("./store.mjs");
+  const { db, approve, reanalyze, listProjects } = action === "backup" ? {} : await import("./store.mjs");
   const localResult = action === "backup"
     ? await (await import("./backup.mjs")).backupRegistry(args)
     : handleEvidenceAdmin(db, action, args);
@@ -42,6 +43,7 @@ try {
     console.log(
       approve(args[0], args[1], args[2], action === "approve", args[3]),
     );
+  else if (action === "reanalyze" && args.length === 1) console.log(reanalyze(args[0]));
   else if (action === "grant-review")
     console.log(JSON.stringify(listGrantReview(db, args)));
   else if (action === "grant-review-decide" && args.length === 3)
@@ -103,8 +105,9 @@ try {
         ),
       );
     else {
-      const right = report(args[2]),
-        f = left.functions.find((f) => f.address === args[1]),
+      const right = report(args[2]);
+      requireSameEngine([{ id: args[0], report: left }, { id: args[2], report: right }]);
+      const f = left.functions.find((f) => f.address === args[1]),
         g = right.functions.find((f) => f.address === args[3]);
       const offset = Number(args[4] ?? 0);
       if (!f || !g || !Number.isSafeInteger(offset) || offset < 0)
@@ -138,7 +141,7 @@ try {
     );
     for (const f of report.functions)
       if (names.has(f.address)) f.name = names.get(f.address);
-    console.log(JSON.stringify({ ...declarationView(report, notes), notes }));
+    console.log(JSON.stringify({ ...declarationView(report, notes), notes, ...(outdated(report) ? { outdated: true } : {}) }));
   } else if (action === "source") {
     const row = db
       .prepare("SELECT source FROM projects WHERE id=?")

@@ -16,6 +16,13 @@ def choose(report):
     return next(f for f in report["functions"] if f["name"] == "_choose")
 
 
+def check_dispatch(path, switch):
+    view = json.loads(subprocess.check_output([cli, path, "--function", choose(analyze(path))["address"]]))
+    line, = [l for l in view["bestEffort"]["lines"] if l["ir"] == "leave.jump" and l["address"] == switch["dispatch"]]
+    assert line["confidence"] == "unverified"
+    assert line["switch"] == switch
+
+
 def offset(report, address):
     for section in report["sections"]:
         delta = int(address, 16) - int(section["address"], 16)
@@ -43,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["clang", "-arch", arch, "-O2", source, "-o", binary], check=True)
         report = analyze(binary)
         switch, = choose(report)["switches"]
+        check_dispatch(binary, switch)
         cfg = choose(report)["cfg"]
         edges = [e for e in cfg["edges"] if e["kind"]=="case"]
         assert sorted(v for e in edges for v in e["values"])==list(range(len(names)))
@@ -64,6 +72,7 @@ with tempfile.TemporaryDirectory() as tmp:
         variant = folder / "bad-entry"
         variant.write_bytes(damaged)
         changed, = choose(analyze(variant))["switches"]
+        check_dispatch(variant, changed)
         assert changed["cases"][0]["target"] is None
         assert changed["cases"][1:] == switch["cases"][1:]
         # Replace the unsigned upper-bound test with its opposite.

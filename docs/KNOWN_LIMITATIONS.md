@@ -1,3 +1,20 @@
+# Best-effort bodies
+
+- Best-effort output is a reading aid, not evidence. See [the label definitions](LLIR_SPECIFICATION.md#best-effort-bodies).
+- A normal report does not contain it, and it is never saved. The Pseudocode tab and `ghost_decompile` with `bestEffort` build it for one function when asked. Other views and MCP tools do not show it. The Readable view, `readable` in `ghost_decompile` and `--readable 0xADDRESS` show the same lines in a shorter form with `if` and loops, each linked to the lines it stands for. Readable leaves `goto` where no nested form fits and does not recover `switch`. The separate [Typed view](TYPE_RECOVERY.md) suggests layouts and names only when a supported signature is available. `GhostCLI FILE MODE SLICE LIMIT --function 0xADDRESS` prints one function and `--best-effort` in the same place prints a report with all of them. [What reads a report](../verification/best-effort/report-readers.md)
+- The definition of the labels changed when memory was modeled. Do not compare percentages across that change. [Both rules side by side](REAL_WORLD_BENCHMARKS.md#best-effort-bodies)
+- An instruction without checked register effects makes every register and all memory unknown after it. Common ones are `movi` and most vector instructions.
+- Byte reversal, bit reversal, leading-zero count, CRC, `xchg` and x86-64 conditions on parity, or on overflow after anything but a multiplication, print as intrinsics. A body that uses one is not C that compiles.
+- Capstone 5.0.6 does not decode the Armv9.5 return-address signing forms (`pacibsppc`, `autibsppc`, `retabsppc` and the related forms, FEAT_PAuth_LR). GHOST decodes those itself. Checked pointer arithmetic (`addpt`, `subpt`, `maddpt`, `msubpt`, FEAT_CPA) is still undecoded and ends the path in arm64e.x1 code.
+- Projects saved by an older engine show a request to analyze them again, and best-effort output stays off until then. Their other saved results are shown as they were recorded. Projects from different engine versions cannot be compared, in the app or over MCP, until the older one is analyzed again.
+- A listed function start always begins a new instruction, and skipped bytes are marked unknown. If the start itself is data, the function stays in the list without modeled lines. If only zero bytes follow, it says "Listed start, no valid code".
+- A report stops at its instruction limit, at most 65,536. The last function is then cut short and `instructionLimitReached` is true. `--function` reads past the limit.
+- In zsh (x86-64), the stack offset GHOST tracks in `sub_10001d870` disagrees with the unwind table. The cause is not known. The line is `unverified`.
+- A call to a function in the same image is assumed to return, even if that function always exits. Only imports with a documented name end a path.
+- Swift can share prologues between functions. The helper moves the stack pointer, which breaks the calling convention. The check against unwind information detects this and makes the offset unknown.
+- Stack slots have no names or types, and there is no recovery of structures or arrays.
+- Whole bodies are left out of a full report, with a reason, when it would exceed 64 MiB. `--function` still prints them.
+
 # Operation Titan Engineering Preview
 
 The independent C suite has 23 partial variants out of 42. On three zlib modules, 50 of 56 remain partial and every sample-validated build implements the same scalar function. This limits claims about generalization. FP/SIMD states, caller-visible memory, arbitrary pointers, indirect control flow and exceptions remain important blockers.

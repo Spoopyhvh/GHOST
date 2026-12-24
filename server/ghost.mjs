@@ -13,6 +13,8 @@ import { registerLuaTools } from "./lua.mjs";
 import { accessRevision, offline, recordRequest, projectIntegrity, writeApprovedNote } from "./privacy.mjs";
 import { extensionInfo } from "../sdk/report.mjs";
 import { outputSchema } from "./output.mjs";
+import { requireSameEngine } from "./engine-revision.mjs";
+import { bestEffortBody } from "./best-effort.mjs";
 import { registerAnalysisTools } from "./semantics.mjs";
 import { registerCompoundTools, compoundNames } from "./efficiency/compound.mjs";
 import { allows, resolveProfile } from "./efficiency/profiles.mjs";
@@ -412,7 +414,10 @@ function setup() {
   tool(
     "decompile",
     "Read experimental C-like statements with source addresses and IR operations",
-    { project, address, ...page },
+    { project, address, ...page,
+      bestEffort: z.boolean().optional().describe("Add a complete body for a partial function, each line labeled by exactness"),
+      typed: z.boolean().optional().describe("Request readable pseudocode with inferred declarations and parameter names. Takes precedence over readable."),
+      readable: z.boolean().optional().describe("Like bestEffort, in shorter lines with if and loops. from: the bestEffort lines behind each") },
     (a, r) => {
       const f = findFunction(r, a.address),
         s = f.semantic;
@@ -427,6 +432,7 @@ function setup() {
         style: s?.style ?? "block-local",
         declarations: typed,
         limitations: s?.limitations ?? ["Legacy block-local lift"],
+        ...(a.bestEffort || a.readable || a.typed ? { bestEffort: bestEffortBody(db, a.project, r, f, a) } : {}),
       };
     },
   );
@@ -519,8 +525,9 @@ function setup() {
     "Compare header summaries and function names in two approved snapshots",
     { project, other: project, ...page },
     (a, r) => {
-      const b = load(a.other),
-        before = new Set(r.functions.map((f) => f.name)),
+      const b = load(a.other);
+      requireSameEngine([{ id: a.project, report: r }, { id: a.other, report: b }]);
+      const before = new Set(r.functions.map((f) => f.name)),
         after = new Set(b.functions.map((f) => f.name));
       const oldHashes = new Map(r.functions.map((f) => [f.name, f.sha256]));
       const changed = b.functions
