@@ -14,6 +14,10 @@ enum LineTrust: String, Decodable, CaseIterable {
     case .unverified: return "exclamationmark.triangle"
     }
   }
+  func explanation(typed: Bool) -> String {
+    if typed && self == .inferred { return "depends on inferred types, names or calling conventions" }
+    return meaning
+  }
   var meaning: String {
     switch self {
     case .modeled: return "exact translation"
@@ -31,11 +35,46 @@ struct BestEffortLine: Decodable {
   var counts: Bool { ir != "variable" }
 }
 
+// The shorter lines that the engine makes from the lines above. Each one names
+// the lines it stands for, the main one first.
+struct ReadableReply: Decodable {
+  struct Line: Decodable {
+    let address, text: String
+    let confidence: LineTrust
+    let why: String?
+    let from: [Int]
+  }
+  struct Name: Decodable { let shown, type, original: String }
+  let status: String
+  let reason: String?
+  let lines: [Line]?
+  let names: [Name]?
+  let prototype: String?
+  let declarations: [String]?
+
+  // Nil if a line has no source, or a stronger label than one of its sources.
+  func checked(against original: [BestEffortLine], typed: Bool = false) -> [BestEffortLine]? {
+    guard status == "available", let lines else { return nil }
+    let order = LineTrust.allCases
+    var out: [BestEffortLine] = []
+    for line in lines {
+      guard !line.from.isEmpty, line.from.allSatisfy(original.indices.contains),
+        let weakest = line.from.compactMap({ order.firstIndex(of: original[$0].confidence) }).max(),
+        (order[weakest] == line.confidence || (typed && order[weakest] == .modeled && line.confidence == .inferred)), line.address == original[line.from[0]].address
+      else { return nil }
+      out.append(BestEffortLine(address: line.address, ir: original[line.from[0]].ir, text: line.text,
+                                confidence: line.confidence, why: line.why))
+    }
+    return out
+  }
+}
+
 struct BestEffortReply: Decodable {
   struct Body: Decodable {
     let status: String
     let reason: String?
     let lines: [BestEffortLine]?
+    let readable, typedReadable: ReadableReply?
   }
   let address, end, name, status: String
   let beyondReportBudget: Bool
@@ -47,8 +86,37 @@ struct BestEffortListing {
   let lines: [BestEffortLine]
   let counts: [LineTrust: Int]
   let beyondReportBudget: Bool
+  // Only for readable lines: the original lines behind each one.
+  let origins: [[BestEffortLine]]
+  let names: [ReadableReply.Name]
+  // The readable form of these lines: one listing, or none with the reason.
+  let short: [BestEffortListing]
+  let shortReason: String
+  let typeHeader: String?
 
-  init(_ reply: BestEffortReply, lines: [BestEffortLine]) {
+  init(_ reply: BestEffortReply, lines: [BestEffortLine], typed: Bool = false) {
+    let view = typed ? reply.bestEffort.typedReadable : reply.bestEffort.readable
+    var short: [BestEffortListing] = [], shortReason = ""
+    if let view, let shown = view.checked(against: lines, typed: typed),
+       !typed || (view.prototype?.hasSuffix(";") == true && view.declarations != nil) {
+      let header = typed ? view.prototype.map {
+        ((view.declarations ?? []) + [String($0.dropLast()) + " {"]).joined(separator: "\n")
+      } : nil
+      short = [BestEffortListing(reply, lines: shown, origins: view.lines!.map { $0.from.map { lines[$0] } }, names: view.names ?? [], typeHeader: header)]
+    } else {
+      shortReason = view?.status == "available" ? "The engine returned readable lines that do not match their sources."
+        : view?.reason ?? "The engine gave no readable lines."
+    }
+    self.init(reply, lines: lines, origins: [], names: [], short: short, shortReason: shortReason)
+  }
+
+  private init(_ reply: BestEffortReply, lines: [BestEffortLine], origins: [[BestEffortLine]], names: [ReadableReply.Name],
+               short: [BestEffortListing] = [], shortReason: String = "", typeHeader: String? = nil) {
+    self.typeHeader = typeHeader
+    self.origins = origins
+    self.names = names
+    self.short = short
+    self.shortReason = shortReason
     name = reply.name
     address = reply.address
     end = reply.end
@@ -64,17 +132,22 @@ struct BestEffortListing {
     // The name comes from the binary and must not end the comment.
     let title = String(name.unicodeScalars.map { $0.properties.generalCategory == .control ? " " : Character($0) })
       .replacingOccurrences(of: "*/", with: "* /")
-    let header = ["\(title), \(address) to \(end)",
+    let header: [String] = ["\(title), \(address) to \(end)",
       "GHOST best-effort output. Status: partial. This is not verified source code.",
+    ] + (origins.isEmpty ? [] : [typeHeader == nil
+      ? "Readable view. Lines are shortened or joined, and keep the weakest label of the lines they stand for."
+      : "Typed view. Types and names are inferred."])
+      + names.map { "\($0.shown): \($0.type) at \($0.original)" } + [
       "Lines: " + LineTrust.allCases.map { "\(count($0)) \($0.rawValue)" }.joined(separator: ", ")
         + ". Declarations are not counted."]
-      + LineTrust.allCases.map { "\($0.rawValue): \($0.meaning)" }
+      + LineTrust.allCases.map { "\($0.rawValue): \($0.explanation(typed: typeHeader != nil))" }
     let width = lines.map(\.address.count).max() ?? 0
-    return "/* " + header.joined(separator: "\n   ") + " */\n" + lines.map { line in
+    let opening = typeHeader.map { $0 + "\n" } ?? ""
+    return "/* " + header.joined(separator: "\n   ") + " */\n" + opening + lines.map { line in
       "/* " + line.confidence.rawValue.padding(toLength: 10, withPad: " ", startingAt: 0) + "  "
         + line.address.padding(toLength: width, withPad: " ", startingAt: 0) + " */  " + line.text
         + (line.why.map { "  // " + $0 } ?? "")
-    }.joined(separator: "\n") + "\n"
+    }.joined(separator: "\n") + (typeHeader == nil ? "\n" : "\n}\n")
   }
 }
 
@@ -118,6 +191,7 @@ enum BestEffortState {
 struct BestEffortKey: Hashable {
   let document: UUID
   let address: String
+  var typed = false
 }
 
 struct BestEffortRequest {
@@ -233,9 +307,12 @@ func runOnInput(_ command: URL, _ arguments: [String], input: Data, seconds: Dou
   }
 
   nonisolated static func read(_ output: Data, status: Int32, for request: BestEffortRequest) -> BestEffortState {
-    struct Refusal: Decodable { let error: String }
+    struct Refusal: Decodable { let error, reason: String? }
     func failed(_ text: String) -> BestEffortState { .notice(.init(kind: .failed, text: text)) }
-    if let refusal = try? JSONDecoder().decode(Refusal.self, from: output) { return failed(refusal.error) }
+    if let refusal = try? JSONDecoder().decode(Refusal.self, from: output) {
+      if let error = refusal.error { return failed(error) }
+      if request.key.typed, let reason = refusal.reason { return .notice(.init(kind: .unavailable, text: reason)) }
+    }
     guard status == 0, let reply = try? JSONDecoder().decode(BestEffortReply.self, from: output) else {
       return failed("The analysis engine stopped without a readable result.")
     }
@@ -244,7 +321,7 @@ func runOnInput(_ command: URL, _ arguments: [String], input: Data, seconds: Dou
     }
     let body = reply.bestEffort
     if body.status == "available", reply.status != "modeled", let lines = body.lines {
-      return .ready(BestEffortListing(reply, lines: lines))
+      return .ready(BestEffortListing(reply, lines: lines, typed: request.key.typed))
     }
     let reason = body.reason ?? "The engine gave no reason."
     if reply.status == "budget" {

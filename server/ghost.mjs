@@ -415,7 +415,9 @@ function setup() {
     "decompile",
     "Read experimental C-like statements with source addresses and IR operations",
     { project, address, ...page,
-      bestEffort: z.boolean().optional().describe("Add a complete body for a partial function, each line labeled by exactness") },
+      bestEffort: z.boolean().optional().describe("Add a complete body for a partial function, each line labeled by exactness"),
+      typed: z.boolean().optional().describe("Request readable pseudocode with inferred declarations and parameter names. Takes precedence over readable."),
+      readable: z.boolean().optional().describe("Like bestEffort, in shorter lines with if and loops. from: the bestEffort lines behind each") },
     (a, r) => {
       const f = findFunction(r, a.address),
         s = f.semantic;
@@ -430,7 +432,7 @@ function setup() {
         style: s?.style ?? "block-local",
         declarations: typed,
         limitations: s?.limitations ?? ["Legacy block-local lift"],
-        ...(a.bestEffort ? { bestEffort: bestEffortBody(db, a.project, r, f, a) } : {}),
+        ...(a.bestEffort || a.readable || a.typed ? { bestEffort: bestEffortBody(db, a.project, r, f, a) } : {}),
       };
     },
   );

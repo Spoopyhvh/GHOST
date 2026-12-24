@@ -152,6 +152,48 @@ private func notice(_ state: BestEffortState) -> BestEffortNotice? {
       check(text.hasPrefix("/* " + line.confidence.rawValue) && text.contains(line.address) && text.contains(line.text)
         && (line.why.map { text.hasSuffix("// " + $0) } ?? true), text)
     }
+    // Readable lines, with the lines behind each one.
+    check(PartialView.allCases.first == .bestEffort && PartialView.bestEffort.lines(listing)?.origins.isEmpty == true, "default view")
+    guard let short = PartialView.readable.lines(listing) else { return check(false, listing.shortReason) }
+    check(short.lines.count < listing.lines.count && short.origins.count == short.lines.count, "readable lines")
+    for (line, origin) in zip(short.lines, short.origins) {
+      let order = LineTrust.allCases
+      check(origin.first?.address == line.address, line.text)
+      check(origin.map { order.firstIndex(of: $0.confidence)! }.max() == order.firstIndex(of: line.confidence), line.text)
+    }
+    let unknown = listing.lines.filter { $0.confidence == .unverified }.map(\.text)
+    check(unknown.allSatisfy { text in short.origins.joined().contains { $0.text == text } }, "an unverified line is lost")
+    check(short.labeledText.contains("Readable view.") && !listing.labeledText.contains("Readable view."), "copied title")
+    let update = routine("_update")
+    let plainRequest = studio.bestEffortRequest(for: update)!
+    let typedRequest = studio.bestEffortRequest(for: update, typed: true)!
+    check(typedRequest.key != plainRequest.key && update.isPartial, "typed request shares the ordinary cache key")
+    loader.open(typedRequest)
+    let typedState = await settled(loader, typedRequest.key)
+    guard let typed = PartialView.typed.lines(typedState.listing) else {
+      return check(false, typedState.listing?.shortReason ?? "missing typed listing")
+    }
+    check(typed.typeHeader?.contains("*inOutRecord") == true && typed.labeledText.contains("struct ghost_"), "typed header")
+    check(typed.labeledText.contains("inOutRecord->field_0") && typed.labeledText.hasSuffix("}\n"), "typed export")
+    check(typed.origins.count == typed.lines.count && !typed.origins.contains(where: { $0.isEmpty }), "typed sources")
+    let ordinary = await load("_update").listing
+    check(PartialView.typed.lines(ordinary) == nil && PartialView.readable.lines(ordinary) != nil, "ordinary view after typed")
+    check(PartialView.readable.lines(typedState.listing) == nil, "typed output leaks into readable")
+    check(typed.labeledText.contains("Typed view.") && typed.labeledText.contains("inferred types"), "typed explanation")
+    let missingTypes = studio.bestEffortRequest(for: partial, typed: true)!
+    loader.open(missingTypes)
+    let missingState = await settled(loader, missingTypes.key)
+    check(PartialView.typed.lines(missingState.listing) == nil && missingState.listing?.shortReason.isEmpty == false,
+          "missing signature must explain why typed output is unavailable")
+    // Readable lines that do not fit their sources are not shown. The others are.
+    for (name, view) in [("no source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[]}"#),
+                         ("bad source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[9]}"#),
+                         ("stronger label", #"{"address":"0x10","text":"t","confidence":"modeled","from":[0]}"#),
+                         ("other address", #"{"address":"0x11","text":"t","confidence":"unverified","from":[0]}"#)] {
+      let body = #"{"status":"available","lines":[{"address":"0x10","ir":"x","text":"t","confidence":"unverified","why":"w"}],"readable":{"status":"available","lines":[\#(view)],"names":[]}}"#
+      let read = BestEffortLoader.read(reply("0x10", body: body), status: 0, for: request("0x10")).listing
+      check(read != nil && read!.short.isEmpty && read!.shortReason.contains("do not match"), name)
+    }
     check(notice(await load("_empty"))?.kind == .noCode, "empty start")
     let large = notice(await load("_large"))
     check(large?.kind == .tooLarge && large!.text.contains("\(routine("_large").cfg.nodes.count.formatted()) blocks"), "\(String(describing: large))")

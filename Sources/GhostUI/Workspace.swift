@@ -276,7 +276,7 @@ struct Workbench: View {
   @FieldState private var partialView = PartialView.bestEffort
   // Nil for a function whose body is already complete.
   private var partialRequest: BestEffortRequest? {
-    studio.current.flatMap { $0.isPartial ? studio.bestEffortRequest(for: $0) : nil }
+    studio.current.flatMap { $0.isPartial ? studio.bestEffortRequest(for: $0, typed: partialView == .typed) : nil }
   }
   var body: some View {
     VStack(spacing: 0) {
@@ -351,7 +351,7 @@ struct Workbench: View {
                 studio.tab = "Assembly"
                 studio.go(address)
               }
-            } else if studio.tab == "Pseudocode", partialView == .bestEffort, let request = partialRequest {
+            } else if studio.tab == "Pseudocode", partialView != .blocks, let request = partialRequest {
               PartialHeader(loader: studio.bestEffort, key: request.key, view: $partialView)
               BestEffortPane(studio: studio, loader: studio.bestEffort, request: request, view: $partialView)
             } else {

@@ -1044,6 +1044,10 @@ static NSDictionary *singleFunction(const Image &m, unsigned limit, U address, b
     if (!report[@"candidates"] && !report[@"reason"])
       report = [@{@"status": @"unavailable", @"reason": [result[@"limitations"] firstObject] ?: @"Unsupported function."} mutableCopy];
     parameterHints(m, a, f, report);
+    report[@"boundaryRevision"] = @(boundaryRevision);
+    report[@"end"] = hex(f.end);
+    report[@"name"] = f.name.empty() ? [@"sub_" stringByAppendingString:[hex(f.start) substringFromIndex:2]] : str(f.name);
+    report[@"beyondReportBudget"] = @(beyond);
     report[@"address"] = hex(f.start);
     report[@"architecture"] = str(m.arch);
     report[@"schema"] = @1;

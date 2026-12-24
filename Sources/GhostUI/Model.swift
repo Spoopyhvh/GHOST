@@ -232,15 +232,15 @@ private struct PrivacyState: Decodable { let offline: Bool }
   }
   var instruction: Instruction? { decodedInstruction(at: active) }
   var offersBestEffort: Bool { ["arm64", "x86_64"].contains(report?.info.architecture) }
-  func bestEffortRequest(for function: Routine) -> BestEffortRequest? {
+  func bestEffortRequest(for function: Routine, typed: Bool = false) -> BestEffortRequest? {
     // Fresh lines do not belong beside the functions of an older engine.
     guard let report, offersBestEffort, report.outdated != true else { return nil }
     let bounds = (firstInstruction(at: function.address), firstInstruction(at: function.end))
     return BestEffortRequest(
-      key: BestEffortKey(document: document, address: function.address), end: function.end,
+      key: BestEffortKey(document: document, address: function.address, typed: typed), end: function.end,
       blocks: function.cfg.nodes.count, instructions: max(0, (bounds.1 ?? 0) - (bounds.0 ?? 0)), input: data,
       arguments: ["-", report.info.analysisMode ?? openedMode, String(report.info.sliceIndex ?? openedSlice),
-                  String(report.info.instructionBudget ?? openedBudget), "--function", function.address])
+                  String(report.info.instructionBudget ?? openedBudget), typed ? "--types" : "--readable", function.address])
   }
   private func opened(_ new: Report) {
     bestEffort.close()

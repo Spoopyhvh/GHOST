@@ -132,3 +132,9 @@ if (inputRecord_field_48 == 0) goto block_10;
 The pass follows branches and loop edges. Each read must have exactly one possible defining load. If two loads can reach the same read, the register keeps its original spelling throughout. The pass only splits uninitialized 64-bit temporaries written by direct scalar field loads. It skips bodies with calls, indirect jumps or unverified lines.
 
 `bestEffort.typedReadable.splitLocals` maps each split register to a list of entries. Each entry gives the display `name`, the zero-based `definition` line and the list of `uses` in `typedReadable.lines`. Follow those lines' `from` indices for the original evidence. Grouped declarations keep line numbers stable. The one-to-one `localNames` mapping stays separate.
+
+### Desktop and MCP
+
+In the Pseudocode tab of a partial ARM64 or x86-64 function, select **Typed**. GHOST requests the typed body on demand and caches it separately from Best effort and Readable. The declarations and signature appear above the body and are included in labeled copies and exports. Select a line to see its sources. If no supported signature is available, switch to Readable or Best effort.
+
+For an approved project, call `ghost_decompile` with `typed: true`. The flag takes precedence over `readable` and implies `bestEffort`. Each available page has `bestEffort.style` set to `typed`, plus `prototype`, `declarations` and paged `lines`. The outer `declarations` still contains the user's project notes. The `from` indices refer to the field-aware `bestEffort.lines` returned by `GhostCLI FILE --types ADDRESS`. The engine includes the function bounds and boundary revision so the same project checks apply to typed requests. Missing type evidence returns an unavailable reason. Neither interface saves inferred declarations to the project.

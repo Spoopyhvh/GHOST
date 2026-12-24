@@ -14,6 +14,8 @@ folder.joinpath("a.s").write_text(
     "_empty: .space 32\n_large:\n" + branches + " ret\n")
 folder.joinpath("a.c").write_text(
     "extern int outside(int); int shared;\n"
+    "struct record { unsigned id; unsigned long count; unsigned short tag; };\n"
+    "unsigned long update(unsigned long input, struct record *p) { p->id = input; return p->count + p->tag; }\n"
     "int calls(int x) { int y = outside(x) + 3; return y * x; }\n" +
     "".join(f"int many{n}(int *p, int x) {{ p[{n}] = outside(x + {n}); return p[1] + {n}; }}\n" for n in range(80)) +
     "int outside(int x) { __asm__ volatile(\"\"); shared += x; return shared; }\n")

@@ -17,11 +17,20 @@ extension LineTrust {
 
 enum PartialView: String, CaseIterable {
   case bestEffort = "Best effort"
+  case readable = "Readable"
+  case typed = "Typed"
   case blocks = "Block by block"
+
+  // The lines this view shows, if there are any.
+  func lines(_ listing: BestEffortListing?) -> BestEffortListing? {
+    guard self == .readable || self == .typed else { return listing }
+    guard let short = listing?.short.first, (short.typeHeader != nil) == (self == .typed) else { return nil }
+    return short
+  }
 }
 
 // The banner above a partial function: what it is, how much of it can be
-// relied on, what the marks mean, and which of the two views is shown.
+// relied on, what the marks mean, and which view is shown.
 struct PartialBanner: View {
   let listing: BestEffortListing?
   var explains = true  // the marks, when lines are shown or on their way
@@ -34,12 +43,19 @@ struct PartialBanner: View {
         HStack(spacing: 12) { status; Spacer(minLength: 8); actions }
         VStack(alignment: .leading, spacing: 6) { status; actions }
       }
-      if view == .bestEffort, explains {
+      if view == .typed, listing != nil {
+        Text("Types and names are inferred. Choose a line to inspect its sources.")
+          .font(.caption).foregroundStyle(.secondary)
+      } else if view == .readable, listing != nil {
+        Text("Shortened from the Best effort lines. Choose a line to see the lines behind it.")
+          .font(.caption).foregroundStyle(.secondary)
+      }
+      if view != .blocks, explains {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 14) { legend }
           VStack(alignment: .leading, spacing: 2) { legend }
         }.accessibilityElement(children: .combine).accessibilityLabel("Legend. " + LineTrust.allCases
-          .map { $0.title + ": " + $0.meaning + "." }.joined(separator: " "))
+          .map { $0.title + ": " + $0.explanation(typed: view == .typed) + "." }.joined(separator: " "))
       } else if view == .blocks {
         Text("Partial analysis · block-local expressions").font(.caption).foregroundStyle(LineTrust.unverified.color(scheme))
       }
@@ -52,7 +68,7 @@ struct PartialBanner: View {
     HStack(spacing: 12) {
       Text("Partial").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 2)
         .overlay(Capsule().stroke(LineTrust.unverified.color(scheme), lineWidth: 1))
-      if view == .bestEffort, let listing {
+      if view != .blocks, let listing {
         ForEach(LineTrust.allCases, id: \.self) { trust in
           HStack(spacing: 4) {
             Image(systemName: trust.symbol)
@@ -65,7 +81,7 @@ struct PartialBanner: View {
   }
 
   private var spoken: String {
-    guard view == .bestEffort, let listing else { return "Partial function" }
+    guard view != .blocks, let listing else { return "Partial function" }
     return "Partial function. " + LineTrust.allCases
       .map { "\(listing.count($0)) \($0.rawValue)" }.joined(separator: ", ") + " lines."
   }
@@ -75,7 +91,7 @@ struct PartialBanner: View {
       Picker("Pseudocode view", selection: $view) {
         ForEach(PartialView.allCases, id: \.self) { Text($0.rawValue) }
       }.pickerStyle(.segmented).labelsHidden().fixedSize()
-      if view == .bestEffort {
+      if view != .blocks {
         Button { copy() } label: { Label("Copy with labels", systemImage: "doc.on.doc") }
           .labelStyle(.iconOnly).help("Copy with labels").disabled(listing == nil)
         Button { export() } label: { Label("Export with labels", systemImage: "square.and.arrow.up") }
@@ -88,7 +104,7 @@ struct PartialBanner: View {
     ForEach(LineTrust.allCases, id: \.self) { trust in
       HStack(spacing: 4) {
         Image(systemName: trust.symbol).foregroundStyle(trust.color(scheme))
-        Text(trust.title + ": " + trust.meaning).foregroundStyle(.secondary)
+        Text(trust.title + ": " + trust.explanation(typed: view == .typed)).foregroundStyle(.secondary)
       }.font(.caption)
     }
   }
@@ -103,7 +119,7 @@ struct PartialBanner: View {
     guard let listing else { return }
     let panel = NSSavePanel()
     let safe = String(listing.name.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") ? $0 : "_" }.prefix(80))
-    panel.nameFieldStringValue = safe + "-partial.c"
+    panel.nameFieldStringValue = safe + (view == .typed ? "-typed.c" : view == .readable ? "-readable.c" : "-partial.c")
     panel.allowedContentTypes = [.cSource]
     panel.message = "Every line keeps its label."
     guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -128,12 +144,15 @@ struct BestEffortPane: View {
         }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .accessibilityElement(children: .combine)
       case .notice(let notice): message(notice)
-      case .ready(let listing): code(listing)
+      case .ready(let listing):
+        if let shown = view.lines(listing) { code(shown).id(view) } else {
+          message(.init(kind: .unavailable, text: listing.shortReason))
+        }
       }
     }.task(id: request.key) {
       chosen = nil
       loader.open(request)
-    }
+    }.onChange(of: view) { chosen = nil }
   }
 
   private func message(_ notice: BestEffortNotice) -> some View {
@@ -142,6 +161,9 @@ struct BestEffortPane: View {
       Text(notice.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
       HStack {
         if notice.canRetry { Button("Try again") { loader.open(request, again: true) } }
+        if view == .typed || view == .readable, loader.state(for: request.key).listing != nil {
+          Button("Show best effort") { view = .bestEffort }
+        }
         Button("Show block by block") { view = .blocks }
         Button("Show assembly") { studio.tab = "Assembly" }
       }
@@ -161,8 +183,11 @@ struct BestEffortPane: View {
       ScrollViewReader { proxy in
         ScrollView([.vertical, .horizontal]) {
           LazyVStack(alignment: .leading, spacing: 1) {
+            if let header = listing.typeHeader {
+              Text(verbatim: header).font(.system(.body, design: .monospaced)).textSelection(.enabled).padding(.horizontal, 12)
+            }
             ForEach(listing.lines.indices, id: \.self) { row in
-              BestEffortRow(line: listing.lines[row], selected: row == selected) {
+              BestEffortRow(line: listing.lines[row], typed: view == .typed, selected: row == selected) {
                 chosen = row
                 studio.go(listing.lines[row].address)
               }
@@ -173,6 +198,7 @@ struct BestEffortPane: View {
                 }
               }.id(row)
             }
+            if listing.typeHeader != nil { Text("}").font(.system(.body, design: .monospaced)).padding(.horizontal, 12) }
           }.padding(.vertical, 6)
         }.onChange(of: studio.active, initial: true) { _, address in
           guard address != listing.address, let row = selection(listing), row != chosen else { return }
@@ -180,7 +206,9 @@ struct BestEffortPane: View {
         }
       }
       Divider()
-      BestEffortDetail(line: selected.map { listing.lines[$0] }, instruction: studio.instruction) {
+      BestEffortDetail(line: selected.map { listing.lines[$0] }, typed: view == .typed,
+                       origins: selected.flatMap { listing.origins.indices.contains($0) ? listing.origins[$0] : nil } ?? [],
+                       instruction: studio.instruction) {
         studio.tab = "Assembly"
       }
     }
@@ -189,12 +217,13 @@ struct BestEffortPane: View {
 
 private struct BestEffortRow: View {
   let line: BestEffortLine
+  let typed: Bool
   let selected: Bool
   let choose: () -> Void
   @Environment(\.colorScheme) private var scheme
 
   private var tip: String {
-    let text = line.why.map { ". " + $0 } ?? ": " + line.confidence.meaning
+    let text = line.why.map { ". " + $0 } ?? ": " + line.confidence.explanation(typed: typed)
     return line.confidence.title + text
   }
   private var spoken: String { line.confidence.title + ". " + line.text.trimmingCharacters(in: .whitespaces) }
@@ -227,6 +256,8 @@ private struct BestEffortRow: View {
 // The machine code behind the chosen line, and why the line has its label.
 private struct BestEffortDetail: View {
   let line: BestEffortLine?
+  let typed: Bool
+  let origins: [BestEffortLine]
   let instruction: Instruction?
   let showAssembly: () -> Void
   @Environment(\.colorScheme) private var scheme
@@ -240,6 +271,7 @@ private struct BestEffortDetail: View {
               .font(.caption).foregroundStyle(.secondary)
           }
           reason(line)
+          if !origins.isEmpty { sources }
         }
         Spacer(minLength: 0)
         Button("Show in Assembly", action: showAssembly).controlSize(.small)
@@ -251,6 +283,20 @@ private struct BestEffortDetail: View {
       .background(Color.secondary.opacity(0.10))
   }
 
+  // The best-effort lines that a readable line stands for.
+  private var sources: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("From").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        ForEach(origins.indices, id: \.self) { n in
+          Text(origins[n].address + "   " + origins[n].text.trimmingCharacters(in: .whitespaces))
+            .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+            .accessibilityLabel("From address \(origins[n].address). \(origins[n].text)")
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+    }.frame(height: min(110, 18 + 17 * CGFloat(origins.count)))
+  }
+
   private func code(_ i: Instruction) -> some View {
     let text = i.operands.isEmpty ? i.mnemonic : i.mnemonic + " " + i.operands
     let bytes = spaced(i.bytes)
@@ -260,7 +306,7 @@ private struct BestEffortDetail: View {
   }
 
   private func reason(_ line: BestEffortLine) -> some View {
-    let meaning = line.confidence.meaning
+    let meaning = line.confidence.explanation(typed: typed)
     let text = line.why ?? meaning.prefix(1).uppercased() + String(meaning.dropFirst()) + "."
     return HStack(alignment: .firstTextBaseline, spacing: 5) {
       Image(systemName: line.confidence.symbol)
@@ -288,7 +334,7 @@ struct PartialHeader: View {
     if case .notice = state {
       PartialBanner(listing: nil, explains: false, view: $view)
     } else {
-      PartialBanner(listing: state.listing, view: $view)
+      PartialBanner(listing: view.lines(state.listing), explains: state.listing == nil || view.lines(state.listing) != nil, view: $view)
     }
   }
 }

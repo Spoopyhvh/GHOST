@@ -34,7 +34,7 @@ Existing, changed by the readable view:
 | `Sources/GhostCLI/main.cpp` | Add `--readable 0xADDRESS` | 1 |
 | `scripts/test.sh` | Run the new tests | 1 |
 | `server/best-effort.mjs`, `server/ghost.mjs` | Optional readable lines in the decompile tool | 4 |
-| `Sources/GhostUI/BestEffort.swift`, `BestEffortView.swift`, `Workspace.swift` | Third choice in the view picker | 4 |
+| `Sources/GhostUI/BestEffort.swift`, `BestEffortView.swift`, `Workspace.swift`, `Model.swift` | Third choice in the view picker | 4 |
 | `tests/best_effort_readers.mjs`, `tests/best_effort_mcp.mjs`, `tests/best_effort_app.swift` | New cases only | 4 |
 | `docs/KNOWN_LIMITATIONS.md`, `docs/USAGE.md` | Describe the view | 4 |
 
@@ -185,7 +185,8 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 | Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
 | 1. Pass, `--readable`, cleanup | `53a9068` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
 | 2. Moved values, names, saved registers | `0f0e20f` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
-| 3. `if`, loops, `break`, `continue` | the commit after `0f0e20f` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
+| 3. `if`, loops, `break`, `continue` | `eab5454` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
+| 4. App and MCP | the commit after `eab5454` | The Pseudocode tab has a third choice, Readable, and Best effort stays the default. One engine run gives both. Choosing a line shows the best-effort lines behind it. `ghost_decompile` takes `readable`, with paging. Both refuse readable lines that have no source or a stronger label than a source. Every test in `scripts/test.sh` passes, except the ones skipped as above. |
 
 ## Backend integration check at 2ac00be
 
@@ -198,3 +199,7 @@ The standalone readable branch passed 37,800 comparisons across 126 functions us
 ## Typed preview integration of milestone 3
 
 Codex merged milestone 3 (`eab5454`) into `integration/typed-readable` on top of `6fe94b3`. The separate readable branch and its app and MCP changes remain independent. The typed pass now follows the loop edges in the displayed body before splitting reused registers. A conditional `continue` in a `do` loop can bypass a field load and reach the closing test with the previous value. The regression in `tests/readable.py` checks that both this case and an early `break` keep the shared register.
+
+## Desktop and MCP integration in the typed preview
+
+Codex merged the readable app and MCP commit `a720017` into `integration/typed-readable`. The new Typed choice and `ghost_decompile` option `typed: true` request `--types` separately. The typed view can mark a modeled line inferred when it introduces a name. Unverified lines cannot gain confidence. See [type recovery](TYPE_RECOVERY.md) for the interface.
