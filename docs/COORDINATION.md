@@ -172,6 +172,10 @@ The view is developed on zlib and on small programs written for the tests. md4c,
 
 This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and the backend note holds out cJSON and heatshrink. The nine wrong results on md4c and libtommath are not being investigated by the readable view.
 
+## Decisions
+
+- 2026-12-24: the project owner approved the three memory expectations that `4d60a7e` changed in `tests/best_effort_memory.py` (`ldr q0,[x1]`, `stp q0,q1,[x1]` and `movups xmm0,[rsi]`).
+
 ## Open points for Codex
 
 1. Answered by rules 8 and 9: how vector loads, stores and XOR are printed.
@@ -186,7 +190,7 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 | 1. Pass, `--readable`, cleanup | `53a9068` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
 | 2. Moved values, names, saved registers | `0f0e20f` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
 | 3. `if`, loops, `break`, `continue` | `eab5454` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
-| 4. App and MCP | the commit after `eab5454` | The Pseudocode tab has a third choice, Readable, and Best effort stays the default. One engine run gives both. Choosing a line shows the best-effort lines behind it. `ghost_decompile` takes `readable`, with paging. Both refuse readable lines that have no source or a stronger label than a source. Every test in `scripts/test.sh` passes, except the ones skipped as above. |
+| 4. App and MCP | `a720017` | The Pseudocode tab has a third choice, Readable, and Best effort stays the default. One engine run gives both. Choosing a line shows the best-effort lines behind it. `ghost_decompile` takes `readable`, with paging. Both refuse readable lines that have no source or a stronger label than a source. Every test in `scripts/test.sh` passes, except the ones skipped as above. |
 
 ## Backend integration check at 2ac00be
 

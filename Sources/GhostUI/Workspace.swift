@@ -273,7 +273,7 @@ struct Workbench: View {
     theme.media.animates(visible: visible, reducedMotion: reducedMotion, analyzing: studio.busy)
   }
   private var isGuts: Bool { appearance == GutsTheme.name }
-  @FieldState private var partialView = PartialView.bestEffort
+  @AppStorage("partialView") private var partialView = PartialView.bestEffort
   // Nil for a function whose body is already complete.
   private var partialRequest: BestEffortRequest? {
     studio.current.flatMap { $0.isPartial ? studio.bestEffortRequest(for: $0, typed: partialView == .typed) : nil }
