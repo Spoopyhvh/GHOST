@@ -103,6 +103,12 @@ dist/GhostCLI sample --types 0x100001000 |
     else .reason // "No typed body" end'
 ```
 
-For example, a store through the second parameter can become `inOutRecord->field_0 = (uint32_t)(x0);`. Register initializers use parameter names and convert pointers through `uintptr_t`. Later writes to the same register still use the register name. The view preserves the positional readable view's evidence indices, hidden lines and stack names. Rewritten lines are at best inferred.
+For example, a store through the second parameter can become `inOutRecord->field_0 = (uint32_t)(arg0Value);`. Register initializers use parameter names and convert pointers through `uintptr_t`. A register with multiple visible definitions keeps its register name. The view preserves the positional readable view's evidence indices, hidden lines and stack names. Rewritten lines are at best inferred.
 
 The view stays unavailable when the signature is missing, a field cannot be matched, or a suggested `int` parameter could lose the upper register bits. The positional `bestEffort.readable` remains available independently. This is pseudocode. Some functions still require stack inputs, vector types or stand-ins for unsupported operations.
+
+### Local names
+
+The typed view includes a `localNames` object mapping each renamed register or temporary to its display name. For example, after loading two fields, `return x8 + x9;` can become `return inOutRecord_field_8 + inOutRecord_field_10;`. The suffixes are hexadecimal byte offsets. Parameter copies use names such as `arg0Value` and `inputRecordAddress`.
+
+Names come from a single visible parameter initializer or direct field load in straight-line code. The pass skips ambiguous definitions, name collisions and bodies with calls, branches or unverified lines. It preserves comments and evidence links. Use `bestEffort.readable` to see the original register spellings.

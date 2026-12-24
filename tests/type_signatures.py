@@ -94,6 +94,11 @@ unsigned long update(unsigned long input, struct record *p) {
         assert typed["hidden"] == raw["hidden"] and typed["names"] == raw["names"]
         assert [l["from"] for l in typed["lines"]] == [l["from"] for l in raw["lines"]]
         body = [l["text"] for l in typed["lines"]]
+        locals_ = typed["localNames"]
+        assert locals_["x0" if arm else "rdi"] == "arg0Value"
+        assert set(locals_.values()) >= {"inOutRecord_field_8", "inOutRecord_field_10"}
+        assert any("return " in l and "inOutRecord_field_8" in l and "inOutRecord_field_10" in l for l in body)
+        assert not two["localNames"].keys() & ({"x8", "x9"} if arm else {"rax", "rcx"})
         assert any("inOutRecord->field_0" in l for l in body)
         assert any(" = arg0;" in l for l in body)
         assert all("arg1->" not in l for l in body)

@@ -1257,6 +1257,74 @@ NSDictionary *view(NSDictionary *body) {
   return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden, @"names" : names};
 }
 
+// Use the final visible assignments: a folded write no longer reuses the
+// local. Keep the register spelling when a second definition, hidden side
+// effect or control-flow edge would require reasoning about live ranges.
+static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *params) {
+  std::set<Text> declared, used, invalid, written;
+  std::map<Text, Text> choices;
+  for (NSDictionary *line in lines) {
+    if (weakness(line[@"confidence"]) > 1) return @{};
+    const Text code = withoutComments([line[@"text"] UTF8String]);
+    if (code.find_first_of("{}:\"'") != Text::npos || code.starts_with("goto ") ||
+        code.starts_with("if ") || code.find("memcpy(") != Text::npos) return @{};
+    NSNumber *first = [line[@"from"] firstObject];
+    NSDictionary *source = rows[first.unsignedIntegerValue];
+    for (NSNumber *index in line[@"from"])
+      if ([rows[index.unsignedIntegerValue][@"ir"] hasPrefix:@"unknown."]) return @{};
+    eachWord(code, [&](const Text &word) { used.insert(word); });
+    const bool variable = [source[@"ir"] isEqual:@"variable"];
+    if (variable && code.starts_with("uint64_t ")) declared.insert(Values::variable(code));
+    const size_t equal = code.find(" = ");
+    const Text lhs = variable ? Values::variable(code) : code.substr(0, equal);
+    if (equal != Text::npos && declared.contains(lhs)) {
+      if (!written.insert(lhs).second) invalid.insert(lhs);
+      NSDictionary *param = params[utf8(lhs)];
+      if (variable && param) {
+        NSString *name = param[@"suggestedName"] ?: param[@"name"];
+        choices[lhs] = Text(name.UTF8String) + ([param[@"suggestedType"] hasSuffix:@"*"] ? "Address" : "Value");
+      } else if ([source[@"ir"] isEqual:@"memory.load"] && source[@"field"]) {
+        NSDictionary *field = source[@"field"];
+        NSString *base = params[field[@"register"]][@"suggestedName"];
+        NSString *member = [[field[@"expression"] componentsSeparatedByString:@"->"] lastObject];
+        if (base && member && code.substr(equal + 3) == Text(base.UTF8String) + "->" + member.UTF8String + ";")
+          choices[lhs] = Text(base.UTF8String) + "_" + member.UTF8String;
+      }
+    }
+    if (!variable) eachWord(code, [&](const Text &word) {
+      if (declared.contains(word) && !written.contains(word)) invalid.insert(word);
+    });
+  }
+  NSMutableDictionary *names = NSMutableDictionary.dictionary;
+  for (const auto &[reg, name] : choices)
+    if (!invalid.contains(reg) && used.insert(name).second) names[utf8(reg)] = utf8(name);
+  if (!names.count) return names;
+  for (NSMutableDictionary *line in lines) {
+    const Text text = [line[@"text"] UTF8String];
+    Text out;
+    for (size_t i = 0; i < text.size();) {
+      if (text.compare(i, 2, "/*") == 0) {
+        const size_t end = text.find("*/", i + 2);
+        const size_t next = end == Text::npos ? text.size() : end + 2;
+        out.append(text, i, next - i);
+        i = next;
+      } else if (isWord(text[i])) {
+        size_t end = i + 1;
+        while (end < text.size() && isWord(text[end])) ++end;
+        const Text word = text.substr(i, end - i);
+        NSString *replacement = names[utf8(word)];
+        out += replacement ? replacement.UTF8String : word;
+        i = end;
+      } else out += text[i++];
+    }
+    if (out != text) {
+      line[@"text"] = utf8(out);
+      line[@"confidence"] = @"inferred";
+    }
+  }
+  return names;
+}
+
 // Bind only entry initializers and field expressions identified by the
 // backend. A register may be overwritten later, even on the first line.
 static NSDictionary *typedView(NSDictionary *report, NSDictionary *view) {
@@ -1307,6 +1375,7 @@ static NSDictionary *typedView(NSDictionary *report, NSDictionary *view) {
     [lines addObject:out];
   }
   NSMutableDictionary *result = [view mutableCopy];
+  result[@"localNames"] = nameLocals(lines, rows, params);
   result[@"lines"] = lines;
   result[@"prototype"] = prototype;
   result[@"declarations"] = declarations.array;
