@@ -111,4 +111,8 @@ The view stays unavailable when the signature is missing, a field cannot be matc
 
 The typed view includes a `localNames` object mapping each renamed register or temporary to its display name. For example, after loading two fields, `return x8 + x9;` can become `return inOutRecord_field_8 + inOutRecord_field_10;`. The suffixes are hexadecimal byte offsets. Parameter copies use names such as `arg0Value` and `inputRecordAddress`.
 
-Names come from a single visible parameter initializer or direct field load before the first control-flow split. The pass checks the entire body for reassignments and skips ambiguous definitions, name collisions and bodies with calls or unverified lines. It preserves comments and evidence links. Use `bestEffort.readable` to see the original register spellings.
+Names come from a single visible parameter initializer or direct field load before the first control-flow split. The pass checks the entire body for reassignments and skips ambiguous definitions, name collisions and unverified operations other than calls. It preserves comments and evidence links. Use `bestEffort.readable` to see the original register spellings.
+
+Across calls, every call must list the register in `call.kept`. A direct copy of an incoming pointer may then appear as `inputRecordAddressCopy`. Registers in the call text keep their original names, and the call retains its unverified label and comments.
+
+A simple `do` loop can use `loopIndex` when a local starts at zero immediately before the loop, increases by one immediately before its closing test, and appears on the left of the test’s less-than comparison. Other strides, nested control flow and additional writes prevent that name.

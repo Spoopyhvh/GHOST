@@ -1257,21 +1257,41 @@ NSDictionary *view(NSDictionary *body) {
   return @{@"status" : @"available", @"lines" : out, @"hidden" : hidden, @"names" : names};
 }
 
-// Use the final visible assignments: a folded write no longer reuses the
-// local. Keep the register spelling when a second definition, hidden side
-// effect or control-flow edge would require reasoning about live ranges.
+// A folded write no longer reuses the local. Recognize one exception to
+// single assignment: a zero initializer followed by a unit-step do loop
+// whose closing comparison tests the updated value.
 static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *params) {
   std::set<Text> declared, used, invalid, written;
   std::map<Text, Text> choices;
-  bool entry = true;
-  for (NSDictionary *line in lines) {
-    if (weakness(line[@"confidence"]) > 1) return @{};
+  bool entry = true, hasCall = false;
+  Text previous, counter;
+  for (NSUInteger i = 0; i < lines.count; ++i) {
+    NSDictionary *line = lines[i];
     const Text code = withoutComments([line[@"text"] UTF8String]);
-    if (code.find_first_of("\"'") != Text::npos || code.find("memcpy(") != Text::npos) return @{};
-    if (code.find_first_of("{}:") != Text::npos || code.starts_with("goto ") || code.starts_with("if "))
-      entry = false;
     NSNumber *first = [line[@"from"] firstObject];
     NSDictionary *source = rows[first.unsignedIntegerValue];
+    const bool call = [source[@"ir"] isEqual:@"unknown.call"];
+    if (call) {
+      hasCall = true;
+      NSArray *kept = source[@"call"][@"kept"];
+      if (![kept isKindOfClass:NSArray.class]) return @{};
+      for (const Text &reg : declared)
+        if (![kept containsObject:utf8(reg)]) invalid.insert(reg);
+      // Keep the entire call verbatim, including argument and effect notes.
+      eachWord(code, [&](const Text &word) { invalid.insert(word); used.insert(word); });
+      entry = false;
+      previous.clear();
+      continue;
+    }
+    if (weakness(line[@"confidence"]) > 1 || code.find_first_of("\"'") != Text::npos ||
+        code.find("memcpy(") != Text::npos) return @{};
+    if (code.find_first_of("{}:") != Text::npos || code.starts_with("goto ") || code.starts_with("if ")) {
+      counter.clear();
+      if (entry && code == "do {" && previous.ends_with(" = 0;"))
+        counter = previous.substr(0, previous.size() - 5);
+      entry = false;
+    }
+    previous = code;
     for (NSNumber *index in line[@"from"])
       if ([rows[index.unsignedIntegerValue][@"ir"] hasPrefix:@"unknown."]) return @{};
     eachWord(code, [&](const Text &word) { used.insert(word); });
@@ -1280,11 +1300,24 @@ static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *par
     const size_t equal = code.find(" = ");
     const Text lhs = variable ? Values::variable(code) : code.substr(0, equal);
     if (equal != Text::npos && declared.contains(lhs)) {
-      if (!written.insert(lhs).second) invalid.insert(lhs);
       NSDictionary *param = params[utf8(lhs)];
+      // A retained entry initializer for a saved register is harmless
+      // only if no visible line reads it before the first assignment.
+      if (variable && !param && code == "uint64_t " + lhs + " = in_" + lhs + ";") continue;
+      if (!written.insert(lhs).second) {
+        const bool step = lhs == counter && code == lhs + " = " + lhs + " + 1;" && i + 1 < lines.count;
+        const Text next = step ? withoutComments([lines[i + 1][@"text"] UTF8String]) : "";
+        if (step && next.starts_with("} while (" + lhs + " < ") && next.ends_with(");"))
+          choices[lhs] = "loopIndex";
+        else invalid.insert(lhs);
+      }
+      const Text input = code.ends_with(";") ? code.substr(equal + 3, code.size() - equal - 4) : "";
       if (variable && param) {
         NSString *name = param[@"suggestedName"] ?: param[@"name"];
         choices[lhs] = Text(name.UTF8String) + ([param[@"suggestedType"] hasSuffix:@"*"] ? "Address" : "Value");
+      } else if (entry && params[utf8(input)]) {
+        if (choices.contains(input) && !invalid.contains(input) && input != lhs)
+          choices[lhs] = choices.at(input) + "Copy";
       } else if (entry && [source[@"ir"] isEqual:@"memory.load"] && source[@"field"]) {
         NSDictionary *field = source[@"field"];
         NSString *base = params[field[@"register"]][@"suggestedName"];
@@ -1299,7 +1332,8 @@ static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *par
   }
   NSMutableDictionary *names = NSMutableDictionary.dictionary;
   for (const auto &[reg, name] : choices)
-    if (!invalid.contains(reg) && used.insert(name).second) names[utf8(reg)] = utf8(name);
+    if ((hasCall || !name.ends_with("Copy")) && !invalid.contains(reg) && used.insert(name).second)
+      names[utf8(reg)] = utf8(name);
   if (!names.count) return names;
   for (NSMutableDictionary *line in lines) {
     const Text text = [line[@"text"] UTF8String];
@@ -1319,7 +1353,7 @@ static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *par
         i = end;
       } else out += text[i++];
     }
-    if (out != text) {
+    if (out != text && weakness(line[@"confidence"]) < 2) {
       line[@"text"] = utf8(out);
       line[@"confidence"] = @"inferred";
     }

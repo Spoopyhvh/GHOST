@@ -73,6 +73,96 @@ _vectors:
         vector, = inspect("vectors")["candidates"]
         assert "uint8_t field_0[16]" in vector["declaration"]
 
+        # A simple counted loop and a field preserved across a real call.
+        lib = root / "names.dylib"
+        asm.write_text(""".globl _loop,_caller,_other
+_loop:
+ ldr x8,[x0]
+ ldr x9,[x0,#8]
+ mov x10,#0
+Ltop:
+ add x9,x9,x10
+ add x10,x10,#1
+ cmp x10,x8
+ b.lo Ltop
+ mov x0,x9
+ ret
+_caller:
+ stp x19,x30,[sp,#-16]!
+ ldr x19,[x0]
+ ldr x8,[x0,#8]
+ bl _other
+ add x0,x19,#1
+ ldp x19,x30,[sp],#16
+ ret
+_other:
+ ret
+""" if arm else """.intel_syntax noprefix
+.globl _loop,_caller,_other
+_loop:
+ mov r8,[rdi]
+ mov r9,[rdi+8]
+ xor r10d,r10d
+Ltop:
+ add r9,r10
+ inc r10
+ cmp r10,r8
+ jb Ltop
+ mov rax,r9
+ ret
+_caller:
+ push rbx
+ mov rbx,[rdi]
+ mov r8,[rdi+8]
+ call _other
+ lea rax,[rbx+1]
+ pop rbx
+ ret
+_other:
+ ret
+""")
+        run("clang", "-arch", arch, "-dynamiclib", asm, "-o", lib)
+        def named_body(name):
+            catalog = json.loads(subprocess.check_output([CLI, lib]))
+            addr = next(f["address"] for f in catalog["functions"] if f["name"].lstrip("_") == name)
+            return json.loads(subprocess.check_output([CLI, lib, "--types", addr]))["bestEffort"]
+        loop = named_body("loop")["typedReadable"]
+        counter = "x10" if arm else "r10"
+        assert loop["localNames"][counter] == "loopIndex"
+        assert any("while (loopIndex < inputRecord_field_0)" in l["text"] for l in loop["lines"])
+        assert ("x9" if arm else "r9") not in loop["localNames"]
+        loop_test, loop_exe = root / "loop.c", root / "loop"
+        record_type = loop["declarations"][0].split("{")[0].strip()
+        function = loop["prototype"].split()[1].split("(")[0]
+        loop_test.write_text("\n".join([
+            "#include <stdint.h>", *loop["declarations"], loop["prototype"][:-1] + " {",
+            *(line["text"] for line in loop["lines"]), "}",
+            "extern uint64_t loop(void *);",
+            "int main(void) {",
+            "  for (uint64_t i=1; i<=256; ++i) {",
+            "    " + record_type + " fields = {.field_0=i, .field_8=i*0x9e3779b97f4a7c15ULL};",
+            f"    if (loop(&fields) != {function}(&fields)) return 1;",
+            "  }",
+            "}",
+        ]))
+        run("clang", "-arch", arch, "-O1", loop_test, asm, "-o", loop_exe)
+        run(loop_exe)
+        call = named_body("caller")
+        preserved = "x19" if arm else "rbx"
+        assert call["typedReadable"]["localNames"] == {preserved: "inputRecord_field_0"}
+        assert any("return inputRecord_field_0 + 1;" in l["text"] for l in call["typedReadable"]["lines"])
+        for old, new in zip(call["readable"]["lines"], call["typedReadable"]["lines"]):
+            if old["confidence"] == "unverified":
+                assert old == new
+        variant = asm.read_text().replace("x10,#1", "x10,#2").replace("inc r10", "add r10,2")
+        variant = variant.replace("ldr x19,[x0]", "mov x19,x0\n ldr x9,[x0]")
+        variant = variant.replace("mov rbx,[rdi]", "mov rbx,rdi\n mov r10,[rdi]")
+        asm.write_text(variant)
+        run("clang", "-arch", arch, "-dynamiclib", asm, "-o", lib)
+        assert counter not in named_body("loop")["typedReadable"]["localNames"]
+        assert named_body("caller")["typedReadable"]["localNames"] == {preserved: "inputRecordAddressCopy"}
+
+        print(arch, "PASS 256 native loop comparisons and call preservation checks")
         src = root / "update.c"
         src.write_text("""
 struct record { unsigned id; unsigned long count; unsigned short tag; };
