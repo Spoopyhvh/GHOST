@@ -1263,11 +1263,13 @@ NSDictionary *view(NSDictionary *body) {
 static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *params) {
   std::set<Text> declared, used, invalid, written;
   std::map<Text, Text> choices;
+  bool entry = true;
   for (NSDictionary *line in lines) {
     if (weakness(line[@"confidence"]) > 1) return @{};
     const Text code = withoutComments([line[@"text"] UTF8String]);
-    if (code.find_first_of("{}:\"'") != Text::npos || code.starts_with("goto ") ||
-        code.starts_with("if ") || code.find("memcpy(") != Text::npos) return @{};
+    if (code.find_first_of("\"'") != Text::npos || code.find("memcpy(") != Text::npos) return @{};
+    if (code.find_first_of("{}:") != Text::npos || code.starts_with("goto ") || code.starts_with("if "))
+      entry = false;
     NSNumber *first = [line[@"from"] firstObject];
     NSDictionary *source = rows[first.unsignedIntegerValue];
     for (NSNumber *index in line[@"from"])
@@ -1283,7 +1285,7 @@ static NSDictionary *nameLocals(NSArray *lines, NSArray *rows, NSDictionary *par
       if (variable && param) {
         NSString *name = param[@"suggestedName"] ?: param[@"name"];
         choices[lhs] = Text(name.UTF8String) + ([param[@"suggestedType"] hasSuffix:@"*"] ? "Address" : "Value");
-      } else if ([source[@"ir"] isEqual:@"memory.load"] && source[@"field"]) {
+      } else if (entry && [source[@"ir"] isEqual:@"memory.load"] && source[@"field"]) {
         NSDictionary *field = source[@"field"];
         NSString *base = params[field[@"register"]][@"suggestedName"];
         NSString *member = [[field[@"expression"] componentsSeparatedByString:@"->"] lastObject];

@@ -111,4 +111,4 @@ The view stays unavailable when the signature is missing, a field cannot be matc
 
 The typed view includes a `localNames` object mapping each renamed register or temporary to its display name. For example, after loading two fields, `return x8 + x9;` can become `return inOutRecord_field_8 + inOutRecord_field_10;`. The suffixes are hexadecimal byte offsets. Parameter copies use names such as `arg0Value` and `inputRecordAddress`.
 
-Names come from a single visible parameter initializer or direct field load in straight-line code. The pass skips ambiguous definitions, name collisions and bodies with calls, branches or unverified lines. It preserves comments and evidence links. Use `bestEffort.readable` to see the original register spellings.
+Names come from a single visible parameter initializer or direct field load before the first control-flow split. The pass checks the entire body for reassignments and skips ambiguous definitions, name collisions and bodies with calls or unverified lines. It preserves comments and evidence links. Use `bestEffort.readable` to see the original register spellings.

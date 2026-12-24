@@ -12,7 +12,15 @@ with tempfile.TemporaryDirectory() as tmp:
         arm = arch == "arm64"
         asm, obj = root / "test.s", root / "test.o"
         asm.write_text((".p2align 2\n" if arm else ".intel_syntax noprefix\n") + f"""
-.globl _sparse, _gap, _idle, _vectors, _two
+.globl _sparse, _gap, _idle, _vectors, _two, _checked
+_checked:
+ {"cbz x0, Lempty" if arm else "test rdi,rdi; jz Lempty"}
+ {"ldr w8,[x0]" if arm else "mov ecx,[rdi]"}
+ {"ldr w0,[x0,#4]" if arm else "mov eax,[rdi+4]"}
+ ret
+Lempty:
+ {"mov x0,#0" if arm else "xor eax,eax"}
+ ret
 _two:
  {"ldr w8,[x0]" if arm else "mov eax,[rdi]"}
  {"ldr w9,[x0,#4]" if arm else "mov ecx,[rdi+4]"}
@@ -43,6 +51,10 @@ _vectors:
             return report("--types", address)
         run("clang", "-arch", arch, "-c", asm, "-o", obj)
         assert inspect("gap")["bestEffort"]["typedReadable"]["status"] == "unavailable"
+        checked = inspect("checked")["bestEffort"]["typedReadable"]
+        # The arm64 result overwrites the input on one path. On x86 the
+        # incoming pointer is distinct from the result on both paths.
+        assert checked["localNames"] == ({} if arm else {"rdi": "inputRecordAddress"})
         two = inspect("two")["bestEffort"]["typedReadable"]
         assert len(two["declarations"]) == 2
         for name in ("inputRecord", "inputRecord_1"):
