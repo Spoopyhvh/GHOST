@@ -164,6 +164,12 @@ private func notice(_ state: BestEffortState) -> BestEffortNotice? {
     let unknown = listing.lines.filter { $0.confidence == .unverified }.map(\.text)
     check(unknown.allSatisfy { text in short.origins.joined().contains { $0.text == text } }, "an unverified line is lost")
     check(short.labeledText.contains("Readable view.") && !listing.labeledText.contains("Readable view."), "copied title")
+    // Only exact declarations fold, and only in the readable view.
+    check(listing.foldable.isEmpty && !short.foldable.isEmpty, "folded declarations")
+    check(short.foldable.allSatisfy { !short.lines[$0].counts && short.lines[$0].confidence == .modeled }, "a line of code folds")
+    let slots = #"{"status":"available","lines":[{"address":"0x10","ir":"x","text":"t","confidence":"modeled"}],"readable":{"status":"available","lines":[{"address":"0x10","text":"var_20 = x0;","confidence":"modeled","from":[0]}],"names":[{"shown":"var_2","type":"uint64_t","original":"a"},{"shown":"var_20","type":"uint64_t","original":"b"}]}}"#
+    let slot = BestEffortLoader.read(reply("0x10", body: slots), status: 0, for: request("0x10")).listing!.short[0]
+    check(slot.names(in: slot.lines[0]).map(\.shown) == ["var_20"], "slot names")
     // Readable lines that do not fit their sources are not shown. The others are.
     for (name, view) in [("no source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[]}"#),
                          ("bad source", #"{"address":"0x10","text":"t","confidence":"unverified","from":[9]}"#),

@@ -113,6 +113,17 @@ struct BestEffortListing {
     counts = Dictionary(grouping: lines.filter(\.counts), by: \.confidence).mapValues(\.count)
   }
 
+  // Declarations that the readable view can fold away: exact ones only.
+  var foldable: Set<Int> {
+    origins.isEmpty ? [] : Set(lines.indices.filter { !lines[$0].counts && lines[$0].confidence == .modeled })
+  }
+
+  // The stack slots that a line names.
+  func names(in line: BestEffortLine) -> [ReadableReply.Name] {
+    let words = Set(line.text.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init))
+    return names.filter { words.contains($0.shown) }
+  }
+
   func count(_ trust: LineTrust) -> Int { counts[trust] ?? 0 }
 
   // Copied and exported text. Every line starts with its label and address.

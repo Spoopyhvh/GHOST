@@ -127,6 +127,7 @@ struct BestEffortPane: View {
   let request: BestEffortRequest
   @Binding var view: PartialView
   @FieldState private var chosen: Int?
+  @AppStorage("readableDeclarations") private var showsDeclarations = false
 
   var body: some View {
     Group {
@@ -172,12 +173,21 @@ struct BestEffortPane: View {
   }
 
   private func code(_ listing: BestEffortListing) -> some View {
-    let selected = selection(listing)
+    let selected = selection(listing), foldable = listing.foldable
+    let rows = showsDeclarations ? Array(listing.lines.indices) : listing.lines.indices.filter { !foldable.contains($0) }
     return VStack(alignment: .leading, spacing: 0) {
       ScrollViewReader { proxy in
         ScrollView([.vertical, .horizontal]) {
           LazyVStack(alignment: .leading, spacing: 1) {
-            ForEach(listing.lines.indices, id: \.self) { row in
+            if !foldable.isEmpty {
+              Button { showsDeclarations.toggle() } label: {
+                Label("\(foldable.count) declaration\(foldable.count == 1 ? "" : "s")",
+                      systemImage: showsDeclarations ? "chevron.down" : "chevron.right")
+                  .font(.caption).foregroundStyle(.secondary)
+                  .padding(.horizontal, 10).padding(.vertical, 3).contentShape(Rectangle())
+              }.buttonStyle(.plain).accessibilityHint(showsDeclarations ? "Hides the declarations" : "Shows the declarations")
+            }
+            ForEach(rows, id: \.self) { row in
               BestEffortRow(line: listing.lines[row], selected: row == selected) {
                 chosen = row
                 studio.go(listing.lines[row].address)
@@ -198,6 +208,7 @@ struct BestEffortPane: View {
       Divider()
       BestEffortDetail(line: selected.map { listing.lines[$0] },
                        origins: selected.flatMap { listing.origins.indices.contains($0) ? listing.origins[$0] : nil } ?? [],
+                       names: selected.map { listing.names(in: listing.lines[$0]) } ?? [],
                        instruction: studio.instruction) {
         studio.tab = "Assembly"
       }
@@ -246,6 +257,7 @@ private struct BestEffortRow: View {
 private struct BestEffortDetail: View {
   let line: BestEffortLine?
   let origins: [BestEffortLine]
+  let names: [ReadableReply.Name]
   let instruction: Instruction?
   let showAssembly: () -> Void
   @Environment(\.colorScheme) private var scheme
@@ -259,6 +271,10 @@ private struct BestEffortDetail: View {
               .font(.caption).foregroundStyle(.secondary)
           }
           reason(line)
+          ForEach(names, id: \.shown) { name in
+            Text("\(name.shown): stack slot, \(name.type) at \(name.original)")
+              .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+          }
           if !origins.isEmpty { sources }
         }
         Spacer(minLength: 0)
