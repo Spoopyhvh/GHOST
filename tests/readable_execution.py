@@ -143,7 +143,7 @@ def statements(lines, rows, count, names=(), without=()):
         text = re.sub(r"\b(__\w+)\(\)", r'standin("\1")', text)
         text = re.sub(r"\b(__\w+)\(", r'standin("\1", ', text)
         text = re.sub(r"\bgoto (\w+);", r"{ tick(); goto \1; }", text)
-        if text in ("do {", "while (1) {"):
+        if text == "do {" or text.startswith("while ("):
             text += " tick();"
         # Registers that are unknown after this line get other values here.
         if source["ir"] in ("unknown.clobber", "unknown.call") and not source.get("call", {}).get("tail"):
@@ -288,14 +288,8 @@ def random_bodies(tmp, count, seed):
     import readable
     readable.build(tmp)
     r = random.Random(seed)
-
-    def one(rows):
-        out = json.loads(run(tmp / "readable", input=json.dumps({"bestEffort": {"status": "available", "lines": rows}})).stdout)["bestEffort"]
-        readable.check(out)
-        return out["readable"]
     bodies = [random_body(r) for _ in range(count)]
-    with ThreadPoolExecutor(6) as pool:
-        views = list(pool.map(one, bodies))
+    views = readable.views(tmp, bodies)
     return [{"address": f"random-{seed}-{i}", "semantic": {"bestEffort": {"lines": b}}} for i, b in enumerate(bodies)], views
 
 

@@ -113,6 +113,21 @@ The view relies on input rules 6 and 7 here. An indirect jump (`leave.jump`) may
 
 Lines may also be hidden, with a reason, when they save a register and only give it back, set a stack address that no shown line reads, or set a value that nothing reads.
 
+### When jumps become `if` and loops
+
+A body that the engine prints with jumps is shown as nested code. A body that the engine already nests stays as it is.
+
+Each original line is still shown once. Blocks may change places, so `address` and `from` no longer rise from line to line. Execution does not change: from every statement, and from both sides of every condition, the next statement is the same as in the original lines.
+
+- The nested forms are `if (A) {`, `} else if (A) {`, `} else {`, `while (A) {`, `while (1) {`, `do {`, `} while (A);`, `}`, and `if (A) break;`, `if (A) continue;`, `if (A) goto block_N;` or the same three without a condition.
+- `break` and `continue` belong to the innermost loop. In `do { } while (A);`, `continue` goes to the condition.
+- `goto` stays wherever none of these forms fits, such as a jump out of two loops, or a loop with two ways in. Code is never copied to avoid one.
+- A condition may be turned around. Two conditions with nothing in between may be joined with `&&`, and are still tested in the original order. The line then has both in `from`.
+- A brace, `else`, `do`, `while (1)` or moved jump has no original line of its own. Its `from` points to the branch, label or jump that it stands for, which may therefore appear in more than one line.
+- A jump or label that is not modeled, or that has a comment, is shown as it is.
+- If a function has an indirect jump, every label stays, because the text does not say where the jump goes. A `switch` object on a line has the same effect. The view does not print `switch` yet.
+- If the nested form cannot be built, the lines with jumps are shown.
+
 ## Milestones
 
 1. The pass, the command-line option, and cleanup that needs no data flow: unused labels, jumps to the next line, redundant casts, number format.
@@ -169,7 +184,8 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 |---|---|---|
 | Document | `686d7f7` | No code changed. Every test in `scripts/test.sh` passes at the baseline. The six-runtime Lua checks, the LuaJIT checks and native fuzzing were skipped, because their tools are not set up here. |
 | 1. Pass, `--readable`, cleanup | `53a9068` | On the four zlib builds (574 bodies), 67,376 lines became 57,897 and 10,015 jumps became 4,628. Original and readable lines agree on 172,200 runs, which reached 74% of the statements. The existing machine-code tests pass on the readable lines. Output without the option is byte-identical. The evidence links also hold on the output of the backend branch at `f454aef`. |
-| 2. Moved values, names, saved registers | the commit after `ae9785b` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
+| 2. Moved values, names, saved registers | `0f0e20f` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
+| 3. `if`, loops, `break`, `continue` | the commit after `0f0e20f` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
 
 ## Backend integration check at 2ac00be
 
