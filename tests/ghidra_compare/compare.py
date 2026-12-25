@@ -49,6 +49,8 @@ if "--held-out" in sys.argv:
     # libtommath names random sources of other systems in code that never runs.
 ARCHES, LEVELS = ("arm64", "x86_64"), ("O0", "O2")
 CARRIERS = {"arm64": ["x%d" % n for n in range(8)], "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]}
+SIMD = {arch: [prefix + str(i) for i in range(8)] for arch, prefix in (("arm64", "v"), ("x86_64", "xmm"))}
+SIMD_TYPE = "unsigned long long __attribute__((vector_size(16)))"
 QUIET = ["-std=gnu17", "-fno-strict-aliasing", "-fwrapv", "-w", "-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-return-type",
          "-Wno-incompatible-function-pointer-types", "-Werror=implicit-function-declaration", "-Wno-return-mismatch"]
 LIMIT = 10
@@ -256,20 +258,20 @@ class Ghost:
         carriers, arm = CARRIERS[self.arch], self.arch == "arm64"
         given = [p.strip() for p in re.split(r",(?![^(]*\))", m[2]) if p.strip()]
         stack = [p for p in given if p.startswith("*(")]
-        other = [p for p in given if p not in carriers and p not in stack]
-        # vector_t is an integer for bitwise arithmetic. At a call boundary
-        # it would consume integer registers or stack slots instead of XMM.
-        if not arm:
-            other = [f"(unsigned long long __attribute__((vector_size(16)))){p}"
-                     if re.fullmatch(r"xmm[0-7]", p) else p for p in other]
+        # vector_t is an integer for arithmetic. At the ABI boundary use
+        # the SIMD bank and preserve register indices even when there are gaps.
+        vectors = SIMD[self.arch]
+        count = max((i + 1 for i, r in enumerate(vectors) if r in given), default=0)
+        simd = [f"({SIMD_TYPE}){r}" if r in given else f"({SIMD_TYPE})(vector_t)0" for r in vectors[:count]]
+        other = [p for p in given if p not in carriers and p not in stack and p not in vectors]
         last = max((carriers.index(p) + 1 for p in given if p in carriers), default=0)
         full = len(carriers) if stack and not arm else last
-        args = [n if n in given else "0" for n in carriers[:full]] + other + stack
+        args = [n if n in given else "0" for n in carriers[:full]] + simd + other + stack
         shape = "()"
         if stack and arm:
             # Variable arguments use the stack, however many registers are free.
             rest = [re.match(r"[*][(](\w+)", p)[1] for p in stack] if full == len(carriers) else ["..."]
-            shape = "(" + ", ".join(["uint64_t"] * len(args[:full]) + rest) + ")"
+            shape = "(" + ", ".join(["uint64_t"] * full + [SIMD_TYPE] * count + rest) + ")"
         return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
 
     def sources(self, a):
@@ -307,9 +309,29 @@ class Ghost:
         # The recovered body uses its own stack, with the caller's arguments above it.
         setup = ["_Alignas(16) unsigned char frame[16384]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
                  + ("16" if self.arch == "arm64" else "8") + ", 256);"] if entry & {"sp", "rsp"} else []
-        for n in sorted(entry - set(carriers)):
+        # SIMD argument registers form a separate bank on both platforms.
+        # Fill earlier positions even if only a later register is read.
+        arm = self.arch == "arm64"
+        vectors = SIMD[self.arch]
+        count = max((i + 1 for i, r in enumerate(vectors) if r in entry), default=0)
+        args = ["uint64_t in_" + n for n in carriers]
+        for r in vectors[:count]:
+            args.append(f"{SIMD_TYPE} arg_{r}")
+            if r in entry:
+                setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
+        for n in sorted(entry - set(carriers) - set(vectors)):
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
-        header = f"uint64_t recovered({', '.join('uint64_t in_' + n for n in carriers)})"
+        header = f"uint64_t recovered({', '.join(args)})"
+        # GHOST tracks the SIMD result as a live-out alongside its integer
+        # return. Publish that register too, without consulting debug types.
+        # Direct tail calls already leave the result in the callee's registers.
+        result = vectors[0]
+        if re.search(rf"\bvector_t {result}\b", body):
+            constraint = "w" if arm else "x"
+            publish = (f'register {SIMD_TYPE} out '
+                       f'__asm__("{result}") = (__typeof__(out)){result}; '
+                       f'__asm__ volatile("" : : "{constraint}"(out));')
+            body = re.sub(r"\breturn (\w+);", lambda m: "{ " + publish + " " + m[0] + " }", body)
         return [f'#include "ghost_prelude.h"\n{header} {{\n  ' + "\n  ".join(setup) + f"\n  {body}\n}}\n"]
 
 
