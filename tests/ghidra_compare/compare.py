@@ -334,13 +334,22 @@ class Ghost:
             publish = (f'register {SIMD_TYPE} out '
                        f'__asm__("{result}") = (__typeof__(out)){result}; '
                        f'__asm__ volatile("" : : "{constraint}"(out));')
-            # With nested calls, require a fresh vector definition in
-            # the straight-line sequence leading to this particular return.
+            # Preserve a post-call definition across a structured if only
+            # when it is fresh on both the taken and the bypass path.
+            # Other blocks and jump targets remain conservative barriers.
             fresh = False
+            bypass = []
             rows = body.splitlines()
             for i, row in enumerate(rows):
                 stmt = row.strip()
-                if "{" in stmt or "}" in stmt or stmt.endswith(":;") or "(*)" in stmt:
+                if re.fullmatch(r"if \(.*\) \{", stmt) and "(*)" not in stmt:
+                    bypass.append(fresh)
+                elif stmt == "}" and bypass:
+                    fresh = bypass.pop() and fresh
+                elif "{" in stmt or "}" in stmt:
+                    bypass.clear()
+                    fresh = False
+                elif stmt.endswith(":;") or "(*)" in stmt:
                     fresh = False
                 elif stmt.startswith(f"memcpy(&{result},") or stmt.startswith(f"{result} = 0; memcpy("):
                     fresh = True
