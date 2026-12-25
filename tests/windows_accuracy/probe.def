@@ -1,0 +1,9 @@
+LIBRARY probe
+EXPORTS
+    four
+    six
+    make_pair
+    read_pair
+    add_more
+    ExitThread
+    by_number @77 NONAME
