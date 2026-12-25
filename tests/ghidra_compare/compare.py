@@ -481,8 +481,14 @@ class Ghost:
                 for s in self.report["sections"]):
             return "#error invalid stack probe slot"
         regs = call["unknownResults"]
+        # A probe can preserve both banks. Require a contiguous prefix of
+        # each and bind every reported register around the actual call.
+        integers, vectors = CARRIERS["arm64"], SIMD["arm64"]
+        gp = [r for r in regs if r in integers]
+        vec = [r for r in regs if r in vectors]
         if (not size or int(size[1]) != allocation or not 0 < allocation <= 1024 * 1024
-                or allocation % 16 or not regs or regs != CARRIERS["arm64"][:len(regs)]
+                or allocation % 16 or not gp or len(gp) + len(vec) != len(regs)
+                or gp != integers[:len(gp)] or vec != vectors[:len(vec)]
                 or call["arguments"] or call["stackArguments"] or call["stackArgumentsMayBeMissing"]):
             return "#error unsupported stack probe operands"
         lhs = regs[0] if len(regs) == 1 else "(" + ", ".join(regs) + ")"
@@ -490,14 +496,20 @@ class Ghost:
             return "#error incomplete stack probe results"
         # Model the actual register effects, including every printed result.
         bound = regs + ["x9", "x16"]
-        declarations = [f'register uint64_t probe_{r} __asm__("{r}") = {r};' for r in bound]
-        operands = ", ".join(f'"+r"(probe_{r})' for r in bound)
+        declarations, operands, outputs = [], [], []
+        for r in bound:
+            typ = SIMD_TYPE if r in vec else "uint64_t"
+            constraint = "w" if r in vec else "r"
+            declarations.append(f'register {typ} probe_{r} __asm__("{r}") = ({typ}){r};')
+            operands.append(f'"+{constraint}"(probe_{r})')
+            if r in regs:
+                outputs.append(f"{r} = (__typeof__({r}))probe_{r};")
         return "\n".join([
             '{ extern void ghost_probe(void) __asm__("___chkstk_darwin");',
             'if (x16 != (uint64_t)&ghost_probe) ghost_trap();',
             *declarations,
-            f'__asm__ volatile("blr x16" : {operands} : : "x17", "x30", "memory", "cc");',
-            *(f'{r} = probe_{r};' for r in regs), '}'])
+            f'__asm__ volatile("blr x16" : {", ".join(operands)} : : "x17", "x30", "memory", "cc");',
+            *outputs, '}'])
 
     def sources(self, a):
         code = []

@@ -17,14 +17,27 @@ uint64_t frame(uint64_t a, uint64_t b, uint64_t c) {
     buf[5999] = (unsigned char)b;
     return buf[0] + 7*buf[5999] + c;
 }
+typedef unsigned long long lanes __attribute__((vector_size(16)));
+uint64_t mixed(uint64_t a, uint64_t b, lanes c, lanes d) {
+    volatile unsigned char buf[6000];
+    buf[0] = (unsigned char)a;
+    buf[5999] = (unsigned char)b;
+    return buf[0] + 7*buf[5999] + c[0] + 3*c[1] + 5*d[0] + 11*d[1];
+}
 """)
     harness = work / "exercise.c"
     harness.write_text("""
 #include "harness.h"
 extern uint64_t frame(uint64_t, uint64_t, uint64_t);
+typedef unsigned long long lanes __attribute__((vector_size(16)));
+extern uint64_t mixed(uint64_t, uint64_t, lanes, lanes);
 static void workload(void) {
     for (unsigned i = 0; i < 128; ++i)
         SHOW("frame", frame(i, i * 13, i + 17));
+    for (unsigned i = 0; i < 128; ++i) {
+        lanes c = {i + 2, 5*i}, d = {7*i, i + 19};
+        SHOW("mixed", mixed(i, i * 13, c, d));
+    }
 }
 """)
     arch = "arm64"
@@ -68,6 +81,27 @@ static void workload(void) {
     lines[i-1]["text"] = f"x16 = *(uint64_t *)(x16{offset});"
     bad = attempt()
     assert bad.get("why") == "stopped by signal05", bad  # ghost_trap on ARM64
+
+    # The helper preserves vector arguments as well as integer arguments.
+    a = symbols["_mixed"]
+    program = c.patched(p, c.truth(p), symbols, a, arch)
+    lines = tool.lines(a)
+    call = next(row for row in lines if "__call_indirect(x16)" in row["text"])
+    regs = call["call"]["unknownResults"]
+    assert {"x0", "x1", "v0", "v1"} <= set(regs), regs
+    result = attempt()
+    assert result["matched"], result
+    for reg, shift in (("v0", 0), ("v1", 64)):
+        arg = next(row for row in lines if f"{reg} = in_{reg};" in row["text"])
+        saved = arg["text"]
+        arg["text"] = saved.replace(";", f" ^ ((vector_t)1 << {shift});")
+        wrong = attempt()
+        assert wrong.get("why") == "different output", wrong
+        arg["text"] = saved
+    # An incomplete bank must not silently lose a register.
+    regs[regs.index("v1")] = "v2"
+    call["text"] = call["text"].replace("v1", "v2")
+    assert "#error unsupported stack probe operands" in tool.sources(a)[0]
 
 
 if __name__ == "__main__":
