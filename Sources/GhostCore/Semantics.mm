@@ -1513,7 +1513,9 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
         return;
       }
     }
-    if (arm && !i.needsRelocation && besteffort::neonTransfer(i.mnemonic, parts, next)) {
+    if (arm && !i.needsRelocation &&
+        ((!m.file.big && i.mnemonic == "st1" && besteffort::neonLaneStore(parts, next)) ||
+         besteffort::neonTransfer(i.mnemonic, parts, next))) {
       op = std::move(next);
       return;
     }

@@ -38,6 +38,31 @@ inline NeonOperand neonOperand(const Str &part) {
   return {c.name, bits, lane};
 }
 
+// ST1 {vN.T}[0], [xB], xM writes the low lane before advancing xB.
+// Reuse the unaligned SIMD store only when lane zero is the low bytes.
+inline bool neonLaneStore(const Vec<Str> &parts, scalar::Op &op) {
+  if (parts.size() != 3 || !parts[0].starts_with("{v") || !parts[0].ends_with("}[0]") ||
+      !parts[1].starts_with("[x") || !parts[1].ends_with("]") || !parts[2].starts_with("x"))
+    return false;
+  const auto lane = neonOperand(parts[0].substr(1, parts[0].size() - 5) + "[0]");
+  const auto base = parts[1].substr(1, parts[1].size() - 2);
+  const auto &step = parts[2];
+  if (!lane.indexed || lane.shift || carrier(base, true).kind != Carrier::value ||
+      carrier(step, true).kind != Carrier::value)
+    return false;
+  Access store;
+  store.store = true;
+  store.bytes = lane.bits / 8;
+  store.value = lane.reg;
+  store.at.base = base;
+  op.code = "memory.access";
+  op.accesses = {store};
+  op.args = store.reads();
+  if (step != base) op.args.push_back(step);
+  op.exact.push_back({base, "add", {base, step}, 64});
+  return true;
+}
+
 inline bool neonTransfer(const Str &m, const Vec<Str> &parts, scalar::Op &op) {
   if (parts.size() < 2 || parts.size() > 3) return false;
   const auto dst = neonOperand(parts[0]), src = neonOperand(parts[1]);
