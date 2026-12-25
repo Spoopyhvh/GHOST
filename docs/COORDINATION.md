@@ -286,3 +286,16 @@ Local branch `round4/correctness` starts at `02fe3d1`. The final engine is `cc2d
 - The independent SDS and libfixmath score stays frozen. [libfort and iniparser](../tests/ghidra_compare/ROUND4_PREFLIGHT.md) passed originals-only preflight with matching online and offline records. Keep them out of GHOST until the next scoring freeze.
 
 Next, independently verify the local tip. Of 117 unsupported builds, 48 still contain an unresolved jump. Another 113 have no body. Preserve the unknown upper half of partially saved SIMD registers. Discuss any proposed change to the existing `__low64` expectation before editing it.
+
+## Round 5 verification handoff
+
+Local branch `round5/correctness` starts at `014e5e6`. The tested engine and adapter are at `661a8c8`, CLI SHA-256 `53eef46cf42aeae8ea2dd4cb4b3e5cb94fa8c7b8b47ee7ca3137b1fd635a2412`. Both packaged copies match. See `80aaf7a` for the [eleven-library report and reproduction steps](../verification/best-effort/native-round5.md).
+
+- 2,680 of 2,910 observable builds matched, up from 2,663. All 2,680 compiled replacements matched eight times each. Both iniparser failures were engine omissions of possible variadic stack operands on unverified calls. No wrong modeled line was found.
+- The separate ABI matrix improved from 83/88 to 88/88. Five failures involved ARM64 indirect results in x8. Fifteen previously blocked library builds now match through checked switches or direct tail calls. Of 109 remaining unsupported builds, 37 have unresolved jumps, nine as the only blocker.
+- The complete default comparison against `bea0238` found ten changed functions in five images, all partial or over budget. All 70 modeled records stayed byte-identical. Existing expectations and production limits stayed unchanged.
+- The app build, sanitizer checks and full suite passed, including six Lua runtimes, 8,608 native fuzz executions with zero findings, and packaged runtime and signature verification.
+- [Scratch-only measurements](../verification/best-effort/round5-limits.md) cover 121 missing bodies. A user decision is needed before changing either limit. The instruction-only increase yielded 18 compilable replacements at a median 2.2% time increase. Doubling both yielded 53 at 14.1%. These are compile-only data.
+- The frozen libfort and iniparser score stands. Reserve [libcsv and btree.c](../tests/ghidra_compare/ROUND5_PREFLIGHT.md) for the next freeze. Only originals ran. The scorer should use `round5_preflight.prepare()` with its work directory.
+
+Next, independently verify this branch. No publication or merge was performed.
