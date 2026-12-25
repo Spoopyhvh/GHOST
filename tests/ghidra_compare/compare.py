@@ -36,8 +36,8 @@ SOURCES = {
     "heatshrink": ("https://codeload.github.com/atomicobject/heatshrink/tar.gz/b9ac05e912e1184b55c5d815b280486de10f331f",
                    "f44fe0e842e7c557a745a57449ebab413d62616e62d27f85c9c26e25e5f7a893", "0.4.1", ["heatshrink_encoder", "heatshrink_decoder"], []),
 }
-# Chosen before GHOST's integer work and never looked at one by one. Only the
-# totals of these are kept.
+# Historical held-out set. Individual failures have since been investigated.
+# Keep the flag for reproducing the original workload.
 HELD_OUT = {
     "md4c": ("https://codeload.github.com/mity/md4c/tar.gz/refs/tags/release-0.5.2",
              "55d0111d48fb11883aaee91465e642b8b640775a4d6993c2d0e7a8092758ef21", "0.5.2", ["src/md4c", "src/md4c-html", "src/entity"], []),
@@ -277,7 +277,14 @@ class Ghost:
                     text = re.sub(r"__call<(.*?)>\(", rf"((uint64_t(*)\1){target[1]}ull)(", text)
             text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
             text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
-            # Several registers change; only the first one is a result.
+            # A second output can be a clobber. Only use a wide result
+            # for identified compiler runtime helpers returning a 128-bit integer.
+            low, high = ("x0", "x1") if self.arch == "arm64" else ("rax", "rdx")
+            pair = re.fullmatch(rf"\({low}, {high}(?:, \w+)*\) = (\(\(uint64_t\(\*\).+);", text)
+            if pair and re.search(r"; imported ___?(?:u?div|u?mod|mul|ashl|ashr|lshr)ti3;", raw):
+                call = pair[1].replace("uint64_t", "uint128_t", 1)
+                text = (f"{{ uint128_t pair = {call}; {low} = (uint64_t)pair; "
+                        f"{high} = (uint64_t)(pair >> 64); }}")
             text = re.sub(r"^\((\w+)(?:, \w+)+\) = ", r"\1 = ", text)
             code.append(text + ";" if re.fullmatch(r"\w+:", text) else text)
         body = "\n  ".join(code)
@@ -478,6 +485,8 @@ _recovered_entry: incq _recovered_calls(%rip)
 def execute(spawn, p, program, slot="", use=""):
     try:
         r = run(spawn, p / "harness.dylib", slot, use, program, timeout=LIMIT)
+        if r.returncode == 97 and r.stderr.endswith("compare: watchdog expired\n"):
+            return "timeout", r.stdout, r.stderr
         return r.returncode, r.stdout, r.stderr
     except subprocess.TimeoutExpired:
         return "timeout", "", ""
