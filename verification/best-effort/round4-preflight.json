@@ -1,0 +1,44 @@
+{
+  "archives": {
+    "fort": "e56faae5122c4a313349d00a6ce0d2613278d263fe4559594bf1402819675aaa",
+    "iniparser": "d45bdff79418c1f1df467da15941cef9270b33f7e04e3aed7c61f2b3da5ae270"
+  },
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "mode": "originals_only",
+  "programs": {
+    "fort-arm64-O0": {
+      "api_bindings": 23,
+      "workload_lines": 360
+    },
+    "fort-arm64-O2": {
+      "api_bindings": 23,
+      "workload_lines": 360
+    },
+    "fort-x86_64-O0": {
+      "api_bindings": 23,
+      "workload_lines": 360
+    },
+    "fort-x86_64-O2": {
+      "api_bindings": 23,
+      "workload_lines": 360
+    },
+    "iniparser-arm64-O0": {
+      "api_bindings": 21,
+      "workload_lines": 730
+    },
+    "iniparser-arm64-O2": {
+      "api_bindings": 21,
+      "workload_lines": 730
+    },
+    "iniparser-x86_64-O0": {
+      "api_bindings": 21,
+      "workload_lines": 730
+    },
+    "iniparser-x86_64-O2": {
+      "api_bindings": 21,
+      "workload_lines": 730
+    }
+  },
+  "protocol_sha256": "03305e65d099dd87309dbfa5ea934cde9fd672c5c553cc4b2460c09ddc118124",
+  "repeats": 3
+}
