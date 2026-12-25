@@ -310,3 +310,11 @@ Local branch `round6/correctness` starts at `c134941`. Tested code is at `1fb50e
 - The app build, sanitizer checks and full `scripts/test.sh` passed, including all six Lua runtimes, 8,576 native fuzz executions with zero findings and packaged-runtime checks. The CLI and both packaged copies have SHA-256 `eb83ea7d13044910cf500085a0f9c1d4e27f2eeacd8aa10d5ef0a42a2811cedf`.
 
 Next, independently verify the local tip. Existing expectations and the 128-block and 512-instruction limits remain unchanged. Keep libcsv and btree.c reserved pending the separate budget decision. No push, PR or merge.
+
+## Round 7A — second integer result
+
+Branch `round7/second-result` starts at `b115f8d`. Engine `257865d` keeps a potential second result at each affected return and extends the direct-reader check to System V x86-64. The 840-case matrix went from 786 matches and 45 wrong to 831 matches and zero wrong, with nine unsupported both times. Every previous matching modeled case (144) stayed modeled. The final build repeated the focused tests and produced byte-identical default and best-effort exports to the matrix run on all 24 matrix images.
+
+The [complete list of changes](../verification/best-effort/native-round7-results.csv) includes 45 downgrades across O1, O2 and Os. On ARM64 these were bytes_9 through bytes_14 and bytes_16. On x86-64 these were bytes_9 through bytes_16. All 60 library and system defaults and all 70 modeled records were unchanged. Two already partial LZ4 ARM64 O2 helpers gained best-effort notes. An earlier candidate misread preservation of upper bits on MOV DL as consumption. The regression now checks that this gives no direct-reader claim.
+
+There was no existing expectation change. An omitted final scratch write can conservatively make a function partial. A possible result carries no aggregate type. See the [rule and limits](LLIR_SPECIFICATION.md#scalar-returns-and-register-effects). The independent libcsv and btree.c score remains reserved.
