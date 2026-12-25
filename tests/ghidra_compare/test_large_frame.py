@@ -24,9 +24,12 @@ def test_large_frame():
         source += f"\nint main(void) {{ return recovered({args}) != 37; }}\n"
         with tempfile.TemporaryDirectory() as folder:
             exe = Path(folder) / "frame"
-            subprocess.run(["clang", "-arch", arch, "-O1", *QUIET, "-I", HERE, "-x", "c", "-", "-o", exe],
-                           input=source, text=True, check=True)
-            subprocess.run([exe], check=True)
+            # Leave the caller's check intact when corrupting the store.
+            wrong = source.replace(" = 37;", " = 38;")
+            for body, status in ((source, 0), (wrong, 1)):
+                subprocess.run(["clang", "-arch", arch, "-O1", *QUIET, "-I", HERE, "-x", "c", "-", "-o", exe],
+                               input=body, text=True, check=True)
+                assert subprocess.run([exe]).returncode == status
         # A fixed slot can supply the depth even if the pointer is unknown.
         lines[1]["stackOffset"] = None
         assert int(re.search(r"char frame\[(\d+)\]", ghost.sources(0)[0])[1]) >= 32864 + 512
