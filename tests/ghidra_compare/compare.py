@@ -449,6 +449,56 @@ class Ghost:
         asm.extend(["bl _recovered_body", f"ldr x30, [sp, #{size - 8}]", f"add sp, sp, #{size}", "ret"])
         return "__asm__(" + json.dumps("\n".join(asm)) + ");\n"
 
+    def arm_probe(self, lines, i):
+        """Bridge a Darwin frame probe through the printed GOT load.
+
+        The import alone doesn't identify an indirect call. Verify the
+        live target too, and actually call it with the recovered x9.
+        """
+        row = lines[i]
+        call = row["call"]
+        if (call.get("convention") != "Apple ARM64" or i < 3 or
+                not any(s["kind"] == "import" and s["name"] == "___chkstk_darwin"
+                        for s in self.report["symbols"])):
+            return
+        prefix = [self.statement(l) for l in lines[i-3:i]]
+        page = re.fullmatch(r"x16 = (\d+)ull;", prefix[1])
+        load = re.fullmatch(r"x16 = \*\(uint64_t \*\)\(x16(?: \+ (\d+))?\);", prefix[2])
+        if not page or not load:
+            return
+        size = re.fullmatch(r"x9 = \(uint32_t\)\((\d+)u\);", prefix[0])
+        allocation = 0
+        for l in lines[i+1:i+3]:
+            subtract = re.fullmatch(r"sp = sp - (\d+);", self.statement(l))
+            if not subtract:
+                break
+            allocation += int(subtract[1])
+        if not size and not allocation:
+            return
+        slot = int(page[1]) + int(load[1] or 0)
+        if slot % 8 or not any(s["name"] == "__got" and
+                0 <= slot - int(s["address"], 16) <= int(s["fileSize"], 16) - 8
+                for s in self.report["sections"]):
+            return "#error invalid stack probe slot"
+        regs = call["unknownResults"]
+        if (not size or int(size[1]) != allocation or not 0 < allocation <= 1024 * 1024
+                or allocation % 16 or not regs or regs != CARRIERS["arm64"][:len(regs)]
+                or call["arguments"] or call["stackArguments"] or call["stackArgumentsMayBeMissing"]):
+            return "#error unsupported stack probe operands"
+        lhs = regs[0] if len(regs) == 1 else "(" + ", ".join(regs) + ")"
+        if self.statement(row) != lhs + " = __call_indirect(x16)();":
+            return "#error incomplete stack probe results"
+        # Model the actual register effects, including every printed result.
+        bound = regs + ["x9", "x16"]
+        declarations = [f'register uint64_t probe_{r} __asm__("{r}") = {r};' for r in bound]
+        operands = ", ".join(f'"+r"(probe_{r})' for r in bound)
+        return "\n".join([
+            '{ extern void ghost_probe(void) __asm__("___chkstk_darwin");',
+            'if (x16 != (uint64_t)&ghost_probe) ghost_trap();',
+            *declarations,
+            f'__asm__ volatile("blr x16" : {operands} : : "x17", "x30", "memory", "cc");',
+            *(f'{r} = probe_{r};' for r in regs), '}'])
+
     def sources(self, a):
         code = []
         has_call = False
@@ -463,6 +513,11 @@ class Ghost:
             raw = l["text"]
             has_call |= "__call" in raw
             text = self.call(self.statement(l))
+            if self.arch == "arm64" and "call" in l and "__call_indirect(x16)<()>()" in text:
+                probe = self.arm_probe(lines, index)
+                if probe:
+                    code.append(probe)
+                    continue
             # The target of a direct call is in the comment.
             target = None
             if "__call<" in text:
