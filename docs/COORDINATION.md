@@ -168,6 +168,8 @@ It is worth having:
 
 ## Held-out libraries
 
+**Native replay, round 2.** The [Parson and LZ4 score](../verification/best-effort/native-coverage.md) is final. The frozen run matched 254 of 349 observable builds, including 254 of 287 compiled replacements. Both libraries are now development inputs. Report diagnostics and reruns separately from that score. Reserve new libraries for the next independent evaluation.
+
 **Milestone 5 completed.** The [measurement report](../verification/best-effort/readable-milestone-5.md) records the single totals-only run. The four libraries are now spent for this evaluation. Choose a fresh set before the next independent test.
 
 ### Original protocol
