@@ -245,3 +245,9 @@ SDS and libfixmath are reserved for the next independent evaluation. The [prefli
 The [seven-library report](../verification/best-effort/native-round3.md) compares `c7a061c` with the engine and replay code at `af2ca72`. Of 2,225 observable builds, 2,006 matched in eight runs each, up from 1,969. Fourteen partial ARM64 helpers now match and 23 previously blocked x86-64 switches became replayable. All 25 checked dispatches remain unverified. Ten external direct jumps remain unresolved. The [missing-body inventory](../verification/best-effort/missing-bodies.md) explains all 170 cases without changing limits.
 
 The [read-only audit](../verification/best-effort/modeled-live-outs.json) found 15 modeled candidates with omitted caller-visible writes in optimized ARM64 LZ4. Six are the outstanding replay failures. All modeled records stayed byte-identical across the 28 development images and 16 system slices. Changes to modeled results still await approval. SDS and libfixmath remain reserved and the independent score is unchanged.
+
+## Default output and switch evidence
+
+For every integration, compare the complete default exports against the base revision and list every changed image, address, status and field. Report an explicit zero for identical runs. Keep the separate modeled-record check. The [round 2 correction](../verification/best-effort/native-round2.md#default-output) distinguishes the two comparison samples.
+
+The [round 3 reader checks](../verification/best-effort/native-round3.md#reader-boundaries-and-default-output) cover direct-call observations, forwarded type hints, proof, execution and both MCP profiles. Candidate switch edges may inform navigation and best-effort text. They cannot establish an argument, a return width or a proof. The 44 default exports stayed byte-identical to `c7a061c`.

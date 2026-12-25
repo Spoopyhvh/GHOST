@@ -23,6 +23,16 @@ The CLI at `af2ca72` has SHA-256 `7fcae146164a815fd48db7b567a8bd5b1b5ea47dae3502
 
 The app build, `scripts/sanitize.sh` and `scripts/test.sh` passed. The native sanitizer run reported zero findings in 10,208 executions. The replay tests were also rerun separately after adding the audit and caller-frame mutation checks.
 
+## Reader boundaries and default output
+
+The follow-up at `1717b50` uses CLI SHA-256 `cb13ba445ea781d3870da09de764cb471f73e9c3554ccadcab59d95c6b6edfc5`. There were **zero changes to default output** versus `c7a061c` across all 44 images. All 44 full `--best-effort` reports were byte-identical to the round 3 replay build. The replay adapter was unchanged. The eight-run numbers above come from that earlier build. The follow-up passed `scripts/test.sh`, the sanitizer checks (8,032 executions with zero findings), and a fresh package build with byte checks on the CLI and signature readers, runtime tests and code-signature verification.
+
+A compiled [regression test](../../tests/switch_boundaries.mjs) exposed two paths from candidate switch destinations into signatures. A case-only call provided a spurious argument write. Separately, two case-only loads suggested a pointer layout that propagated to a forwarding caller. The scalar proof and execution paths already rejected the partial function. Proof now checks the status before reading any instruction reachability.
+
+- Direct call records remain visible as references. Signature evidence requires a path from entry using direct branches or fallthrough. The guard's directly reachable default path still qualifies.
+- The native `--types` path withholds the entire signature and layout for a partial function with a recovered switch, including evidence for one-hop parameter hints. This conservative rule also withholds independent fields in those functions. The regression sample had 29 partial switch functions across the 44 images. All 29 declined type inference. The plain, readable and best-effort views remain available under their existing limits.
+- Both MCP profiles suppress switch-dependent input and return-width claims. The compact summary and search index use new cache keys so previous summaries cannot supply stale evidence.
+
 ## ARM64 caller evidence
 
 Fourteen of the [twenty remaining LZ4 failures](arm64-outlines.md) were partial helpers. All fourteen matched on eight runs each. The other six had modeled scalar output. Their records and replacement C stayed byte-identical, and all six still failed.
