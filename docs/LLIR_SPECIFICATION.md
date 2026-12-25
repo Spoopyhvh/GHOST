@@ -64,6 +64,12 @@ ARM64 scalar `clz` prints a guarded `__builtin_clz` or `__builtin_clzll` and ret
 
 A line with IR `leave.trap` and text `__trap();` stops execution on that path. The trap cause, signal delivery and subsequent system behavior remain unverified. The native comparison executes a terminal trap and counts reaching it as a failed replacement.
 
+ARM64 best-effort code can represent a little-endian ST1 of lane zero with register post-indexing. The byte copy uses the original address. A separate add advances the base register.
+
+When a call at the start of an Apple ARM64 join block can use the first stack argument and each predecessor stores the full slot, its stack-argument record may include `storedOnPaths`. This lists the distinct store addresses. The output reads the slot at the call with possible evidence.
+
 Indirect dispatch lines retain the unknown jump. When the control-flow pass recovered a table, the line's switch object repeats its selector, default target and case mapping. Null targets are unresolved. A table does not establish that all possible destinations are known.
+
+A best-effort x86-64 switch can carry `checkedDispatch` when all reachable indirect jumps in the function have complete guarded tables in read-only storage. Each index needs a full-width bound or a proven zero extension, including a matching narrow MOVZX on the fallthrough. No table can enter another dispatch below its guard. The switch uses the computed address and keeps an unverified default jump. The native replay adapter traps on an unexpected address.
 
 A linked Mach-O import stub can also identify a direct tail destination. The call metadata includes the loader's import name. Imports inferred never to return have no return expression. Other wrappers still assume an integer result, which does not establish the imported function's source signature. Register-only ARM64 MUL and two-operand x86-64 IMUL are accepted when every operand is an integer argument register. An implicit product, saved-register write or unresolved relocation does not qualify.
