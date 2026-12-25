@@ -613,12 +613,21 @@ class Ghost:
         extra = sorted(entry - set(carriers) - set(vectors) - words.keys())
         state = self.functions[a]["semantic"].get("bestEffort", {}).get("extraState", {})
         live_outputs = state.get("confidence") == "inferred" and state.get("outputs")
+        require_pair = False
         if arm and (extra or live_outputs) and not has_call:
             leaf = self.arm_leaf(a, lines, entry, body)
             if leaf:
                 return leaf
             if live_outputs and state.get("kind") in ("leaf", "epilogue"):
-                return ["#error cannot replay all inferred ARM64 outputs\n"]
+                # An ordinary two-word ABI return also preserves the entire
+                # observed state of a leaf whose only extra output is x1.
+                producer = state.get("producers", {}).get("x1")
+                require_pair = (not extra and not state.get("inputs") and state["kind"] == "leaf"
+                                and live_outputs == ["x1"] and producer and any(
+                                    l.get("address") == producer and self.statement(l).startswith("x1 = ")
+                                    for l in lines))
+                if not require_pair:
+                    return ["#error cannot replay all inferred ARM64 outputs\n"]
         bridge = ""
         # A leaf with a local frame can read an aggregate destination in
         # x8. Move it into an unused input slot before the C prologue.
@@ -637,19 +646,27 @@ class Ghost:
         for n in extra:
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
         function = "recovered_body" if bridge else "recovered"
-        # Return the final secondary register alongside the primary one
-        # only for an explicit assignment on the straight path to RET.
-        # No forwarding across joins, calls or other possible clobbers.
+        # After a join, a call-free body with an explicit incoming high
+        # word has a defined value even on paths leaving it untouched.
+        # Otherwise require a fresh assignment on the straight path to RET.
         result_type = "uint64_t"
+        ret = f"return {low};"
         if (not bridge and self.functions[a]["semantic"].get("status") == "partial"
-                and body.count("return ") == 1 and f"return {low};" in body):
-            for row in reversed(body.split(f"return {low};")[0].splitlines()):
-                if re.search(r"[{}:]|\bgoto\b|\(\*\)|ghost_indirect_", row):
-                    break
-                if row.strip().startswith(f"{high} = "):
-                    result_type = "uint128_t"
-                    body = body.replace(f"return {low};", f"return ((uint128_t){high} << 64) | (uint64_t){low};")
-                    break
+                and ret in body and body.count("return ") == body.count(ret)):
+            if (not arm and not has_call and f"uint64_t {high} = in_{high};" in code
+                    and any(row.startswith(f"{high} = ") for row in code)):
+                result_type = "uint128_t"
+            elif body.count(ret) == 1:
+                for row in reversed(body.split(ret)[0].splitlines()):
+                    if re.search(r"[{}]|:;?$|\bgoto\b|\(\*\)|ghost_indirect_", row):
+                        break
+                    if row.strip().startswith(f"{high} = "):
+                        result_type = "uint128_t"
+                        break
+        if result_type == "uint128_t":
+            body = body.replace(ret, f"return ((uint128_t){high} << 64) | (uint64_t){low};")
+        elif require_pair:
+            return ["#error cannot publish the inferred x1 result\n"]
         header = "".join(result_shims.values()) + f"{bridge}{result_type} {function}({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
