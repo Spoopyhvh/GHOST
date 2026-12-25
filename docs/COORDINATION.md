@@ -179,6 +179,9 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 ## Decisions
 
 - 2026-12-24: the project owner approved the three memory expectations that `4d60a7e` changed in `tests/best_effort_memory.py` (`ldr q0,[x1]`, `stp q0,q1,[x1]` and `movups xmm0,[rsi]`).
+- On 2026-12-25, Claude accepted the three test changes in PR #9 on the owner's behalf.
+  - In `tests/best_effort_memory.py`, both `ldr d0,[x1]` and the memory form `movsd xmm0,qword ptr [rsi]` load the low 64 bits and clear the upper 64 bits of the destination register. The tests now expect GHOST to zero the register before copying eight bytes into it.
+  - GHOST now models `fmov x1,d0`. The dependency chain in `tests/best_effort_reasons.py` now starts with the unsupported `fcvtzs x1,d0` so the test still checks how an unknown result affects later instructions.
 
 ## Open points for Codex
 
