@@ -207,3 +207,19 @@ Codex merged milestone 3 (`eab5454`) into `integration/typed-readable` on top of
 ## Desktop and MCP integration in the typed preview
 
 Codex merged the readable app and MCP commit `a720017` into `integration/typed-readable`. The new Typed choice and `ghost_decompile` option `typed: true` request `--types` separately. The typed view can mark a modeled line inferred when it introduces a name. Unverified lines cannot gain confidence. See [type recovery](TYPE_RECOVERY.md) for the interface.
+
+## Wrong results in the native comparison
+
+The nine wrong results at `64a12e8` were still there at `e084a16`, all in LibTomMath. A tenth function, `s_mp_invmod_fast` for x86-64 at `-O2`, crashed in 7 of 24 runs, so a single run can miss it. The labels on the affected lines were right: each call was `unverified`.
+
+| Functions | Cause | Fix |
+|---|---|---|
+| `mp_div`, three builds | The comparison harness dropped the upper half of a 128-bit result that GHOST prints | The harness, in PR #7 |
+| `mp_ubin_size`, `mp_sbin_size` | An argument that the wrapper passes on untouched was only mentioned in the comment | The called function's entry code |
+| `mp_exteuclid`, `mp_sqrtmod_prime`, `s_mp_log`, `s_mp_invmod_fast` for both architectures | Variable arguments on the stack were left out, because their slots could belong to a local object | The called function's entry code |
+
+GHOST also treated `____chkstk_darwin` as an ordinary call that changes the argument registers. It keeps them.
+
+With the harness of PR #7, the 1,572 functions of the five libraries that can be compiled and that the workloads call matched in 8 runs each, and the ten above in 40 runs each. That count includes functions whose result the workload might not notice, so it is not comparable with the tables in `tests/ghidra_compare`. Before, 703 of 712 in md4c and LibTomMath matched in a single run. Functions that are fully modeled, and all output without `--best-effort`, did not change on 31 files.
+
+md4c and LibTomMath have now been read and used for debugging. They are development libraries, and the next independent test needs new ones.

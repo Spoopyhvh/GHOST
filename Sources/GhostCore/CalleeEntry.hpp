@@ -1,0 +1,117 @@
+#pragma once
+#include "CallingConvention.hpp"
+#include "IntrinsicText.hpp"
+namespace ghost::besteffort {
+// What a called function reads of its caller's state in code that every path
+// passes: up to its first branch, and on from the end of a part that such a
+// branch only skips. A variadic x86-64 function skips its vector registers.
+// An absent entry means only that nothing was seen.
+struct CalleeEntry {
+  std::set<Str> integers; // argument registers that still hold the caller's value
+  bool stack = false;     // loads a stack argument or takes the address of the first
+};
+inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Convention &abi, unsigned depth = 0) {
+  CalleeEntry out;
+  if (!abi.known() || depth > 3) return out;
+  auto i = std::lower_bound(code.begin(), code.end(), start, [](const Ins &i, U v) { return i.va < v; });
+  std::set<Str> written;
+  // Offsets from the stack pointer at entry. The first stack argument is there
+  // on ARM64 and above the return address on x86-64. Microsoft x64 has its
+  // shadow space in between, which is not an argument.
+  const Str pointer = arm ? "sp" : "rsp", frame = arm ? "x29" : "rbp";
+  const int64_t arguments = arm ? 0 : 8;
+  std::map<Str, int64_t> offsets;
+  if (!abi.shadow) offsets[pointer] = 0;
+  auto offsetOf = [&](const Str &r) -> std::optional<int64_t> {
+    const auto it = offsets.find(carrier(r, arm).name);
+    return it == offsets.end() ? std::nullopt : std::optional(it->second);
+  };
+  U next = start;
+  for (unsigned count = 0; i != code.end() && i->va == next && count < 64; ++i, ++count) {
+    next = i->va + i->size;
+    if (i->mnemonic == ".unknown" || i->needsRelocation) break;
+    const auto operands = splitOperands(i->operands);
+    // PUSH can save a register or only align the stack. Clearing a register by
+    // combining it with itself does not depend on its value.
+    const Str &name = i->mnemonic;
+    const bool cleared = operands.size() >= 2 && operands[operands.size() - 1] == operands[operands.size() - 2] &&
+                         (arm ? name == "eor" || name == "sub" : name == "xor" || name == "sub" || name == "sbb");
+    if (name != "push" && !cleared && i->flow != "call")
+      for (const auto &r : i->reads)
+        if (const auto c = carrier(r, arm); c.kind == Carrier::value && !written.contains(c.name) &&
+            std::find(abi.integers.begin(), abi.integers.end(), c.name) != abi.integers.end())
+          out.integers.insert(c.name);
+    if (i->flow == "call" || i->flow == "jump") {
+      // A register that is passed on untouched is read if the next function reads it.
+      if (i->direct && i->target != start && (i->flow == "call" || i->target < start || i->target >= next)) {
+        const auto inner = calleeEntry(code, i->target, arm, abi, depth + 1);
+        for (const auto &r : inner.integers)
+          if (!written.contains(r)) out.integers.insert(r);
+        out.stack |= i->flow == "jump" && inner.stack && offsetOf(pointer) == 0;
+      }
+      break;
+    }
+    if (i->flow == "conditional" && i->direct && i->target > next) {
+      auto skipped = i + 1;
+      for (; skipped != code.end() && skipped->va == next && next < i->target && skipped->flow == "next" &&
+             skipped->mnemonic != ".unknown"; ++skipped) {
+        next = skipped->va + skipped->size;
+        for (const auto &r : skipped->writes)
+          if (const auto c = carrier(r, arm); c.kind == Carrier::value) {
+            written.insert(c.name);
+            offsets.erase(c.name);
+          }
+      }
+      if (next != i->target) break;
+      i = skipped - 1;
+      continue;
+    }
+    if (i->flow != "next") break;
+    std::map<Str, int64_t> changed;
+    if (!offsets.empty()) {
+      // Loads. A memory operand in front is a destination, except in a comparison.
+      const bool compare = name == "cmp" || name == "test";
+      for (size_t k = 0; k < operands.size(); k++) {
+        const auto open = operands[k].find('[');
+        if (open == Str::npos || !operands[k].ends_with("]") || name == "lea" || name == "nop" ||
+            (arm ? !name.starts_with("ld") : !k && !compare))
+          continue;
+        Str text = operands[k].substr(open + 1, operands[k].size() - open - 2), number;
+        if (const auto plus = text.find(arm ? ", " : " + "); plus != Str::npos) {
+          number = text.substr(plus + (arm ? 2 : 3));
+          text.erase(plus);
+        }
+        const auto base = offsetOf(text);
+        const auto by = number.empty() ? std::optional<int64_t>(0) : integerText(number);
+        out.stack |= base && by && *base + *by >= arguments;
+      }
+      if (i->lea && i->lea->index.empty() && registerBits(i->lea->dest, arm) == 64)
+        if (const auto base = offsetOf(i->lea->base)) {
+          const Str to = carrier(i->lea->dest, arm).name;
+          changed[to] = *base + i->lea->disp;
+          out.stack |= changed[to] == arguments && to != pointer && to != frame;
+        }
+      if (const auto update = baseUpdate(*i, arm)) {
+        if (offsets.contains(update->source)) changed[update->dest] = offsets[update->source] + update->delta;
+      } else if (operands.size() >= 2 && registerBits(operands[0], arm) == 64) {
+        const Str to = carrier(operands[0], arm).name;
+        // ADD and SUB name their first source on ARM64 only.
+        const bool sum = name == "add" || name == "sub";
+        const auto base = offsetOf(operands[sum && !arm ? 0 : 1]);
+        const auto by = sum && operands.size() == (arm ? 3 : 2) ? integerText(operands.back()) : std::nullopt;
+        if (base && name == "mov" && operands.size() == 2) changed[to] = *base;
+        if (base && by) changed[to] = name == "add" ? *base + *by : *base - *by;
+        if (const auto it = changed.find(to); arm && it != changed.end() && to != pointer && to != frame)
+          out.stack |= it->second == arguments;
+      }
+    }
+    for (const auto &r : i->writes)
+      if (const auto c = carrier(r, arm); c.kind == Carrier::value) {
+        written.insert(c.name);
+        offsets.erase(c.name);
+      }
+    for (const auto &[r, offset] : changed) offsets[r] = offset;
+  }
+  return out;
+}
+} // namespace ghost::besteffort

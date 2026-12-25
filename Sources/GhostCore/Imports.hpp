@@ -79,4 +79,9 @@ inline bool neverReturns(const Image &m, Str name) {
     name.erase(version);
   return known.contains(name);
 }
+// Apple's stack probe has its own convention. It takes the frame size in x9 or
+// rax and keeps every register except the linker's scratch registers and flags.
+inline bool stackProbe(const Image &m, const Str &name) {
+  return m.format == "Mach-O 64" && name == "____chkstk_darwin";
+}
 } // namespace ghost::imports
