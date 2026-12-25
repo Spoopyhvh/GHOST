@@ -274,14 +274,33 @@ class Ghost:
             shape = "(" + ", ".join(["uint64_t"] * full + [SIMD_TYPE] * count + rest) + ")"
         return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
 
+    @staticmethod
+    def arm_restore_bytes(op):
+        """Recognize only positive, aligned, constant stack releases."""
+        if op["mnemonic"] == "add":
+            m = re.fullmatch(r"sp, sp, #(0x[0-9a-f]+|[0-9]+)(, lsl #12)?", op["operands"])
+            if m:
+                return int(m[1], 0) << (12 if m[2] else 0)
+        if op["mnemonic"] == "ldp":
+            m = re.fullmatch(r"x\d+, x\d+, \[sp\], #(0x[0-9a-f]+|[0-9]+)", op["operands"])
+            if m:
+                return int(m[1], 0)
+        return 0
+
     def arm_leaf(self, a, lines, entry, body):
-        """Replay a stack-free straight-line helper with non-ABI live inputs.
+        """Replay a straight-line helper with non-ABI live inputs.
 
         Decoded registers only gate the adapter. All arithmetic, memory
         effects and outputs must come from the emitted statements.
         """
         registers = {f"x{i}": i for i in (*range(16), *range(19, 29))}
         f = self.functions[a]
+        state = f["semantic"].get("bestEffort", {}).get("extraState", {})
+        observed = (state.get("confidence") == "inferred" and state.get("callers") and
+                    state.get("kind") in ("leaf", "epilogue"))
+        frame = {"x29": 29, "sp": 31}
+        if observed:
+            registers.update({r: slot for r, slot in frame.items() if r in state["inputs"]})
         if (f["semantic"].get("status") != "partial" or not entry.issubset(registers) or
                 not body.endswith("return x0;") or body.count("return ") != 1):
             return
@@ -296,9 +315,15 @@ class Ghost:
             return
 
         def wide(r):
+            if r == "fp":
+                return "x29"
+            if r == "nzcv":
+                return "flags"
             return "x" + r[1:] if r.startswith("w") else r
 
         outputs = set()
+        release = 0
+        last_write = {}
         for pc in range(a, end, 4):
             op = self._arm_code.get(pc)
             if not op or pc not in effects:
@@ -309,36 +334,74 @@ class Ghost:
                 break
             if op["flow"] != "next":
                 return
-            # x16 and x17 are already consumed by the entry shim. Refuse
-            # stack, frame, link, flag or other unrepresented dependencies.
-            if any(wide(r) not in registers and r not in ("xzr", "wzr", "q0")
+            # x16 and x17 are already consumed by the entry shim. A frame
+            # or flags dependency needs explicit caller evidence.
+            if any(wide(r) not in registers and r not in ("xzr", "wzr", "q0") and
+                   not (observed and r == "nzcv")
                    for r in op["reads"] + op["writes"]):
+                return
+            if "nzcv" in op["reads"] and "flags" not in last_write:
+                return
+            if "sp" in op["writes"]:
+                delta = self.arm_restore_bytes(op)
+                if not observed or "sp" not in state["outputs"] or not delta or delta % 16:
+                    return
+                release += delta
+                if release > 1024 * 1024:
+                    return
+            if "fp" in op["writes"] or "x29" in op["writes"]:
                 return
             written = set()
             for stmt in effects[pc]:
-                if m := re.fullmatch(r"(x\d+) = [^;]+;", stmt):
+                if m := re.fullmatch(r"(x\d+|sp|flags|cmp_l|cmp_r) = [^;]+;", stmt):
                     written.add(m[1])
                 elif stmt.startswith("memcpy(&v0,") and stmt.endswith(", 16);"):
                     written.add("q0")
                 elif not stmt.startswith(("*(uint", "memcpy((void *)")):
                     return
+            # CMP/CMN can feed a local CSET through the printed operands.
+            # They cannot stand in for a flag result visible to the caller.
+            if (written == {"cmp_l", "cmp_r"} and observed and "flags" not in state["outputs"]
+                    and op["mnemonic"] in ("cmp", "cmn") and op["writes"] == ["nzcv"]
+                    and self._arm_code.get(pc + 4, {}).get("mnemonic") == "cset"):
+                last_write["flags"] = pc
+                continue
             if written != {wide(r) for r in op["writes"]}:
                 return
+            last_write.update(dict.fromkeys(written, pc))
             outputs.update(written)
 
+        if observed and any(r not in outputs or state["producers"].get(r) != hex(last_write[r])
+                            for r in state["outputs"]):
+            return
         # Keep the caller's red zone intact. The compiler may use registers
         # absent from the C body, so restore the untouched ones as well.
-        save = [f"str x{i}, [sp, #{8*i}]" for i in (*registers.values(), 30)]
+        save = [f"str x{i}, [sp, #{8*i}]" for i in (*registers.values(), 30) if i != 31]
         save += [f"str q{i}, [sp, #{256+16*i}]" for i in range(32)]
         asm = [".text", ".globl _recovered", ".p2align 2", "_recovered:", "sub sp, sp, #896", *save,
                "mrs x16, NZCV", "str x16, [sp, #136]", "mov x0, sp", "bl _recovered_leaf",
                "ldr x16, [sp, #136]", "msr NZCV, x16"]
         asm.extend(s.replace("str ", "ldr ") for s in save)
-        asm.extend(["add sp, sp, #896", "ret"])
+        asm.append("add sp, sp, #896")
+        if release >> 12:
+            asm.append(f"add sp, sp, #{release >> 12}, lsl #12")
+        if release & 4095:
+            asm.append(f"add sp, sp, #{release & 4095}")
+        asm.append("ret")
         code = ['#include "ghost_prelude.h"', "__asm__(" + json.dumps("\n".join(asm)) + ");",
                 "void recovered_leaf(uint64_t *state) {"]
-        code.extend(f"uint64_t in_{r} = state[{registers[r]}];" for r in sorted(entry))
+        for r in sorted(entry):
+            value = "(uint64_t)state + 896" if r == "sp" else f"state[{registers[r]}]"
+            code.append(f"uint64_t in_{r} = {value};")
         code.append(body.removesuffix("return x0;"))
+        # Reject a mismatched result before applying the checked immediate.
+        # The native SP never takes an arbitrary value from generated code.
+        if release:
+            code.append(f"if (sp != in_sp + {release}) ghost_trap();")
+            outputs.remove("sp")
+        if "flags" in outputs:
+            code.append("state[17] = (flags & 15ull) << 28;")
+            outputs.remove("flags")
         for r in sorted(outputs | {"x0"}):
             code.append("memcpy(state + 32, &v0, 16);" if r == "q0" else f"state[{registers[r]}] = {r};")
         return ["\n".join(code) + "\n}\n"]
