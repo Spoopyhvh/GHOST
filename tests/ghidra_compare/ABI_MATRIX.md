@@ -9,7 +9,7 @@ python3 tests/ghidra_compare/abi_matrix.py --group abi_extended --only arm64 O2 
 python3 tests/ghidra_compare/abi_matrix.py --group random --seed 6009 --count 1 --only arm64 O2 fuzz_6009
 ```
 
-Use a fresh path for `--keep`. The full run writes one JSON object per function build and exits nonzero on a wrong result or compilation failure. It deliberately reports the [open two-register returns](../../verification/best-effort/native-round6.md). Unknown operations and missing bodies are counted separately. The quick run requires every selected result to match and every selected symbol to be present.
+Use a fresh path for `--keep`. The full run writes one JSON object per function build and exits nonzero on a wrong result or compilation failure. The [round 7 trial](../../verification/best-effort/native-round7.md) covers the previously missed two-register returns. Unknown operations and missing bodies are counted separately. The quick run requires every selected result to match and every selected symbol to be present.
 
 ## What runs
 
@@ -28,6 +28,8 @@ The aggregate workload checks every returned byte for sizes 1 through 16. It pla
 `abi_random.generate(seed)` returns one C program fragment and one workload statement. The seed selects a family modulo 12 and a private random stream varies operands, operations, constants, widths and comparisons. The default batch covers 6000 through 6023. Each generated function has a unique suffix. To retain the original image layout when isolating one function, leave the batch settings unchanged and use `--only`. A single-seed build preserves the source and inputs but addresses may move.
 
 The generator uses unsigned wrapping arithmetic, bounded shifts, nonzero divisors, representable signed division, initialized storage, bounded recursion and exact variadic types. The original comparison checks optimization sensitivity. It cannot prove the absence of undefined behavior.
+
+For the separate [control-flow and memory search](../../verification/best-effort/round7-random.md), use `--group random --paths --seed 8400 --count 96`. The six families cover switch dispatch, nested arrays, linked nodes, string scans, call chains and multiple exits. This opt-in set includes known wrong callers. Its nonzero exit keeps those failures visible.
 
 ## Quick checks
 

@@ -1,0 +1,180 @@
+image,address,function,before,after,default_fields,best_effort_fields,blocks,instructions,verification,passes
+awk-arm64e,0x10000262c,sub_10000262c,budget,partial,4,3,141,540,unverified (no workload),
+awk-arm64e,0x10000357c,sub_10000357c,budget,partial,4,3,189,679,unverified (no workload),
+awk-arm64e,0x100006ebc,sub_100006ebc,budget,partial,4,3,225,987,unverified (no workload),
+awk-arm64e,0x10000b2ec,sub_10000b2ec,budget,partial,4,3,94,554,unverified (no workload),
+awk-x86_64,0x1000022ea,sub_1000022ea,budget,partial,2,1,147,519,unverified (no workload),
+awk-x86_64,0x100003188,sub_100003188,budget,partial,2,1,237,712,unverified (no workload),
+awk-x86_64,0x100006877,sub_100006877,budget,budget,8,7,428,1342,unverified (no workload),
+awk-x86_64,0x10000ab06,sub_10000ab06,budget,partial,2,1,109,581,unverified (no workload),
+cjson-x86_64-O0,0x100003e40,parse_string,budget,partial,2,1,129,318,matched,8
+cjson-x86_64-O2,0x100001150,print_value,budget,partial,2,1,162,476,blocked,
+cjson-x86_64-O2,0x100003cc0,parse_string,budget,partial,2,1,154,362,blocked,
+diff-arm64e,0x100000e60,sub_100000e60,budget,partial,4,3,147,576,unverified (no workload),
+diff-arm64e,0x100001c9c,sub_100001c9c,budget,budget,8,7,335,1458,unverified (no workload),
+diff-arm64e,0x100003df4,sub_100003df4,budget,partial,4,3,105,722,unverified (no workload),
+diff-arm64e,0x10000763c,sub_10000763c,budget,partial,4,3,166,750,unverified (no workload),
+diff-x86_64,0x100000dee,sub_100000dee,budget,partial,2,1,139,714,unverified (no workload),
+diff-x86_64,0x100001cf3,sub_100001cf3,budget,budget,8,7,344,1478,unverified (no workload),
+diff-x86_64,0x100003ee7,sub_100003ee7,budget,partial,2,1,103,652,unverified (no workload),
+diff-x86_64,0x10000779c,sub_10000779c,budget,budget,8,7,311,814,unverified (no workload),
+diff-x86_64,0x100008c05,sub_100008c05,budget,partial,2,1,120,523,unverified (no workload),
+fort-arm64-O0,0x1000008d8,utf8lwrcodepoint,budget,modeled,6,5,214,519,unverified (unobserved),
+fort-arm64-O0,0x10000190c,utf8cwidth,budget,partial,2,1,172,445,unverified (unobserved),
+fort-arm64-O0,0x100003448,utf8uprcodepoint,budget,modeled,6,5,214,519,unverified (unobserved),
+fort-arm64-O0,0x10000e728,print_row_separator_impl,budget,partial,2,1,166,600,matched,8
+fort-arm64-O2,0x100002f64,ft_row_printf_impl_,budget,partial,2,1,240,939,matched,8
+fort-arm64-O2,0x100004658,ft_to_string_impl,budget,budget,8,7,289,1330,missing,
+fort-arm64-O2,0x100006b7c,table_rows_and_cols_geometry,budget,partial,2,1,147,501,blocked,
+fort-x86_64-O0,0x100000860,utf8lwrcodepoint,budget,modeled,6,5,175,398,unverified (unobserved),
+fort-x86_64-O0,0x1000029b0,utf8uprcodepoint,budget,modeled,6,5,175,398,unverified (unobserved),
+fort-x86_64-O0,0x10000d560,print_row_separator_impl,budget,partial,2,1,110,520,matched,8
+fort-x86_64-O2,0x1000007b0,utf8lwrcodepoint,budget,budget,8,7,402,553,unverified (unobserved),
+fort-x86_64-O2,0x100001da0,utf8uprcodepoint,budget,budget,8,7,391,544,unverified (unobserved),
+fort-x86_64-O2,0x100003ac0,ft_row_printf_impl_,budget,budget,8,7,268,1030,missing,
+fort-x86_64-O2,0x100005870,ft_to_string_impl,budget,budget,8,7,290,1436,missing,
+fort-x86_64-O2,0x1000084b0,table_rows_and_cols_geometry,budget,partial,2,1,166,584,matched,8
+heatshrink-arm64-O2,0x1000006f8,heatshrink_encoder_poll,budget,partial,4,3,139,563,blocked,
+heatshrink-x86_64-O2,0x100000710,heatshrink_encoder_poll,budget,partial,2,1,142,585,blocked,
+ls-arm64e,0x100000960,sub_100000960,budget,partial,4,3,151,772,unverified (no workload),
+ls-arm64e,0x100001a84,sub_100001a84,budget,partial,4,3,126,554,unverified (no workload),
+ls-x86_64,0x100000978,sub_100000978,budget,partial,2,1,251,687,unverified (no workload),
+ls-x86_64,0x100001977,sub_100001977,budget,partial,2,1,124,584,unverified (no workload),
+lz4-arm64-O0,0x1000005d8,LZ4_compress_fast_extState,budget,budget,8,7,2237,10834,missing,
+lz4-arm64-O0,0x10000afbc,LZ4_compress_fast_extState_fastReset,budget,budget,8,7,3449,16585,unverified (unobserved),
+lz4-arm64-O0,0x10001b404,LZ4_compress_destSize_extState_internal,budget,budget,8,7,1118,5978,unverified (unobserved),
+lz4-arm64-O0,0x100021b88,LZ4_compress_fast_continue,budget,budget,8,7,3384,17949,missing,
+lz4-arm64-O0,0x100033538,LZ4_compress_forceExtDict,budget,budget,8,7,1117,5965,unverified (unobserved),
+lz4-arm64-O0,0x10003935c,LZ4_decompress_safe,budget,budget,8,7,361,1654,missing,
+lz4-arm64-O0,0x10003ad34,LZ4_decompress_safe_partial,budget,budget,8,7,365,1852,missing,
+lz4-arm64-O0,0x10003cddc,LZ4_decompress_safe_withPrefix64k,budget,budget,8,7,361,1656,unverified (unobserved),
+lz4-arm64-O0,0x10003eb78,LZ4_decompress_safe_forceExtDict,budget,budget,8,7,358,1652,unverified (unobserved),
+lz4-arm64-O2,0x100000634,LZ4_compress_destSize_extState_internal,budget,partial,2,1,174,1013,unverified (unobserved),
+lz4-arm64-O2,0x100001d10,LZ4_compress_forceExtDict,budget,budget,8,7,219,1159,unverified (unobserved),
+lz4-arm64-O2,0x100004418,LZ4_compress_fast_extState,budget,budget,8,7,277,1432,missing,
+lz4-arm64-O2,0x100005a78,LZ4_compress_fast_extState_fastReset,budget,budget,8,7,428,2116,unverified (unobserved),
+lz4-arm64-O2,0x100007bfc,LZ4_compress_fast_continue,budget,budget,8,7,616,2967,missing,
+lz4-arm64-O2,0x10000aa58,LZ4_decompress_safe,budget,partial,4,3,160,604,blocked,
+lz4-arm64-O2,0x10000b3c8,LZ4_decompress_safe_partial,budget,partial,2,1,159,481,blocked,
+lz4-arm64-O2,0x10000bb4c,LZ4_decompress_safe_withPrefix64k,budget,partial,4,3,164,640,unverified (unobserved),
+lz4-arm64-O2,0x10000c54c,LZ4_decompress_safe_forceExtDict,budget,partial,2,1,199,797,unverified (unobserved),
+lz4-arm64-O2,0x10000d1c0,LZ4_decompress_safe_partial_forceExtDict,budget,partial,2,1,187,746,unverified (unobserved),
+lz4-arm64-O2,0x10000dd68,LZ4_decompress_safe_continue,budget,partial,2,1,213,857,unverified (unobserved),
+lz4-arm64-O2,0x10000eacc,LZ4_decompress_safe_withSmallPrefix,budget,partial,4,3,161,607,blocked,
+lz4-arm64-O2,0x10000f448,LZ4_decompress_safe_partial_usingDict,budget,budget,8,7,317,1122,unverified (unobserved),
+lz4-x86_64-O0,0x1000005f0,LZ4_compress_fast_extState,budget,budget,8,7,1681,9746,missing,
+lz4-x86_64-O0,0x10000cfd0,LZ4_compress_fast_extState_fastReset,budget,budget,8,7,2575,14823,unverified (unobserved),
+lz4-x86_64-O0,0x100020420,LZ4_compress_destSize_extState_internal,budget,budget,8,7,841,4903,unverified (unobserved),
+lz4-x86_64-O0,0x1000272b0,LZ4_compress_fast_continue,budget,budget,8,7,2539,14695,missing,
+lz4-x86_64-O0,0x10003a3f0,LZ4_compress_forceExtDict,budget,budget,8,7,840,4885,unverified (unobserved),
+lz4-x86_64-O0,0x100040930,LZ4_decompress_safe,budget,budget,8,7,281,1504,missing,
+lz4-x86_64-O0,0x100042780,LZ4_decompress_safe_partial,budget,budget,8,7,284,1515,missing,
+lz4-x86_64-O0,0x100044960,LZ4_decompress_safe_withPrefix64k,budget,budget,8,7,281,1505,unverified (unobserved),
+lz4-x86_64-O0,0x100046b00,LZ4_decompress_safe_forceExtDict,budget,budget,8,7,281,1508,unverified (unobserved),
+lz4-x86_64-O0,0x100048960,LZ4_decompress_safe_partial_forceExtDict,budget,budget,8,7,284,1519,unverified (unobserved),
+lz4-x86_64-O0,0x10004a920,LZ4_decompress_safe_continue,budget,budget,8,7,300,1635,unverified (unobserved),
+lz4-x86_64-O0,0x10004ca40,LZ4_decompress_safe_withSmallPrefix,budget,budget,8,7,281,1508,missing,
+lz4-x86_64-O0,0x10004f2b0,LZ4_decompress_safe_partial_withPrefix64k,budget,budget,8,7,284,1516,unverified (unobserved),
+lz4-x86_64-O0,0x100051140,LZ4_decompress_safe_partial_withSmallPrefix,budget,budget,8,7,284,1519,unverified (unobserved),
+lz4-x86_64-O2,0x100000660,LZ4_compress_destSize_extState_internal,budget,partial,2,1,183,979,unverified (unobserved),
+lz4-x86_64-O2,0x1000019b0,LZ4_compress_forceExtDict,budget,budget,8,7,275,1372,unverified (unobserved),
+lz4-x86_64-O2,0x1000042f0,LZ4_compress_fast_extState,budget,budget,8,7,306,1604,missing,
+lz4-x86_64-O2,0x100005a20,LZ4_compress_fast_extState_fastReset,budget,budget,8,7,478,2480,unverified (unobserved),
+lz4-x86_64-O2,0x100007e80,LZ4_compress_fast_continue,budget,budget,8,7,673,3340,missing,
+lz4-x86_64-O2,0x10000b090,LZ4_decompress_safe,budget,partial,2,1,165,685,matched,8
+lz4-x86_64-O2,0x10000bae0,LZ4_decompress_safe_partial,budget,partial,2,1,164,670,matched,8
+lz4-x86_64-O2,0x10000c4d0,LZ4_decompress_safe_withPrefix64k,budget,partial,2,1,166,732,unverified (unobserved),
+lz4-x86_64-O2,0x10000cff0,LZ4_decompress_safe_forceExtDict,budget,partial,2,1,207,930,unverified (unobserved),
+lz4-x86_64-O2,0x10000ddf0,LZ4_decompress_safe_partial_forceExtDict,budget,partial,2,1,203,903,unverified (unobserved),
+lz4-x86_64-O2,0x10000eb70,LZ4_decompress_safe_continue,budget,partial,2,1,224,984,unverified (unobserved),
+lz4-x86_64-O2,0x10000fa30,LZ4_decompress_safe_withSmallPrefix,budget,partial,2,1,163,685,matched,8
+lz4-x86_64-O2,0x100010450,LZ4_decompress_safe_partial_usingDict,budget,budget,8,7,336,1440,unverified (unobserved),
+md4c-arm64-O0,0x100000e24,md_analyze_line,budget,budget,8,7,528,1969,missing,
+md4c-arm64-O0,0x1000053c4,md_is_html_block_start_condition,budget,partial,2,1,133,506,matched,8
+md4c-arm64-O0,0x1000066b0,md_is_html_tag,budget,partial,2,1,202,664,matched,8
+md4c-arm64-O0,0x10000c6d8,md_collect_marks,budget,budget,8,7,538,2136,missing,
+md4c-arm64-O0,0x10000ec44,md_resolve_links,budget,partial,2,1,209,791,matched,8
+md4c-arm64-O0,0x10001208c,md_analyze_permissive_autolink,budget,partial,2,1,236,866,matched,8
+md4c-arm64-O0,0x100014008,md_process_inlines,budget,budget,8,7,499,1586,missing,
+md4c-arm64-O2,0x1000005ac,md_parse,budget,budget,8,7,669,2629,missing,
+md4c-arm64-O2,0x100005c70,md_process_normal_block_contents,budget,partial,2,1,152,613,blocked,
+md4c-arm64-O2,0x100006d90,md_analyze_inlines,budget,budget,8,7,742,3580,missing,
+md4c-arm64-O2,0x10000a6c4,md_analyze_marks,budget,budget,8,7,262,1000,missing,
+md4c-x86_64-O0,0x100000d20,md_analyze_line,budget,budget,8,7,343,1689,missing,
+md4c-x86_64-O0,0x100005340,md_is_html_tag,budget,partial,2,1,132,553,matched,8
+md4c-x86_64-O0,0x100009c90,md_collect_marks,budget,budget,8,7,361,1873,missing,
+md4c-x86_64-O0,0x10000c070,md_analyze_marks,budget,partial,2,1,130,251,matched,8
+md4c-x86_64-O0,0x10000c400,md_resolve_links,budget,partial,2,1,139,684,matched,8
+md4c-x86_64-O0,0x10000ee10,md_analyze_permissive_autolink,budget,partial,2,1,140,799,matched,8
+md4c-x86_64-O0,0x100010660,md_process_inlines,budget,budget,8,7,509,1518,missing,
+md4c-x86_64-O2,0x1000005d0,md_parse,budget,budget,8,7,688,2694,missing,
+md4c-x86_64-O2,0x100003360,md_end_current_block,budget,partial,2,1,215,572,matched,8
+md4c-x86_64-O2,0x1000056c0,md_is_link_title,budget,partial,2,1,152,239,blocked,
+md4c-x86_64-O2,0x100006670,md_process_normal_block_contents,budget,budget,8,7,306,887,missing,
+md4c-x86_64-O2,0x100007410,md_build_attribute,budget,partial,2,1,156,310,matched,8
+md4c-x86_64-O2,0x100007d70,md_analyze_inlines,budget,budget,8,7,966,3970,missing,
+md4c-x86_64-O2,0x10000c010,md_analyze_marks,budget,budget,8,7,379,1211,missing,
+parson-arm64-O0,0x100002828,json_serialize_to_buffer_r,budget,partial,2,1,248,935,matched,8
+parson-arm64-O0,0x100007a5c,json_serialize_string,budget,budget,8,7,241,1088,missing,
+parson-arm64-O2,0x100000858,parse_value,budget,partial,2,1,146,544,blocked,
+parson-x86_64-O0,0x100002620,json_serialize_to_buffer_r,budget,partial,2,1,167,734,matched,8
+parson-x86_64-O0,0x100006e40,json_serialize_string,budget,partial,2,1,255,941,matched,8
+parson-x86_64-O2,0x100000810,parse_value,budget,partial,2,1,233,633,matched,8
+parson-x86_64-O2,0x100003360,json_serialize_to_buffer_r,budget,partial,2,1,182,600,matched,8
+parson-x86_64-O2,0x100006500,get_quoted_string,budget,partial,2,1,136,311,blocked,
+parson-x86_64-O2,0x100006b40,json_serialize_string,budget,partial,2,1,187,326,blocked,
+sds-arm64-O2,0x1000016b0,sdscatfmt,budget,partial,2,1,156,496,matched,8
+sds-x86_64-O2,0x100001730,sdscatfmt,budget,partial,2,1,234,647,blocked,
+sds-x86_64-O2,0x100002810,sdscatrepr,budget,partial,2,1,211,451,matched,8
+sds-x86_64-O2,0x100003080,sdssplitargs,budget,partial,2,1,243,603,matched,8
+sed-arm64e,0x100000678,sub_100000678,budget,budget,8,7,367,1198,unverified (no workload),
+sed-arm64e,0x100002de8,sub_100002de8,budget,budget,8,7,262,1212,unverified (no workload),
+sed-x86_64,0x100000650,sub_100000650,budget,budget,8,7,400,1309,unverified (no workload),
+sed-x86_64,0x100002e70,sub_100002e70,budget,budget,8,7,318,1228,unverified (no workload),
+sort-arm64e,0x1000069ec,sub_1000069ec,budget,budget,8,7,283,1250,unverified (no workload),
+sort-x86_64,0x10000627f,sub_10000627f,budget,budget,8,7,344,1224,unverified (no workload),
+tommath-arm64-O0,0x1000018d0,mp_div,budget,partial,2,1,119,516,matched,8
+tommath-arm64-O0,0x100007104,mp_prime_is_prime,budget,partial,2,1,131,368,matched,8
+tommath-arm64-O0,0x100008384,mp_prime_strong_lucas_selfridge,budget,partial,4,3,183,597,matched,8
+tommath-arm64-O0,0x10000c98c,s_mp_exptmod,budget,partial,4,3,166,561,matched,8
+tommath-arm64-O0,0x10000d250,s_mp_exptmod_fast,budget,partial,4,3,188,622,matched,8
+tommath-arm64-O0,0x10000e130,s_mp_invmod_slow,budget,partial,2,1,137,390,unverified (unobserved),
+tommath-arm64-O0,0x1000119f0,s_mp_toom_mul,budget,partial,2,1,181,622,unverified (unobserved),
+tommath-arm64-O2,0x10000b448,s_mp_toom_mul,budget,partial,2,1,118,542,unverified (unobserved),
+tommath-x86_64-O0,0x100007260,mp_prime_strong_lucas_selfridge,budget,partial,2,1,124,550,matched,8
+tommath-x86_64-O0,0x10000b850,s_mp_exptmod_fast,budget,partial,2,1,132,551,matched,8
+tommath-x86_64-O0,0x10000fa10,s_mp_toom_mul,budget,partial,2,1,123,565,unverified (unobserved),
+tommath-x86_64-O2,0x10000c250,s_mp_toom_mul,budget,partial,2,1,140,754,unverified (unobserved),
+zlib-arm64-O0,0x1000031f4,deflate,budget,budget,8,7,273,1354,missing,
+zlib-arm64-O0,0x100004d6c,deflate_stored,budget,partial,2,1,131,713,matched,8
+zlib-arm64-O0,0x10000682c,deflate_fast,budget,partial,2,1,75,516,matched,8
+zlib-arm64-O0,0x10000703c,deflate_slow,budget,partial,2,1,102,661,matched,8
+zlib-arm64-O0,0x10000c1f8,inflateBack,budget,budget,8,7,477,1844,missing,
+zlib-arm64-O0,0x10000df94,inflate_fast,budget,partial,2,1,123,758,matched,8
+zlib-arm64-O0,0x10000f220,inflate,budget,budget,8,7,799,3076,missing,
+zlib-arm64-O0,0x100013190,inflate_table,budget,partial,2,1,139,591,matched,8
+zlib-arm64-O0,0x100014d78,compress_block,budget,partial,2,1,46,582,matched,8
+zlib-arm64-O0,0x1000167d4,send_tree,budget,partial,2,1,74,729,matched,8
+zlib-arm64-O2,0x1000024d0,deflate,budget,partial,2,1,161,955,matched,8
+zlib-arm64-O2,0x100007b60,inflateBack,budget,budget,8,7,251,1119,missing,
+zlib-arm64-O2,0x100008d28,inflate_fast,budget,partial,2,1,144,710,blocked,
+zlib-arm64-O2,0x100009da8,inflate,budget,budget,8,7,466,1927,missing,
+zlib-arm64-O2,0x10000c5ac,inflate_table,budget,partial,2,1,130,492,blocked,
+zlib-arm64-O2,0x10000d208,_tr_flush_block,budget,partial,4,3,116,528,matched,8
+zlib-x86_64-O0,0x100000fe0,crc32_z,budget,partial,2,1,34,567,matched,8
+zlib-x86_64-O0,0x100003370,deflate,budget,budget,8,7,181,1200,missing,
+zlib-x86_64-O0,0x100004b00,deflate_stored,budget,partial,2,1,87,610,matched,8
+zlib-x86_64-O0,0x100006ad0,deflate_slow,budget,partial,2,1,71,609,matched,8
+zlib-x86_64-O0,0x1000079c0,gz_open,budget,partial,2,1,129,316,matched,8
+zlib-x86_64-O0,0x10000af90,inflateBack,budget,budget,8,7,337,1640,missing,
+zlib-x86_64-O0,0x10000c7a0,inflate_fast,budget,partial,2,1,84,752,matched,8
+zlib-x86_64-O0,0x10000d8e0,inflate,budget,budget,8,7,558,2741,missing,
+zlib-x86_64-O0,0x100012770,compress_block,budget,partial,2,1,35,561,matched,8
+zlib-x86_64-O0,0x100013f40,send_tree,budget,partial,2,1,56,676,matched,8
+zlib-x86_64-O2,0x100000e80,crc32_z,budget,partial,2,1,33,624,matched,8
+zlib-x86_64-O2,0x100002d00,deflate,budget,partial,2,1,190,961,matched,8
+zlib-x86_64-O2,0x1000084b0,inflateBack,budget,budget,8,7,272,1265,missing,
+zlib-x86_64-O2,0x1000097e0,inflate_fast,budget,partial,2,1,133,750,matched,8
+zlib-x86_64-O2,0x10000a850,inflate,budget,budget,8,7,550,2453,missing,
+zlib-x86_64-O2,0x10000e420,_tr_flush_block,budget,partial,2,1,119,525,matched,8
+zlib-x86_64-O2,0x10000ec90,build_tree,budget,partial,2,1,124,513,matched,8

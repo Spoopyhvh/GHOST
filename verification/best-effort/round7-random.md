@@ -50,7 +50,7 @@ __attribute__((noinline)) Word fuzz_7232(Word a, Word b, Word c) {
 }
 ```
 
-The x86-64 O2 original-family image has a call at `0x100001b2c`, a conditional select at `0x100001b3e` and the XOR of rax and rdx at `0x100001b42`. The adapter's scan for result consumers treated the colon in the conditional expression as a block label. Restricting that barrier to a terminal label colon preserved the pair. The reduced program reproduced all six optimized caller failures twice in isolation. A scratch trial with this single adapter change fixed those six and, together with Part A, all 44 original failures on the original images. These were targeted reruns. The baseline totals above have not been recomputed with that change.
+The x86-64 O2 original-family image has a call at `0x100001b2c`, a conditional select at `0x100001b3e` and the XOR of rax and rdx at `0x100001b42`. The adapter's scan for result consumers treated the colon in the conditional expression as a block label. Restricting that barrier to a terminal label colon preserved the pair. The reduced program reproduced all six optimized caller failures twice in isolation. A scratch trial with this single adapter change fixed those six and, together with Part A, all 44 original failures on the original images. The [integrated replay](#final-trial-replay-at-7ad18e1) below repeats the entire batch.
 
 ## Original program checks
 
@@ -120,3 +120,17 @@ __attribute__((noinline)) Word caller(Word a, Word b, Word c) {
 The same 16 helpers at O1, O2 and Os have straight-line code and a single inferred extra output, x1. For example, O2 `aux_8405` uses TST at `0x100000af8` followed by two conditional selects. The existing leaf bridge checks a narrow set of flag producers and consumers and refuses to compile these cases. The inferred x1 is supported by a write at `0x100000b24` and a caller read at `0x100000b44`. A refusal protects against accidental scalar-only replay. It does not constitute an executable match.
 
 All scratch diagnostics above change one effect per function under test. None contributes to the measured totals.
+
+## Final trial replay at `7ad18e1`
+
+Both commands ran again with the trial CLI and integrated replay adapter, using seven workers. Every substitution was rebuilt. All 358 modeled cases matched. Each remaining wrong result reproduced twice more in isolation with a clean exit and different output. The [failure list](native-round7-random-failures.csv) identifies the seeds, addresses, optimization levels, confidence and omitted inputs. The opt-in control-flow run continues to exit nonzero. The subsequent adapter change in `9afd7a4` is gated on the ARM64 Darwin stack-probe import. None of the eight ARM64 random images imports it.
+
+| Seeds | Builds | Matches | Wrong | Compile failures | Unsupported |
+|---|---:|---:|---:|---:|---:|
+| 7200–7295 | 1,216 | 1,174 | 0 | 0 | 42 |
+| 8400–8495 | 1,752 | 1,606 | 54 | 0 | 92 |
+| Total | 2,968 | 2,780 | 54 | 0 | 134 |
+
+Part A corrected the original 20 modeled producers. The adapter now keeps both call results through a conditional expression. For a call-free x86-64 function with an initialized high word it publishes that word at each scalar exit. For an ARM64 leaf with only x1 as an inferred extra output it requires a supported pair return or refuses. [Pair controls](../../tests/ghidra_compare/test_pair_paths.py) change the printed high word on both targets and check that the comparison detects the change. These repairs accounted for the 24 callers, 48 System V producers and 48 ARM64 refusals above.
+
+The two remaining groups are omissions by the engine at unverified System V calls. Conclusive recovery needs bounds on the accessed stack object in 36 builds and register use across control-flow splits in 18. Both problems already occur with the Part A CLI. No argument was injected into the scored adapter. A useful next test would pair each reduction with a caller whose callee overwrites the register or addresses a local array instead. Such controls should reject spurious inputs before expanding callee analysis.
