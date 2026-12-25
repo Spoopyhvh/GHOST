@@ -93,5 +93,35 @@ def test_outputs():
     assert "_recovered_leaf" not in frame.sources(0)[0]
 
 
+def test_frame_stores():
+    frame = helper([("str", "x0, [sp]", ["x0", "sp"], []),
+                    ("stur", "x0, [x29, #-8]", ["x0", "fp"], []),
+                    ("ret", "", [], [])],
+                   [("memory.store", "*(uint64_t *)(sp) = x0;"),
+                    ("memory.store", "*(uint64_t *)(x29 - 8) = x0;"),
+                    ("return.u64", "return x0;")], ["sp", "x29"], [])
+    bridge = """
+ stp x29, x30, [sp, #-16]!
+ mov x29, sp
+ stp xzr, xzr, [sp, #-16]!
+ mov x0, #7
+ bl _recovered_entry
+ ldp x8, x9, [sp], #16
+ add x0, x8, x9
+ sub x0, x0, #14
+ ldp x29, x30, [sp], #16
+ ret
+"""
+    source = frame.sources(0)[0]
+    assert "_recovered_leaf" in source
+    check(source, bridge, 0)
+    for location in ("sp", "x29 - 8"):
+        statement = f"*(uint64_t *)({location}) = x0;"
+        assert statement in source
+        check(source.replace(statement, statement.replace("= x0;", "= x0 + 1;")), bridge, 1)
+
+
 if __name__ == "__main__":
     test_outputs()
+    test_frame_stores()
+    print("PASS ARM64 replay detects incorrect NZCV, SP adjustments and caller frame stores")
