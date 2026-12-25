@@ -1,0 +1,99 @@
+{
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "cli_sha256": "9ea477e21b02d957df4497baa97f17f1595ee52b394a464387dd811cc655f58b",
+  "mode": "score",
+  "programs": {
+    "lz4-arm64-O0": {
+      "compiled": 8,
+      "failed": 1,
+      "matched": 7,
+      "no_body": 15,
+      "observable": 23,
+      "total": 69,
+      "unobserved": 46
+    },
+    "lz4-arm64-O2": {
+      "compiled": 36,
+      "failed": 26,
+      "matched": 10,
+      "no_body": 5,
+      "observable": 44,
+      "total": 122,
+      "unknown": 3,
+      "unobserved": 78
+    },
+    "lz4-x86_64-O0": {
+      "compiled": 17,
+      "failed": 1,
+      "matched": 16,
+      "no_body": 5,
+      "observable": 23,
+      "total": 69,
+      "unknown": 1,
+      "unobserved": 46
+    },
+    "lz4-x86_64-O2": {
+      "compiled": 6,
+      "failed": 2,
+      "matched": 4,
+      "no_body": 5,
+      "observable": 11,
+      "total": 53,
+      "unobserved": 42
+    },
+    "parson-arm64-O0": {
+      "compiled": 80,
+      "matched": 80,
+      "no_body": 2,
+      "observable": 85,
+      "total": 144,
+      "unknown": 3,
+      "unobserved": 59
+    },
+    "parson-arm64-O2": {
+      "compiled": 33,
+      "failed": 2,
+      "matched": 31,
+      "no_body": 1,
+      "observable": 39,
+      "total": 118,
+      "unknown": 5,
+      "unobserved": 79
+    },
+    "parson-x86_64-O0": {
+      "compiled": 76,
+      "matched": 76,
+      "no_body": 2,
+      "observable": 85,
+      "total": 144,
+      "unknown": 7,
+      "unobserved": 59
+    },
+    "parson-x86_64-O2": {
+      "compiled": 31,
+      "failed": 1,
+      "matched": 30,
+      "no_body": 4,
+      "observable": 39,
+      "total": 118,
+      "unknown": 4,
+      "unobserved": 79
+    }
+  },
+  "protocol_sha256": "5935539e7176a301f4e53c7fe1d2597911e9a2fbd72c42a35bb06f3b5bd560e1",
+  "repeats": 3,
+  "sources": {
+    "lz4": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+    "parson": "9ca55b19539a019dd86234543a965be4533be600a8d2539d0046322888df4a41"
+  },
+  "totals": {
+    "compiled": 287,
+    "failed": 33,
+    "matched": 254,
+    "no_body": 39,
+    "observable": 349,
+    "total": 837,
+    "unknown": 23,
+    "unobserved": 488
+  }
+}

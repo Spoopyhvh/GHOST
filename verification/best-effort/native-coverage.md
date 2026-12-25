@@ -1,5 +1,19 @@
 # Native coverage after SIMD and tail-call changes
 
+## Independent replay
+
+GHOST matched **254 of 349 observable builds (72.8%)** from Parson and LZ4. Among 287 compiled replacements, **254 matched (88.5%)**. All 33 failed replacements failed all three replays.
+
+| Library | Observable | No body | Unsupported | Compiled | Matched | Failed |
+|---|---:|---:|---:|---:|---:|---:|
+| Parson | 248 | 9 | 19 | 220 | 217 | 3 |
+| LZ4 | 101 | 30 | 4 | 67 | 37 | 30 |
+| Total | 349 | 39 | 23 | 287 | 254 | 33 |
+
+LZ4 on ARM64 at `-O2` accounted for 26 of the 33 failures. The aggregate results cannot distinguish an error in the recovered code from a limitation in call handling or replay. No individual failing function was inspected for this score. A match covers the workload only.
+
+The two libraries produced 837 function builds. Both constant replacements were indistinguishable from the original on 488 builds, which were excluded from the denominator. The [protocol](../../tests/ghidra_compare/FRESH_NATIVE.md) requires three identical original runs, both constant controls, and three matching runs with a positive call count. The [freeze record](native-freeze.json) pins the CLI, sources and protocol before scoring. The [raw totals](native-totals.json) include each architecture and optimization level. The benchmark evaluates GHOST alone.
+
 ## Development replay
 
 On the five development libraries, 198 of the 303 previously blocked function builds compiled. In 186 cases, replacing the original with a constant affected the workload, and the recovered replacement matched the original in all three runs. Five more were called and matched, but the controls could not distinguish them from a constant. Seven were never called.
