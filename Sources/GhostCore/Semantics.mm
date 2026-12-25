@@ -11,6 +11,7 @@
 #include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
 #include "Xmm.hpp"
+#include "Switch.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -103,6 +104,7 @@ struct Program {
   Names read; // Best effort: definitions that a printed line reads.
   std::map<U, NSDictionary *> callDetails;
   std::map<U, U> tailTargets;
+  std::optional<U> checkedDispatch;
   struct Conflict { U at; Str reg; int64_t found, expected; Str source; };
   Vec<Conflict> conflicts;
   // Calls and returns: checked, without unwind information, or with an
@@ -1316,9 +1318,78 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
   return true;
 }
 
+// A partial table is useful for navigation, but cannot close the CFG. Only
+// specialize a single reachable register dispatch after checking the entire
+// guarded sequence and every destination against the actual local blocks.
+static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> code,
+                             const Vec<Ins> &image) {
+  if (m.format != "Mach-O 64" || m.relocatable) return;
+  int which = -1;
+  for (int b = 0; b < (int)q.blocks.size(); ++b) {
+    const auto &end = *q.blocks[b].terminal;
+    if (!q.beforeNoReturn[b] || end.flow != "jump" || !end.indirectOperand) continue;
+    if (which >= 0 || q.succ[b].empty()) return;
+    which = b;
+  }
+  if (which < 0) return;
+  auto &block = q.blocks[which];
+  auto &op = block.ops.back();
+  const Ins &jump = *block.terminal;
+  if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
+  std::set<U> starts;
+  for (const auto &ins : code)
+    if (ins.flow != "unknown") starts.insert(ins.va);
+  const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
+  if (!sw) return;
+  // A branch from elsewhere in the image, a separate entry or a table
+  // destination must not allow a path to bypass any part of the guard.
+  auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
+  if (m.hasEntry && bypass(m.entry)) return;
+  if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
+  for (const auto &ins : image)
+    if (ins.direct && bypass(ins.target)) return;
+  const U end = sw->table + sw->targets.size() * 4;
+  auto inTable = [&](U va) { return va >= sw->table && va < end; };
+  if (inTable(sw->fallback) || (sw->table < jump.va + jump.size && end > sw->first)) return;
+  // recoverSwitch already rejects writable, overlapping and unbacked
+  // sections. Require a readable mapping in a non-writable segment too.
+  std::optional<U> fileOffset;
+  for (const auto &s : m.sections)
+    if (s.va <= sw->table && end - s.va <= std::min(s.size, s.fileSize))
+      fileOffset = s.offset + (sw->table - s.va);
+  if (!fileOffset) return;
+  bool mapped = false;
+  for (const auto &s : m.segments) {
+    if (s.va >= end || (s.va <= sw->table && sw->table - s.va >= s.size)) continue;
+    if (mapped || (s.permissions & 3) != 1 || s.va > sw->table ||
+        end - s.va > std::min(s.size, s.fileSize) || *fileOffset != s.offset + (sw->table - s.va)) return;
+    mapped = true;
+  }
+  if (!mapped) return;
+  std::map<U, int> labels;
+  for (int to : q.succ[which]) {
+    if (to >= (int)q.blocks.size()) return;
+    labels[q.blocks[to].va] = to;
+  }
+  for (auto target : sw->targets)
+    if (!target || bypass(*target) || !labels.contains(*target)) return;
+  auto &add = block.ops[block.ops.size()-2];
+  const auto values = flagValues(add, false);
+  if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
+      !add.definesFlags || !values || values->defined() != flagAll) return;
+  // The original table load and signed delta addition remain visible.
+  // Dispatch on the final address, since the selector can be overwritten.
+  Str text = "switch (" + jump.operands + ") {";
+  for (auto [target, label] : labels)
+    text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
+  op.statement = text + " default: __jump(); }";
+  add.packedFlags = packFlags(*values, flagAll, false);
+  q.checkedDispatch = jump.va;
+}
+
 // Copy of a partially modeled function in which every operation outside the
 // model has explicit unknown results. It shares the block graph only.
-void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *end, bool arm,
+void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const Ins *it, const Ins *end, bool arm,
                         const besteffort::Convention &abi) {
   const int n = q.blocks.size();
   const Ins *firstInstruction = it;
@@ -1840,6 +1911,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       }
     }
   }
+  if (!arm) checkX86Dispatch(q, m, {firstInstruction, end}, image);
   // Blocks that can leave get an exit edge. After an unresolved indirect jump
   // any block may run next with the state at the jump.
   auto edge = [&](int from, int to) {
@@ -1855,7 +1927,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     // A recovered switch contributes candidate CFG edges. It does not
     // prove that every path to the dispatch used the guard or that every
     // table slot was readable. Keep the other possible successors here.
-    if (op.code == "leave.jump" && i.indirectOperand)
+    if (op.code == "leave.jump" && i.indirectOperand && q.checkedDispatch != i.va)
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
@@ -1958,7 +2030,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
   if (exactly)
     for (auto &block : q.blocks)
       for (auto &op : block.ops)
-        if (op.definesFlags)
+        if (op.definesFlags && !op.packedFlags)
           if (const auto values = flagValues(op, arm))
             op.packedFlags = packFlags(*values, wanted, arm);
   // Only registers mentioned elsewhere in the function can be observed.
@@ -3233,7 +3305,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
                              const besteffort::Convention &abi, bool typesOnly) {
   const int n = q.blocks.size();
   auto lower = [&] {
-    lowerForBestEffort(q, m, first, end, arm, abi);
+    lowerForBestEffort(q, m, code, first, end, arm, abi);
     q.dataflow();
     trackStack(q, m, arm);
     trackMemory(q, arm, abi);
@@ -3263,7 +3335,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
   NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;
   Set reachable = q.dom.visited;
   reachable.reset(n);
-  const bool structured = printer.region(0, n) && printer.emitted == reachable;
+  const bool structured = !q.checkedDispatch && printer.region(0, n) && printer.emitted == reachable;
   if (!structured) {
     printer.lines = array();
     printer.indent = 0;
@@ -3818,6 +3890,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
       if (!table || ![line[@"ir"] isEqual:@"leave.jump"]) continue;
       NSMutableDictionary *row = [line mutableCopy];
       row[@"switch"] = table;
+      if ([line[@"text"] hasPrefix:@"switch ("]) row[@"checkedDispatch"] = @YES;
       row[@"why"] = @"The table identifies candidate destinations. The indirect jump remains unverified.";
       lines[i] = row;
     }

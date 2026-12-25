@@ -8,6 +8,7 @@ struct SwitchView {
   U guard, dispatch, table, fallback;
   Str selector;
   Vec<std::optional<U>> targets;
+  U first = 0; // first instruction required for a guarded dispatch
 };
 
 inline std::optional<U> switchImmediate(Str value) {
@@ -191,6 +192,7 @@ inline std::optional<SwitchView> recoverSwitch(const Image &m, std::span<const I
   const U backed = std::min(section->size, section->fileSize);
   const U available = delta < backed ? (backed - delta) / width : 0;
   SwitchView result{guard.va, code[jump].va, table, branch.target, selector, {}};
+  result.first = normalized ? code[normalized->first].va : guard.va;
   for (U n = 0; n < count; n++) {
     std::optional<U> target;
     if (n < available) {

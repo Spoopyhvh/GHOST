@@ -235,6 +235,17 @@ class Ghost:
         # reached by a replacement fails the comparison like any other signal.
         if line["ir"] == "leave.trap" and text == "__trap();":
             return "ghost_trap();"
+        # Only close the explicit fallback for a checked local dispatch.
+        # Preserve the engine's case labels, including any mistakes: a bad
+        # target must fail execution rather than silently select a case.
+        if line["ir"] == "leave.jump" and line.get("checkedDispatch") is True:
+            cases = line.get("switch", {}).get("cases", [])
+            targets = [c.get("target") for c in cases]
+            if (targets and all(targets) and re.fullmatch(
+                    r"switch \(r[a-z0-9]+\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
+                labels = re.findall(r"case (\d+)ull:", text)
+                if set(labels) == {str(int(target, 16)) for target in targets}:
+                    return text.replace("default: __jump();", "default: ghost_trap();")
         return text
 
     def unknown(self, a):
