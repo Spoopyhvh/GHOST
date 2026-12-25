@@ -90,6 +90,33 @@ def test_switch_replay():
         assert run(body) == 0
         # Mutation control: a wrong case must differ from the original.
         assert run(body.replace(f"goto {labels[0]};", f"goto {labels[1]};", 1)) == 1
+        # Two masked dispatches. Every table must be complete, and a case
+        # in the first must not be able to enter the second below its mask.
+        two = ASM.replace("dec edi", "and edi, 3").replace("mov eax,21", """and edi, 3
+ cmp edi,2
+ ja Ldefault
+Linner:
+ lea rax,[rip+Lother]
+ movsxd rcx,dword ptr [rax+rdi*4]
+ add rcx,rax
+ jmp rcx
+Lthird:
+ mov eax,21""") + "Lother:\n .long Lthird-Lother, Lsecond-Lother, Ldefault-Lother\n"
+        g, a = build(two)
+        dispatches = [l for l in g.lines(a) if l.get("checkedDispatch")]
+        assert len(dispatches) == 2 and all(l["confidence"] == "unverified" for l in dispatches)
+        body, = g.sources(a)
+        assert run(body) == 0 and run(body.replace("return 21ull;", "return 22ull;")) == 1
+        for broken in (two.replace("Lsecond-Ltable", "Linner-Ltable"),
+                       two.replace("and edi, 3", "and di, 3", 1),
+                       two.replace("Lthird-Lother", "0x7fffffff")):
+            g, a = build(broken)
+            assert "__jump" in g.unknown(a) and not any(l.get("checkedDispatch") for l in g.lines(a))
+        narrow = ASM.replace("dec edi\n cmp edi", "cmp dil").replace("Lbase:", "movzx edi,dil\nLbase:")
+        g, a = build(narrow)
+        assert not g.unknown(a) and run(g.sources(a)[0]) == 0
+        g, a = build(narrow.replace("movzx edi,dil", "movzx edi,sil"))
+        assert "__jump" in g.unknown(a)
         g, a = build(ASM, writable=True)
         assert "__jump" in g.unknown(a)
         for damaged in (
