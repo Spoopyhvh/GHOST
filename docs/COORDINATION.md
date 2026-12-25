@@ -233,3 +233,9 @@ GHOST also treated `____chkstk_darwin` as an ordinary call that changes the argu
 With the harness of PR #7, the 1,572 functions of the five libraries that can be compiled and that the workloads call matched in 8 runs each, and the ten above in 40 runs each. That count includes functions whose result the workload might not notice, so it is not comparable with the tables in `tests/ghidra_compare`. Before, 703 of 712 in md4c and LibTomMath matched in a single run. Functions that are fully modeled, and all output without `--best-effort`, did not change on 31 files.
 
 md4c and LibTomMath have now been read and used for debugging. They are development libraries, and the next independent test needs new ones.
+
+## Native correctness, round 2
+
+The [development report](../verification/best-effort/native-round2.md) covers all seven libraries at `8ea0a7b`. Of 1,989 observable compiled replacements, 1,969 matched in eight runs each, up from 1,956. Thirteen former failures matched and none regressed. All 20 remaining failures are ARM64 LZ4 helpers at `-O2`. The [caller evidence](../verification/best-effort/arm64-outlines.md) separates 15 missing engine effects from five cases requiring caller stack state. The independent score remains frozen.
+
+SDS and libfixmath are reserved for the next independent evaluation. The [preflight](../verification/best-effort/round2-preflight.json) checked only the eight original builds, three runs each. No GHOST analysis or replacement runs used these libraries.
