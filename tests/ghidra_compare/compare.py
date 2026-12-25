@@ -303,7 +303,7 @@ class Ghost:
         return 0
 
     def arm_leaf(self, a, lines, entry, body):
-        """Replay a straight-line helper with non-ABI live inputs.
+        """Replay a straight-line helper with non-ABI live inputs or outputs.
 
         Decoded registers only gate the adapter. All arithmetic, memory
         effects and outputs must come from the emitted statements.
@@ -374,11 +374,13 @@ class Ghost:
                     written.add("q0")
                 elif not stmt.startswith(("*(uint", "memcpy((void *)")):
                     return
-            # CMP/CMN can feed a local CSET through the printed operands.
-            # They cannot stand in for a flag result visible to the caller.
-            if (written == {"cmp_l", "cmp_r"} and observed and "flags" not in state["outputs"]
+            # A local compare may feed the adjacent select. If flags escape,
+            # the producer check below still requires an explicit later write.
+            select = self._arm_code.get(pc + 4, {})
+            if (written == {"cmp_l", "cmp_r"} and observed
                     and op["mnemonic"] in ("cmp", "cmn") and op["writes"] == ["nzcv"]
-                    and self._arm_code.get(pc + 4, {}).get("mnemonic") == "cset"):
+                    and select.get("mnemonic") in ("cset", "csel", "csinc") and "nzcv" in select["reads"]
+                    and any("cmp_l" in stmt and "cmp_r" in stmt for stmt in effects[pc + 4])):
                 last_write["flags"] = pc
                 continue
             if written != {wide(r) for r in op["writes"]}:
@@ -494,10 +496,14 @@ class Ghost:
         for name in sorted(entry.intersection(words)):
             setup.append(f"uint32_t in_{name} = (uint32_t)in_{words[name]};")
         extra = sorted(entry - set(carriers) - set(vectors) - words.keys())
-        if arm and extra and not has_call:
+        state = self.functions[a]["semantic"].get("bestEffort", {}).get("extraState", {})
+        live_outputs = state.get("confidence") == "inferred" and state.get("outputs")
+        if arm and (extra or live_outputs) and not has_call:
             leaf = self.arm_leaf(a, lines, entry, body)
             if leaf:
                 return leaf
+            if live_outputs and state.get("kind") in ("leaf", "epilogue"):
+                return ["#error cannot replay all inferred ARM64 outputs\n"]
         bridge = ""
         # Only adapt tail helpers whose extra incoming state is entirely
         # x19..x28. In particular, never move a caller-relative SP or FP.

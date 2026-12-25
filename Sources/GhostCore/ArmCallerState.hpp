@@ -75,9 +75,9 @@ inline std::map<Str, U> armConsumers(const Analysis &analysis, U after, const st
         const auto reg = carrier(i->operands.substr(0, i->operands.find(',')), true);
         if (regs.contains(reg.name)) reads.emplace(reg.name, va);
       } else continue;
-      // For best-effort annotations, visit forward exits before a long
+      // For best-effort annotations, visit an outer forward exit before a long
       // fallthrough eats the budget. Keep the modeled-status walk stable.
-      if (order == ArmSearch::Forward && i->target > va) {
+      if (order == ArmSearch::Forward && pending.empty() && i->target > va) {
         pending.emplace_back(va + i->size, regs);
         pending.emplace_back(i->target, std::move(regs));
         continue;
