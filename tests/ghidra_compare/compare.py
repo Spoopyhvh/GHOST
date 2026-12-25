@@ -496,7 +496,7 @@ class Ghost:
             text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
             text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
             if self.arch == "x86_64":
-                text = re.sub(r"__call_indirect\((r\w+), (r\w+ \* [1248]), (-?\d+)\)<(.*?)>\(",
+                text = re.sub(r"__call_indirect\((r\w+), (r\w+(?: \* [1248])?), (-?\d+)\)<(.*?)>\(",
                               r"((uint64_t(*)\4)*(uint64_t *)((\1) + (\2) + (\3)))(", text)
             # Capture both physical result registers of a local call only
             # when the printed pair is consumed in this basic block. This
@@ -507,7 +507,7 @@ class Ghost:
             if pair and target and int(target[1], 16) in self.functions and "; imported " not in raw:
                 for later in lines[index + 1:]:
                     stmt = self.statement(later)
-                    if "__call" in stmt or re.search(r"[{}:]|\bgoto\b", stmt):
+                    if "__call" in stmt or re.search(r"[{}]|:$|\bgoto\b", stmt):
                         break
                     lhs, _, rhs = stmt.partition(" = ")
                     consumed.update(reg for reg in (low, high) if re.search(rf"\b{reg}\b", rhs or stmt))
