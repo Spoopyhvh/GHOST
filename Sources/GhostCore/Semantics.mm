@@ -2995,12 +2995,25 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
                                @"confidence": @"inferred",
                                @"reason": @"Every incoming block stores the first slot, which the callee uses."}];
       }
+      // The loader identifies these variadic imports even when their
+      // implementation is outside the image. A dynamic frame access can
+      // make a stored pointer look like a local. Retain it as possible only.
+      static const std::map<Str, size_t> formatArgs{
+          {"_sscanf", 2}, {"_sprintf", 2}, {"_snprintf", 3},
+          {"___sprintf_chk", 4}, {"___snprintf_chk", 5}};
+      const auto format = formatArgs.find(op.import);
+      const auto &given = found[op.address];
+      const bool formatted = abi.name == "Apple ARM64" && format != formatArgs.end() &&
+          given.size() >= format->second &&
+          std::equal(given.begin(), given.begin() + format->second, abi.integers.begin(),
+                     [](const Argument &arg, const Str &reg) { return arg.reg == reg; });
       for (const auto &slot : it->second.slots) {
         // Only variable arguments on Apple ARM64 use the stack before the
         // registers are full. Elsewhere it could be a structure or alignment.
         const bool variable = abi.name == "Apple ARM64";
         // The address of an object can also be the address of the arguments.
-        const bool expected = callees[op.address].stack;
+        const bool formatSlot = formatted && slot.bytes == 8 && !(slot.offset % 8) && !slot.simd;
+        const bool expected = callees[op.address].stack || formatSlot;
         if ((slot.object && !expected) || (!full && !variable) ||
             (slot.simd && !callees[op.address].firstStack)) {
           more = true;
@@ -3019,6 +3032,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
                                @"reason" : likely ? @"stored before this call and not used for anything else"
                                          : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
+                                         : slot.object && formatSlot ? @"stored before a variadic format call, but the slot may belong to a local object"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
