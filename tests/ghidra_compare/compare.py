@@ -274,6 +274,75 @@ class Ghost:
             shape = "(" + ", ".join(["uint64_t"] * full + [SIMD_TYPE] * count + rest) + ")"
         return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
 
+    def arm_leaf(self, a, lines, entry, body):
+        """Replay a stack-free straight-line helper with non-ABI live inputs.
+
+        Decoded registers only gate the adapter. All arithmetic, memory
+        effects and outputs must come from the emitted statements.
+        """
+        registers = {f"x{i}": i for i in (*range(16), *range(19, 29))}
+        f = self.functions[a]
+        if (f["semantic"].get("status") != "partial" or not entry.issubset(registers) or
+                not body.endswith("return x0;") or body.count("return ") != 1):
+            return
+        effects = collections.defaultdict(list)
+        for line in lines:
+            if line["ir"] != "variable":
+                effects[int(line["address"], 16)].append(self.statement(line))
+        if not hasattr(self, "_arm_code"):
+            self._arm_code = {int(i["address"], 16): i for i in self.report["instructions"]}
+        end = int(f["end"], 16)
+        if end <= a or end - a != 4 * len(effects):
+            return
+
+        def wide(r):
+            return "x" + r[1:] if r.startswith("w") else r
+
+        outputs = set()
+        for pc in range(a, end, 4):
+            op = self._arm_code.get(pc)
+            if not op or pc not in effects:
+                return
+            if pc == end - 4:
+                if op["mnemonic"] != "ret" or op["operands"] or effects[pc] != ["return x0;"]:
+                    return
+                break
+            if op["flow"] != "next":
+                return
+            # x16 and x17 are already consumed by the entry shim. Refuse
+            # stack, frame, link, flag or other unrepresented dependencies.
+            if any(wide(r) not in registers and r not in ("xzr", "wzr", "q0")
+                   for r in op["reads"] + op["writes"]):
+                return
+            written = set()
+            for stmt in effects[pc]:
+                if m := re.fullmatch(r"(x\d+) = [^;]+;", stmt):
+                    written.add(m[1])
+                elif stmt.startswith("memcpy(&v0,") and stmt.endswith(", 16);"):
+                    written.add("q0")
+                elif not stmt.startswith(("*(uint", "memcpy((void *)")):
+                    return
+            if written != {wide(r) for r in op["writes"]}:
+                return
+            outputs.update(written)
+
+        # Keep the caller's red zone intact. The compiler may use registers
+        # absent from the C body, so restore the untouched ones as well.
+        save = [f"str x{i}, [sp, #{8*i}]" for i in (*registers.values(), 30)]
+        save += [f"str q{i}, [sp, #{256+16*i}]" for i in range(32)]
+        asm = [".text", ".globl _recovered", ".p2align 2", "_recovered:", "sub sp, sp, #896", *save,
+               "mrs x16, NZCV", "str x16, [sp, #136]", "mov x0, sp", "bl _recovered_leaf",
+               "ldr x16, [sp, #136]", "msr NZCV, x16"]
+        asm.extend(s.replace("str ", "ldr ") for s in save)
+        asm.extend(["add sp, sp, #896", "ret"])
+        code = ['#include "ghost_prelude.h"', "__asm__(" + json.dumps("\n".join(asm)) + ");",
+                "void recovered_leaf(uint64_t *state) {"]
+        code.extend(f"uint64_t in_{r} = state[{registers[r]}];" for r in sorted(entry))
+        code.append(body.removesuffix("return x0;"))
+        for r in sorted(outputs | {"x0"}):
+            code.append("memcpy(state + 32, &v0, 16);" if r == "q0" else f"state[{registers[r]}] = {r};")
+        return ["\n".join(code) + "\n}\n"]
+
     @staticmethod
     def arm_tail_entry(saved):
         """Snapshot live saved registers before the C prologue can reuse them."""
@@ -342,6 +411,10 @@ class Ghost:
             if r in entry:
                 setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
         extra = sorted(entry - set(carriers) - set(vectors))
+        if arm and extra and not has_call:
+            leaf = self.arm_leaf(a, lines, entry, body)
+            if leaf:
+                return leaf
         bridge = ""
         # Only adapt tail helpers whose extra incoming state is entirely
         # x19..x28. In particular, never move a caller-relative SP or FP.
