@@ -49,6 +49,10 @@ if "--held-out" in sys.argv:
     # libtommath names random sources of other systems in code that never runs.
 ARCHES, LEVELS = ("arm64", "x86_64"), ("O0", "O2")
 CARRIERS = {"arm64": ["x%d" % n for n in range(8)], "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]}
+WORD_ARGUMENTS = {
+    "arm64": {f"w{i}": f"x{i}" for i in range(8)},
+    "x86_64": dict(zip(("edi", "esi", "edx", "ecx", "r8d", "r9d"), CARRIERS["x86_64"])),
+}
 SIMD = {arch: [prefix + str(i) for i in range(8)] for arch, prefix in (("arm64", "v"), ("x86_64", "xmm"))}
 SIMD_TYPE = "unsigned long long __attribute__((vector_size(16)))"
 QUIET = ["-std=gnu17", "-fno-strict-aliasing", "-fwrapv", "-w", "-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-return-type",
@@ -484,7 +488,12 @@ class Ghost:
             args.append(f"{SIMD_TYPE} arg_{r}")
             if r in entry:
                 setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
-        extra = sorted(entry - set(carriers) - set(vectors))
+        # Low-word projections name the same argument bank. Keep each ABI
+        # position intact and truncate at the boundary, including sparse inputs.
+        words = WORD_ARGUMENTS[self.arch]
+        for name in sorted(entry.intersection(words)):
+            setup.append(f"uint32_t in_{name} = (uint32_t)in_{words[name]};")
+        extra = sorted(entry - set(carriers) - set(vectors) - words.keys())
         if arm and extra and not has_call:
             leaf = self.arm_leaf(a, lines, entry, body)
             if leaf:
