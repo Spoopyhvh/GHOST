@@ -4,6 +4,7 @@ Measured on an Apple M4 with macOS 27.2.1 and Apple clang 21.0.0. x86-64 program
 
 | File | Contents |
 | --- | --- |
+| [Native coverage](native-coverage.md) | SIMD and tail-call development replay and independent evaluation |
 | [Readable milestone 5](readable-milestone-5.md) | One totals-only comparison of readable and original best-effort bodies on four held-out libraries |
 | [report-readers.md](report-readers.md) | Everything that reads a function's analysis, and what it does with a partial function |
 | [adler.txt](adler.txt) | Recovered `adler32_z`, ARM64 -O1, when memory was first modeled (`1afa1d3`) |

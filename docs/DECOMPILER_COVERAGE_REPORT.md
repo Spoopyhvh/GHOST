@@ -1,5 +1,9 @@
 # Native decompiler coverage
 
+## Best-effort native replay
+
+The [native coverage record](../verification/best-effort/native-coverage.md) separates execution on development inputs from the independent benchmark. The [protocol](../tests/ghidra_compare/FRESH_NATIVE.md) describes control replacements and how observable builds are counted.
+
 ## Titan paired evaluation
 
 The independent C holdout improved from 11 to 19 sample-validated reconstructions across 42 compiler variants. It executed all seven original functions for both architectures at three optimization levels. Each engine run checked all 12,138 original outputs against independent formulas. Recompiled GHOST C matched on 3,179 baseline and 5,491 candidate comparisons. The 23 remaining candidate variants expose partial results. The production inventory counted 113 opaque rows at baseline and 100 on Titan among 1,136 reachable IR rows.
