@@ -1819,7 +1819,10 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     auto &block = q.blocks[b];
     const auto &op = block.ops.back();
     const auto &i = *block.terminal;
-    if (op.code == "leave.jump" && i.indirectOperand && q.succ[b].empty())
+    // A recovered switch contributes candidate CFG edges. It does not
+    // prove that every path to the dispatch used the guard or that every
+    // table slot was readable. Keep the other possible successors here.
+    if (op.code == "leave.jump" && i.indirectOperand)
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
