@@ -2933,6 +2933,17 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
     };
     emit(abi.integers, integers, true);
     emit(abi.vectors, vectors, false);
+    // Do not treat x8 as a ninth positional argument. Require both a
+    // live frame address here and a store through it in the direct callee.
+    if (arm && callees[op.address].x8Store && !q.tailTargets.contains(op.address)) {
+      const auto id = argument(op, "x8"), stack = argument(op, "sp");
+      auto local = [&](const Str &v) {
+        return !v.empty() && !immediate(v) && def(v).stack == Definition::atOffset;
+      };
+      if (local(id) && local(stack) && def(id).stackOffset >= def(stack).stackOffset &&
+          def(id).stackOffset < 0)
+        arguments.push_back({"x8", id, false, "callee stores through this frame address, possible indirect result"});
+    }
     if (abi.positional) {
       auto slot = [&](const Argument &a) {
         const auto &order = a.reg.starts_with("xmm") ? abi.vectors : abi.integers;
@@ -3078,6 +3089,13 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
     };
+    if (arm && callees[op.address].x8Store &&
+        std::any_of(found[op.address].begin(), found[op.address].end(), [](const Argument &a) { return a.reg == "x8"; })) {
+      NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
+      details[@"indirectResult"] = @{@"register": @"x8", @"store": addr(*callees[op.address].x8Store),
+                                      @"confidence": @"inferred"};
+      q.callDetails[op.address] = details;
+    }
     if (const auto it = q.armSites.find(op.address); it != q.armSites.end()) {
       NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
       details[@"extraState"] = armStateDetails(it->second);

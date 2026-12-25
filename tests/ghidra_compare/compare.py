@@ -440,6 +440,7 @@ class Ghost:
     def sources(self, a):
         code = []
         has_call = False
+        result_shims = {}
         depth = 0
         lines = self.lines(a)
         for l in lines:
@@ -452,7 +453,27 @@ class Ghost:
             # The target of a direct call is in the comment.
             if "__call<" in text:
                 target = re.search(r"/\* (?:bl|call|b|jmp) #?(0x[0-9a-f]+)", raw)
-                if target:
+                result = l.get("call", {}).get("indirectResult")
+                if self.arch == "arm64" and not result and re.search(r"\bx8\b", text.split("__call<", 1)[1]):
+                    return ["#error missing x8 call evidence\n"]
+                if result and self.arch == "arm64":
+                    # x8 is a separate carrier, never a positional argument.
+                    # Use only the address and operands actually printed.
+                    match = re.fullmatch(r"((?:x0 = )?)__call<\(\)>\(((?:x[0-7], )*)x8\);", text)
+                    if not (target and match and result.get("register") == "x8" and
+                            result.get("confidence") == "inferred" and result.get("store")):
+                        return ["#error incomplete indirect result call\n"]
+                    n = match[2].count(",")
+                    if n > 6 or match[2] != "".join(f"x{i}, " for i in range(n)):
+                        return ["#error unsupported indirect result arguments\n"]
+                    # Keep x0..xN in place. The next two ABI slots carry the
+                    # result address and destination to a tail-call shim.
+                    name = f"ghost_indirect_{n}"
+                    asm = (f".text\n.p2align 2\n_{name}:\n mov x8, x{n}\n br x{n+1}\n")
+                    params = ", ".join(["uint64_t"] * (n + 2))
+                    result_shims[n] = f'extern uint64_t {name}({params});\n__asm__({json.dumps(asm)});\n'
+                    text = f"{match[1]}{name}({match[2]}x8, {target[1]}ull);"
+                elif target:
                     text = re.sub(r"__call<(.*?)>\(", rf"((uint64_t(*)\1){target[1]}ull)(", text)
             text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
             text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
@@ -507,6 +528,13 @@ class Ghost:
             if live_outputs and state.get("kind") in ("leaf", "epilogue"):
                 return ["#error cannot replay all inferred ARM64 outputs\n"]
         bridge = ""
+        # A leaf with a local frame can read an aggregate destination in
+        # x8. Move it into an unused input slot before the C prologue.
+        if arm and not has_call and extra == ["sp", "x8"] and "x7" not in entry:
+            asm = ".text\n.globl _recovered\n.p2align 2\n_recovered:\n mov x7, x8\n b _recovered_body\n"
+            bridge = "__asm__(" + json.dumps(asm) + ");\n"
+            setup.append("uint64_t in_x8 = in_x7;")
+            extra.remove("x8")
         # Only adapt tail helpers whose extra incoming state is entirely
         # x19..x28. In particular, never move a caller-relative SP or FP.
         if (arm and extra and lines[-1].get("call", {}).get("tail") and
@@ -517,7 +545,7 @@ class Ghost:
         for n in extra:
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
         function = "recovered_body" if bridge else "recovered"
-        header = f"{bridge}uint64_t {function}({', '.join(args)})"
+        header = "".join(result_shims.values()) + f"{bridge}uint64_t {function}({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
         # A nested call can clobber this register without assigning it
