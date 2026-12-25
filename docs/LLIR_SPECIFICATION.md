@@ -54,6 +54,10 @@ Apple's stack probe, `____chkstk_darwin`, has its own convention. A call to it t
 
 A direct Mach-O branch between linker-recorded function starts can be an inferred tail call when the entry block only prepares integer argument registers and optionally saves and restores the x86-64 frame pointer. The line remains unverified. Its call object adds tail and target. The return expression assumes an integer result. Unchanged integer arguments are possible forwards. Stack and vector arguments may be missing.
 
+A direct Mach-O jump to another recorded start or a named import stub can also be an inferred tail call after a frame restore. The first pass tracks the stack and saved registers with the jump unresolved. It requires the entry stack offset, a traced reload of the ARM64 link register or x86-64 frame pointer, and entry values for the preserved registers. Stack conflicts and detected writes to the x86-64 return slot disqualify the transfer. A second pass lowers accepted jumps as terminal calls. The call stays unverified, including its return type and possible forwarded arguments.
+
+A line with IR `leave.trap` and text `__trap();` stops execution on that path. The trap cause, signal delivery and subsequent system behavior remain unverified. The native comparison executes a terminal trap and counts reaching it as a failed replacement.
+
 Indirect dispatch lines retain the unknown jump. When the control-flow pass recovered a table, the line's switch object repeats its selector, default target and case mapping. Null targets are unresolved. A table does not establish that all possible destinations are known.
 
 A linked Mach-O import stub can also identify a direct tail destination. The call metadata includes the loader's import name. Imports inferred never to return have no return expression. Other wrappers still assume an integer result, which does not establish the imported function's source signature. Register-only ARM64 MUL and two-operand x86-64 IMUL are accepted when every operand is an integer argument register. An implicit product, saved-register write or unresolved relocation does not qualify.

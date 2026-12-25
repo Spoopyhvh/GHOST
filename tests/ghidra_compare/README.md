@@ -50,7 +50,7 @@ No recovered function is edited by hand. Each tool gets fixed rewriting rules fo
 
 For imported compiler runtime helpers that return 128-bit integers, the GHOST adapter now captures both halves when the call lists both ABI return registers. Ordinary calls can list extra registers that the callee may overwrite, so the adapter retains the original single-result rule for them. Watchdog timeouts count as failed replacements and are labeled separately from a child returning 97.
 
-An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. That covers GHOST's names that begin with `__`, and Ghidra's processor operations such as `NEON_uqsub`.
+An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. GHOST's `__trap();` on a `leave.trap` line has a defined stop effect. The adapter uses a compiler trap, so reaching it fails the replay. Unresolved operations include GHOST's other undocumented names beginning with `__` and Ghidra's processor operations such as `NEON_uqsub`.
 
 ## What to keep in mind
 

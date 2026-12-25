@@ -226,9 +226,18 @@ class Ghost:
         lines = self.lines(a)
         return None if lines is None else "\n".join(l["text"] for l in lines)
 
+    @staticmethod
+    def statement(line):
+        text = re.sub(r"/\*.*?\*/", "", line["text"]).strip()
+        # Only the explicit terminal IR has a defined stop effect. A trap
+        # reached by a replacement fails the comparison like any other signal.
+        if line["ir"] == "leave.trap" and text == "__trap();":
+            return "ghost_trap();"
+        return text
+
     def unknown(self, a):
         """Operations the output itself calls unknown. Calls are not among them."""
-        return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", re.sub(r"/\*.*?\*/", "", l["text"]))
+        return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", self.statement(l))
                        if n not in ("__call", "__call_indirect")})
 
     def prototype(self, a):
@@ -269,7 +278,7 @@ class Ghost:
             if l["ir"] == "unreached":
                 continue
             raw = l["text"]
-            text = self.call(re.sub(r"/\*.*?\*/", "", raw).strip())
+            text = self.call(self.statement(l))
             # The target of a direct call is in the comment.
             if "__call<" in text:
                 target = re.search(r"/\* (?:bl|call|b|jmp) #?(0x[0-9a-f]+)", raw)
