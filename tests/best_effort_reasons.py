@@ -12,8 +12,8 @@ ARM = {
     "call": ("bl _ext\n add x0,x0,#1\n ret", [
         (0, "x0 = __call(", "GHOST does not know what the called function does or returns."),
         (1, "x0 = x0 + 1", "Depends on x0, which the call at {0} may change.")]),
-    "chain": ("fmov x1,d0\n add x2,x1,#1\n mov x3,x2\n mov x0,x3\n ret", [
-        (0, "x1 = __fmov", "GHOST does not model this instruction, so its result is unknown."),
+    "chain": ("fcvtzs x1,d0\n add x2,x1,#1\n mov x3,x2\n mov x0,x3\n ret", [
+        (0, "x1 = __fcvtzs", "GHOST does not model this instruction, so its result is unknown."),
         (1, "x2 = ", "Depends on x1, which is unknown after {0}."),
         (3, "x0 = x3", "Depends on x1, which is unknown after {0}."),
         (4, "return x0", "Depends on x1, which is unknown after {0}.")]),

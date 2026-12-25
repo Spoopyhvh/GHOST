@@ -127,7 +127,7 @@ TYPED = {
         "ldr xzr,[x1]": "(void)*(uint64_t *)(x1);",
         # Not ordinary accesses.
         "ldar x0,[x1]": None, "ldapr x0,[x1]": None, "stlr x0,[x1]": None, "ldxr x0,[x1]": None, "stxr w3,x0,[x1]": None,
-        "ldadd x0,x2,[x1]": None, "ldr q0,[x1]": "memcpy(&v0, (void *)(x1), 16);", "ldr d0,[x1]": None, "stp q0,q1,[x1]": "memcpy((void *)(x1), &v0, 16);|memcpy((void *)(x1 + 16), &v1, 16);", "ld1 {v0.16b},[x1]": None},
+        "ldadd x0,x2,[x1]": None, "ldr q0,[x1]": "memcpy(&v0, (void *)(x1), 16);", "ldr d0,[x1]": "v0 = *(uint64_t *)(x1);", "stp q0,q1,[x1]": "memcpy((void *)(x1), &v0, 16);|memcpy((void *)(x1 + 16), &v1, 16);", "ld1 {v0.16b},[x1]": None},
     "x86_64": {
         "mov eax,[rsi]": "rax = *(uint32_t *)(rsi);", "mov al,[rsi+3]": "rax = (rax & ~0xffull) | *(uint8_t *)(rsi + 3);",
         "mov ax,[rsi]": "rax = (rax & ~0xffffull) | *(uint16_t *)(rsi);", "movzx eax,word ptr [rsi+rdx*2]": "rax = *(uint16_t *)(rsi + rdx * 2);",

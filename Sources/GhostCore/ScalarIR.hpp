@@ -69,10 +69,13 @@ struct Op {
   unsigned flagsNeeded = 0;  // bits of `flags` that must be known here
   std::shared_ptr<FlagValues> flagValues; // each flag, when flagOutput cannot say
   std::optional<Effect> packedFlags;      // exact `flags`, when a line reads them
+  Str vectorExpression; // exact full-width SIMD assignment, with dependencies in args
 };
 // Values the engine cannot compute. Constant folding must never evaluate them.
 inline bool unknownValue(const Str &code) {
-  return code == "input" || code == "memory.load" || code.starts_with("xmm.") || code.starts_with("unknown.");
+  // The scalar constant lattice cannot represent full SIMD results.
+  return code == "input" || code == "memory.load" || code.starts_with("unknown.") ||
+         code.starts_with("neon.") || code.starts_with("xmm.");
 }
 inline bool stackLoad(const Str &code) {
   return code == "load32" || code == "load64";

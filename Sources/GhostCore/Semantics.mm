@@ -1,6 +1,7 @@
 #include "ExactInteger.hpp"
 #include "Semantics.hpp"
 #include "CalleeEntry.hpp"
+#include "Neon.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
 #include "Imports.hpp"
@@ -1055,6 +1056,8 @@ struct Printer {
       expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
     else if (opcode.starts_with("xmm."))
       expression = besteffort::xmm::text(effect);
+    else if (opcode.starts_with("neon."))
+      expression = op.vectorExpression;
     else if (opcode == "vector.xor")
       expression = arg(0) + " ^ " + arg(1);
     else if (tree)
@@ -1390,6 +1393,10 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op = next;
         return;
       }
+    }
+    if (arm && !i.needsRelocation && besteffort::neonTransfer(i.mnemonic, parts, next)) {
+      op = std::move(next);
+      return;
     }
     // Ordinary loads and stores are described by their operands alone.
     if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big);
@@ -2428,6 +2435,10 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
             const auto part = s.bytes.find(slot + k);
             whole = whole && part != s.bytes.end() && part->second.index == k && part->second.at == stored.at;
           }
+          // A scalar SIMD spill may be a floating-point argument. Its
+          // integer bit pattern alone cannot establish the call type.
+          if (arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v"))
+            break;
           // A register that carries no argument was stored to keep it or to
           // align the stack.
           const Str r = stored.value.starts_with("in_") ? stored.value.substr(3) : "";

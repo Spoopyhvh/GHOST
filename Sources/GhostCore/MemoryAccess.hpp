@@ -150,7 +150,8 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
       const bool zero = c.kind == Carrier::ignored;
       if (c.kind == Carrier::unknown || c.name == "sp" || (!zero && !bits)) return {};
       Access part = access;
-      part.typed = zero || c.name[0] == 'x' || (bits == 128 && !kind->second.first);
+      // Scalar SIMD loads zero-extend into vN. Stores keep just the low bits.
+      part.typed = zero || c.name[0] == 'x' || (c.name[0] == 'v' && !kind->second.first);
       const unsigned width = zero ? (r[0] == 'x' ? 64 : 32) : bits;
       part.bytes = kind->second.first ? kind->second.first : width / 8;
       if (kind->second.first && !part.typed) return {};
