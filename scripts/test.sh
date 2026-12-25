@@ -24,6 +24,7 @@ python3 tests/best_effort_tail_frames.py
 for check in tests/ghidra_compare/test_*.py; do
   python3 "$check"
 done
+python3 tests/ghidra_compare/abi_matrix.py --quick
 python3 tests/type_recovery.py
 python3 tests/type_signatures.py
 python3 tests/type_hints.py
