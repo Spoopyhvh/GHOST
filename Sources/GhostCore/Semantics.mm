@@ -142,7 +142,11 @@ struct Program {
     bool object;     // could be part of an object whose address is used
     bool simd;       // scalar SIMD store, requires evidence from the callee
   };
-  struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
+  struct Outgoing {
+    bool known = false, more = false;
+    Vec<StackSlot> slots;
+    std::set<U> firstStores; // distinct stores at a join, never a common SSA value
+  };
   std::map<U, Outgoing> outgoing; // by address of the call
   bool returnSlotWritten = false; // x86-64 store overlaps the caller's return address
   Names restored; // return address proven to match the one at entry
@@ -2638,6 +2642,42 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
   for (int b = 0; b < n; b++)
     if (q.dom.visited[b])
       run(b, true);
+  // Different values correctly disappear at the memory meet. At a call
+  // immediately after a join, separately check whether every incoming
+  // block supplied the same full-width argument slot. Never forward a value.
+  if (abi.name == "Apple ARM64") {
+    for (int b = 1; b < n; ++b) {
+      if (!q.dom.visited[b] || q.pred[b].size() < 2 || q.blocks[b].ops.empty()) continue;
+      const auto &call = q.blocks[b].ops.front();
+      if (call.code != "unknown.call" || call.stackProbe ||
+          std::find(call.args.begin(), call.args.end(), pointer) == call.args.end()) continue;
+      auto &out = q.outgoing[call.address];
+      if (!out.known || !out.slots.empty()) continue;
+      const auto low = offsetOf(used(call, pointer));
+      if (!low || *low > -8 || *low % 16) continue;
+      const auto load = loadedBytes.lower_bound(*low);
+      if (load != loadedBytes.end() && *load < *low + 8) continue;
+      auto producer = [&](int pred) -> std::optional<U> {
+        if (pred >= n || !q.dom.visited[pred]) return {};
+        const auto state = run(pred, false);
+        const auto first = state.bytes.find(*low);
+        if (first == state.bytes.end() || saved(state, *low)) return {};
+        const auto &slot = first->second;
+        if (slot.width != 8 || slot.at < q.blocks[pred].va || slot.at > q.blocks[pred].terminal->va ||
+            (!immediate(slot.value) && !def(slot.value).var.starts_with("x"))) return {};
+        for (unsigned k = 0; k < 8; ++k) {
+          const auto part = state.bytes.find(*low + k);
+          if (part == state.bytes.end() || part->second.at != slot.at || part->second.index != k) return {};
+        }
+        return slot.at;
+      };
+      for (int pred : q.pred[b]) {
+        const auto store = producer(pred);
+        if (!store) { out.firstStores.clear(); break; }
+        out.firstStores.insert(*store);
+      }
+    }
+  }
   // An authenticated return address that was signed here with the same key
   // and stack pointer, and was kept in a register or a slot in between.
   for (int b = 0; b < n; b++) {
@@ -2806,8 +2846,10 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         else if (set)
           g = possible, reason = mixed ? "set before this call on some paths only"
                                        : "set before this call but also used elsewhere";
-        else if (result && !lost && !fromEntry)
-          g = possible, reason = "still holds the result register of an earlier call";
+        else if (result && !lost)
+          // A loop can pass the entry value first and the previous result thereafter.
+          g = possible, reason = fromEntry ? "holds its entry value or the result of an earlier call"
+                                           : "still holds the result register of an earlier call";
         else if (fromEntry && !lost && !result)
           // The function uses this argument itself, so a callee may as well.
           g = integers && std::any_of(seen.begin(), seen.end(), [&](const Str &v) { return direct.contains(v); }) ? possible : entry,
@@ -2910,6 +2952,15 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const auto &registers = found[op.address];
         return std::any_of(registers.begin(), registers.end(), [&](const auto &a) { return a.reg == r; }); });
       more = it->second.more;
+      if (it->second.firstStores.size() > 1 && callees[op.address].firstStack && !arguments.empty()) {
+        auto sites = array();
+        for (U va : it->second.firstStores) [sites addObject:addr(q.shownAt(va))];
+        arguments += ", *(uint64_t *)(sp) /* possible, on the stack */";
+        [stackRows addObject:@{@"offset": @0, @"bytes": @8, @"evidence": @"possible",
+                               @"storedAt": sites.firstObject, @"storedOnPaths": sites,
+                               @"confidence": @"inferred",
+                               @"reason": @"Every incoming block stores the first slot, which the callee uses."}];
+      }
       for (const auto &slot : it->second.slots) {
         // Only variable arguments on Apple ARM64 use the stack before the
         // registers are full. Elsewhere it could be a structure or alignment.
