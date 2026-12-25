@@ -1,0 +1,16 @@
+program,address,function,previous_blockers,successful_runs
+cjson-x86_64-O2,0x100001e10,cJSON_AddItemReferenceToObject,__flags_copy __jump,8
+cjson-x86_64-O2,0x100002790,cJSON_DeleteItemFromArray,__flags_copy __jump,8
+heatshrink-arm64-O0,0x100000910,heatshrink_encoder_poll,__flags_sub __jump,8
+iniparser-x86_64-O2,0x100001140,iniparser_dump_ini,__jump,8
+md4c-arm64-O0,0x10000e838,md_analyze_marks,__flags_sub __jump,8
+md4c-arm64-O0,0x100016174,enter_block_callback,__flags_sub __jump,8
+md4c-arm64-O0,0x1000163d0,leave_block_callback,__flags_sub __jump,8
+md4c-arm64-O0,0x1000165f0,enter_span_callback,__flags_sub __jump,8
+sds-arm64-O0,0x100003064,hex_digit_to_int,__flags_sub __jump,8
+sds-arm64-O2,0x1000006dc,sdsnew,__jump,8
+sds-x86_64-O2,0x1000006f0,sdsnew,__flags_copy __jump,8
+tommath-x86_64-O2,0x100001a80,mp_div_d,__jump,8
+tommath-x86_64-O2,0x10000ae10,s_mp_mul_digs,__jump,8
+tommath-x86_64-O2,0x10000b320,s_mp_mul_high_digs,__jump,8
+zlib-arm64-O0,0x100008044,gz_open,__flags_sub __jump,8

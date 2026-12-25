@@ -1,0 +1,66 @@
+exact_blocker_set,before,new_matches_from_before,after
+__flags_sub __jump,7,7,0
+__jump,14,5,9
+__flags_copy __jump,3,3,0
+__flags_add __jump __undecoded,9,0,9
+__flags_compare __jump,8,0,8
+__cond_jae __cvttsd2si32 __ucomisd __ucomisd_load64,4,0,5
+__low64,4,0,4
+__cond_b_hi __cond_b_lt __fcmp_d __fcvtzs_w_d,3,0,3
+__cond_jb __cvttsd2si_load64 __ucomisd __ucomisd_load64,3,0,3
+__csel32 __fcmp_d __fcvtzs_w_d __low64,3,0,3
+__jump __undecoded,3,0,3
+__add_update8 __flags_add __jump __undecoded,2,0,2
+__cmhi __flags_and __uzp1 __xtn,2,0,2
+__cmovno32,2,0,2
+__cmovno32 __flags_neg,2,0,2
+__csel32 __fcmp_d __fcvtzs_w_d,2,0,2
+__flags_add __jump,2,0,2
+__flags_compare __flags_copy __psllq __psrlq,2,0,2
+__inc_update32,2,0,2
+__seta8 __subsd __ucomisd,2,0,2
+__add __addv __cmeq __flags_add __flags_and __flags_compare __flags_sub __sub __uzp1,1,0,1
+__add __ccmp64 __cond_b_ls __cond_b_ne __fabd __fabs_d __fcmp_d __fcsel_d __flags_compare __fmul_d __jump __low64 __scvtf_d_w,1,0,1
+__add __cmeq __cmhs __cmlt __shl __sub __umaxp __xtn,1,0,1
+__add __ext __flags_compare __flags_sub __ushr,1,0,1
+__add_update32,1,0,1
+__addsd __flags_add __flags_compare __flags_sub __mulsd __subpd,1,0,1
+__addsd __flags_compare __mulsd __mulsd_load64 __subpd,1,0,1
+__cmovno32 __cmovo32 __flags_neg,1,0,1
+__cmovo32 __flags_neg,1,0,1
+__cond_b_le __cset32 __fabd __fabs_d __fcmp_d __fmul_d,1,0,1
+__cond_b_ls __cond_b_lt __fcmp_d,1,0,1
+__cond_b_ne __cset32 __fabs_d __fabs_s __fcmp_d __fcmp_s __fcvt_s_d __scvtf_d __sshll,1,0,1
+__cond_jae __cond_jb __ucomisd __ucomisd_load64,1,0,1
+__cond_jae __cvtss2sd __cvttss2si32 __ucomisd_load64 __ucomiss,1,0,1
+__cond_jbe __mulsd_load64 __setae8 __subsd_load64 __ucomisd,1,0,1
+__cond_je __flags_compare __undecoded,1,0,1
+__cond_jne __cond_jp __cvtsd2ss __cvtsi2sd_load32 __fabs __flags_test __fld __fstp __fucompi __fxch __setae8 __sete8 __setne8 __setnp8 __setp8 __ucomisd __ucomisd_load64 __ucomiss __ucomiss_load32,1,0,1
+__cond_jne __ptest,1,0,1
+__crc32b __crc32x __flags_add __flags_and __flags_compare __flags_sub,1,0,1
+__crc32b __crc32x __flags_sub,1,0,1
+__csel32 __fcmp_d __fcmp_s __fcvt_d_s __fcvtzs_w_s __low64,1,0,1
+__cset32 __fabd __fabs_d __fcmp_d __fcsel_d __fmul_d,1,0,1
+__cset32 __fabd __fcmp_d,1,0,1
+__cset32 __fabd __fcmp_d __flags_compare,1,0,1
+__cset32 __fabs_d __fabs_s __fcmp_d __fcmp_s __fcvt_s_d,1,0,1
+__cvtsd2ss __fabs __flags_test __fld __fstp __fucompi __fxch __setae8 __sete8 __setne8 __setnp8 __setp8 __ucomisd __ucomisd_load64 __ucomiss __ucomiss_load32,1,0,1
+__cvtsi2sd32,1,0,1
+__cvtsi2sd_load32,1,0,1
+__cvtss2sd,1,0,1
+__dec_update32,1,0,1
+__ext __flags_compare __flags_sub __neg __ushl,1,0,1
+__ext __flags_compare __neg __ushl,1,0,1
+__ext __flags_compare __shl __ushr,1,0,1
+__fcsel_d __flags_compare __fmadd_d __fneg_d __ucvtf_d,1,0,1
+__fcvt_d_s,1,0,1
+__flags_add __flags_and __flags_compare __uqsub __uqxtn __uqxtn2,1,0,1
+__flags_cmp __seto8,1,0,1
+__flags_compare __jump __ushl __uzp1 __xtn,1,0,1
+__flags_compare __tzcnt,1,0,1
+__flags_sub __scvtf_d __sshll,1,0,1
+__fmadd_d __fmov_d __fmul_d __fneg_d __ucvtf_d,1,0,1
+__jump __maxsd __mulsd_load64 __setae8 __subsd __ucomisd __undecoded,1,0,1
+__jump __umulh64,1,0,1
+__scvtf_d_w,1,0,1
+__cond_jae __cvttsd2si32 __jump __ucomisd __ucomisd_load64,1,0,0
