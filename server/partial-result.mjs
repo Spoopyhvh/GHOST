@@ -34,7 +34,7 @@ export function partialResult(report, fn) {
   let store = false,
     unknownMemory = false,
     expected = BigInt(ins.address);
-  for (const r of ix.instructionsIn(ins.address, block.end, 512)) {
+  for (const r of ix.instructionsIn(ins.address, block.end, 1024)) {
     if (r.resolution || BigInt(r.address) !== expected || r.size <= 0)
       return out;
     expected += BigInt(r.size);

@@ -2,7 +2,8 @@
 #include "Model.hpp"
 #include <bitset>
 namespace ghost::flow {
-constexpr int blockLimit = 128;
+constexpr int blockLimit = 256;
+constexpr int instructionLimit = 1024;
 using Set = std::bitset<blockLimit + 1>;
 using Graph = Vec<Vec<int>>;
 struct Tree {

@@ -337,7 +337,7 @@ func runOnInput(_ command: URL, _ arguments: [String], input: Data, seconds: Dou
     let reason = body.reason ?? "The engine gave no reason."
     if reply.status == "budget" {
       let size = "\(request.blocks.formatted()) blocks and \(request.instructions.formatted()) instructions"
-      return .notice(.init(kind: .tooLarge, text: "This function has \(size). The limits are 128 blocks and 512 instructions."))
+      return .notice(.init(kind: .tooLarge, text: "This function has \(size). The limits are 256 blocks and 1024 instructions."))
     }
     let listed = "Listed start, no valid code"
     return .notice(.init(kind: reason.hasPrefix(listed) ? .noCode : .unavailable, text: reason))

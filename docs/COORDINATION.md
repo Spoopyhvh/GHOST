@@ -164,7 +164,7 @@ Meaning is kept:
 It is worth having:
 
 - The number of lines and of `goto` statements on zlib is reported before and after each milestone. There is no target, because a target would reward hiding lines.
-- The app stays responsive on the largest function within the limits (128 blocks, 512 instructions).
+- The app stays responsive on the largest function within the limits (256 blocks, 1024 instructions in the round 7 trial).
 
 ## Held-out libraries
 

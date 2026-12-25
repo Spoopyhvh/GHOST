@@ -3709,11 +3709,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       @"status" : @"partial",
       @"limitations" : @[ ns("Listed start, no valid code: " + f.noCode + ".") ]
     };
-  if (f.blocks.size() > blockLimit || end - first > 512)
+  if (f.blocks.size() > blockLimit || end - first > instructionLimit)
     return @{
       @"status" : @"budget",
       @"limitations" : @[
-        @"Function exceeds 128 blocks or 512 instructions in the semantic pass."
+        [NSString stringWithFormat:@"Function exceeds %d blocks or %d instructions in the semantic pass.", blockLimit, instructionLimit]
       ]
     };
   if (f.blocks.empty() || first == end)
