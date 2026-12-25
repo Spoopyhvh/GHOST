@@ -8,6 +8,7 @@
 #include "IntegerExpression.hpp"
 #include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
+#include "Xmm.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -1052,6 +1053,8 @@ struct Printer {
       expression = exact::text(*effect.tree, effect.args, op.conditional ? condition(op) : "");
     else if (wideArithmetic(opcode))
       expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
+    else if (opcode.starts_with("xmm."))
+      expression = besteffort::xmm::text(effect);
     else if (opcode == "vector.xor")
       expression = arg(0) + " ^ " + arg(1);
     else if (tree)
@@ -1770,6 +1773,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         } else if (auto steps = integerSteps(i, arm); !steps.empty()) {
           op = Op{i.va};
           addSteps(i, std::move(steps), 0, op, after);
+        } else if (auto xmm = arm ? Vec<Op>{} : besteffort::xmm::steps(i, m.file.big); !xmm.empty()) {
+          addSteps(i, std::move(xmm), 0, op, after);
         } else if (!splitMemory(i, op, before, after))
           intrinsic(op);
       }
@@ -1920,7 +1925,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
-  for (const Str r : {"mem", "high", "remainder", "carry"})
+  for (const Str r : {"mem", "xmm_mem", "high", "remainder", "carry"})
     mentioned.erase(r); // set and used inside one instruction
   // An argument register can hold an entry value that the function never names.
   if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {

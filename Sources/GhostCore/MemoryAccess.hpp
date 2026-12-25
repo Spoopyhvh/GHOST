@@ -247,7 +247,9 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
   if (c.kind != Carrier::value) return {};
   access.value = c.name;
   if (c.name.starts_with("xmm")) {
-    access.typed = bits == 128 && access.bytes == 16 && fullXmmMove(m);
+    access.typed = bits == 128 && ((access.bytes == 16 && fullXmmMove(m)) ||
+                                    (access.bytes == 4 && (m == "movd" || m == "movss")) ||
+                                    (access.bytes == 8 && (m == "movq" || m == "movsd")));
     if (access.typed) access.resultBits = 128;
     return Vec<Access>{access};
   }

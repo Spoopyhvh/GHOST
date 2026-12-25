@@ -139,7 +139,7 @@ TYPED = {
         "add dword ptr [rsi],5": "mem = *(uint32_t *)(rsi);|mem = (uint32_t)(((uint32_t)(mem) + (uint32_t)(5u)));|*(uint32_t *)(rsi) = (uint32_t)(mem);",
         # Not ordinary accesses.
         "lock add dword ptr [rsi],5": None, "xchg [rsi],rax": None, "lock xadd [rsi],rax": None, "mov eax,gs:[40]": None,
-        "mov eax,fs:[rsi]": None, "movups xmm0,[rsi]": "memcpy(&xmm0, (void *)(rsi), 16);", "movsd xmm0,qword ptr [rsi]": None, "mov eax,[esi]": None,
+        "mov eax,fs:[rsi]": None, "movups xmm0,[rsi]": "memcpy(&xmm0, (void *)(rsi), 16);", "movsd xmm0,qword ptr [rsi]": "xmm0 = *(uint64_t *)(rsi);", "mov eax,[esi]": None,
         "mov ah,[rsi]": None, "rep movsb": None, "cmpxchg [rsi],rdx": None}}
 
 

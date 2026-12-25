@@ -72,7 +72,7 @@ struct Op {
 };
 // Values the engine cannot compute. Constant folding must never evaluate them.
 inline bool unknownValue(const Str &code) {
-  return code == "input" || code == "memory.load" || code.starts_with("unknown.");
+  return code == "input" || code == "memory.load" || code.starts_with("xmm.") || code.starts_with("unknown.");
 }
 inline bool stackLoad(const Str &code) {
   return code == "load32" || code == "load64";
