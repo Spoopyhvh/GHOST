@@ -1,3 +1,4 @@
+import { hasUnverifiedSwitch } from "../Sources/GhostIntelligence/signatures.mjs";
 import { requireSameEngine } from "./engine-revision.mjs";
 import { writeApprovedNote } from "./privacy.mjs";
 import { diffIntervals } from "./diff.mjs";
@@ -190,7 +191,7 @@ export function registerAnalysisTools(
         debugDeclaration:
           debugRows(a.project, "function", f.address).items[0] ?? null,
         debugParameters: debugRows(a.project, "parameter", f.address, a),
-        inputs: s.inputs ?? [],
+        ...(hasUnverifiedSwitch(f) ? { inputs: [], valueBits: null } : { inputs: s.inputs ?? [] }),
         returnProjection:
           s.status === "modeled" &&
           s.ir?.some((i) => i.op === "return" && i.reachable)

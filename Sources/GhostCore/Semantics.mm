@@ -3438,7 +3438,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
-                                bool includeBestEffort, bool typesOnly,
+                                bool includeBestEffort, bool typesOnly, bool hasSwitch,
                                 NSDictionary *__strong &bestEffort) {
   auto first = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                 [](auto &i, U v) { return i.va < v; });
@@ -3754,6 +3754,12 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     }];
   }
   if ((typesOnly || (includeBestEffort && !p.complete)) && (arm || m.arch == "x86_64")) {
+    // Layouts, prototypes and one-hop parameter hints share the same graph.
+    // A candidate case can make a load or call appear reachable. Keep this
+    // graph for presentation only until those paths are independently known.
+    if (typesOnly && !p.complete && hasSwitch)
+      return @{@"status": @"unavailable",
+               @"reason": @"Unverified switch destinations cannot establish a function signature or layout."};
     Program q;
     q.succ = p.succ;
     q.pred = p.pred;
@@ -3863,7 +3869,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                                 bool includeBestEffort, NSArray *switches, bool typesOnly) {
   NSDictionary *bestEffort = nil;
   NSDictionary *result = modeledSemantics(m, a, f, successors,
-                                          includeBestEffort, typesOnly, bestEffort);
+                                          includeBestEffort, typesOnly, switches.count != 0, bestEffort);
   if (typesOnly) return result;
   if (!includeBestEffort || [result[@"status"] isEqual:@"modeled"])
     return result;

@@ -25,7 +25,7 @@ import {
   hex, immediates, indexOf, parseRef, refPattern, revisionId, sha256,
 } from "./common.mjs";
 import { cached, cacheKey } from "./cache.mjs";
-import { signatureEvidence } from "../../Sources/GhostIntelligence/signatures.mjs";
+import { hasUnverifiedSwitch, signatureEvidence } from "../../Sources/GhostIntelligence/signatures.mjs";
 import { typeConstraints } from "../../Sources/GhostIntelligence/types.mjs";
 import { analyzeBehavior, memoryDependencies } from "../../Sources/GhostIntelligence/behavior.mjs";
 import { flowGraph, traceFlow } from "../../Sources/GhostIntelligence/flow.mjs";
@@ -184,6 +184,8 @@ function fit(body, budget) {
 // ---------------------------------------------------------------------------
 // Native function analysis core (detail-independent, cached)
 // ---------------------------------------------------------------------------
+// Earlier cached summaries and search tags could treat candidate cases as evidence.
+const nativeFunctionCache = "native-fn-leaf7";
 function nativeCore(report, f) {
   const ix = indexOf(report);
   const s = f.semantic ?? { status: "legacy", limitations: ["Snapshot predates whole-function analysis; re-import locally."] };
@@ -210,7 +212,8 @@ function nativeCore(report, f) {
     status: s.status, start: { provenance: f.provenance, confidence: f.confidence },
     bytes: Number(BigInt(f.end) - BigInt(f.address)), instructions: ins.length, sha256: f.sha256,
     normalized: s.normalizedDigest ?? null,
-    signature: { inputs: s.inputs ?? [], valueBits: s.valueBits ?? null,
+    signature: hasUnverifiedSwitch(f) ? { inputs: [], valueBits: null, projection: null } :
+      { inputs: s.inputs ?? [], valueBits: s.valueBits ?? null,
       projection: modeledReturn ? (s.valueBits === 64 ? "full 64-bit return reconstructed" : "low 32 bits of the return register reconstructed (upper bits not described)") : null },
     cfg: { blocks: f.cfg?.nodes?.length ?? 0, edges: f.cfg?.edges?.length ?? 0,
       loops: (s.loops ?? []).length, complexity: behavior?.metrics?.directBranchComplexity ?? null },
@@ -534,7 +537,7 @@ function analyze(ctx, a) {
         items.push(renderLua(ctx, core, share, legend));
       } else {
         const address = resolveFromDirectory(ctx, a.project, dir, t);
-        const core = ctx.cache("native-fn-leaf6", a.project, { address }, () => {
+        const core = ctx.cache(nativeFunctionCache, a.project, { address }, () => {
           const report = ctx.report(a.project);
           return nativeCore(report, indexOf(report).fnByAddr.get(address));
         });
@@ -563,7 +566,7 @@ function analyze(ctx, a) {
 // --- search -----------------------------------------------------------------
 function searchIndex(ctx, id) {
   const notes = notesDigest(ctx.db, id);
-  return ctx.cache("search-index", id, { notes }, () => {
+  return ctx.cache("search-index-v2", id, { notes }, () => {
     const report = ctx.report(id);
     const out = [];
     if (report.lua) {
@@ -584,7 +587,7 @@ function searchIndex(ctx, id) {
       const tags = [s.status ?? "legacy"];
       if (!(ix.callsFrom.get(f.address) ?? []).length) tags.push("leaf");
       if ((s.loops ?? []).length) tags.push("loop");
-      if (s.valueBits === 64) tags.push("returns64");
+      if (s.valueBits === 64 && !hasUnverifiedSwitch(f)) tags.push("returns64");
       const ins = ix.instructionsIn(f.address, f.end, 4096);
       if (ins.some((i) => i.resolution === "unresolved indirect operand")) tags.push("indirect");
       if (!(ix.callersOf.get(f.address) ?? []).length) tags.push("uncalled");
@@ -836,8 +839,8 @@ async function compare(ctx, a) {
   if (left.lua || right.lua) throw Error("Function comparison supports native projects");
   const f = resolveNative(left, ctx, a.project, a.address);
   const g = resolveNative(right, ctx, other, a.otherAddress ?? a.address);
-  const lc = ctx.cache("native-fn-leaf6", a.project, { address: f.address }, () => nativeCore(left, f));
-  const rc = ctx.cache("native-fn-leaf6", other, { address: g.address }, () => nativeCore(right, g));
+  const lc = ctx.cache(nativeFunctionCache, a.project, { address: f.address }, () => nativeCore(left, f));
+  const rc = ctx.cache(nativeFunctionCache, other, { address: g.address }, () => nativeCore(right, g));
   const sameISA = left.info.architecture === right.info.architecture;
   const d = diffIntervals(left, f, right, g, 0, { brief: 8, standard: 32, detailed: 256 }[ctx.detail], "assembly");
   const consts = setDiff(lc.consts.map((c) => c.value), rc.consts.map((c) => c.value));
@@ -903,7 +906,7 @@ async function evidence(ctx, a) {
       switch (r.kind) {
         case "fn": {
           const f = fnAt(r.a);
-          const core = ctx.cache("native-fn-leaf6", a.project, { address: f.address }, () => nativeCore(report, f));
+          const core = ctx.cache(nativeFunctionCache, a.project, { address: f.address }, () => nativeCore(report, f));
           const { asm, pseudo, behavior, memory, ...summary } = core;
           out.push({ ref: text, kind: "function", ...summary, behavior: page(behavior).rows, memory: page(memory).rows });
           break;

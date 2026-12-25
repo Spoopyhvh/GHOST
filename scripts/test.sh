@@ -48,6 +48,7 @@ for name in execution zlib integers flag_rules arithmetic neon xmm; do
 done
 node tests/best_effort_proof.mjs
 node tests/best_effort_readers.mjs
+node tests/switch_boundaries.mjs
 node tests/best_effort_mcp.mjs
 node tests/engine_versions_mcp.mjs
 node tests/titan_types.mjs
