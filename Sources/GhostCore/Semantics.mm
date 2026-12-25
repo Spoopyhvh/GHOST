@@ -3853,11 +3853,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     if (typesOnly && !abi.known())
       return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
     if (arm && !p.complete && abi.known()) {
-      q.armState = besteffort::armCallerState(a, f.start, abi);
+      q.armState = besteffort::armCallerState(a, f.start, abi, {}, besteffort::ArmSearch::Forward);
       for (auto i = first; i != end; ++i)
         if (i->direct && !i->needsRelocation && (i->mnemonic == "bl" || i->mnemonic == "b") &&
             (i->target < f.start || i->target >= f.end)) {
-          auto state = besteffort::armCallerState(a, i->target, abi, i->va);
+          auto state = besteffort::armCallerState(a, i->target, abi, i->va, besteffort::ArmSearch::Forward);
           if (state.active()) q.armSites.emplace(i->va, std::move(state));
         }
     }
