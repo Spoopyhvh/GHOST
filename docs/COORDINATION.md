@@ -299,3 +299,14 @@ Local branch `round5/correctness` starts at `014e5e6`. The tested engine and ada
 - The frozen libfort and iniparser score stands. Reserve [libcsv and btree.c](../tests/ghidra_compare/ROUND5_PREFLIGHT.md) for the next freeze. Only originals ran. The scorer should use `round5_preflight.prepare()` with its work directory.
 
 Next, independently verify this branch. No publication or merge was performed.
+
+## Round 6 verification handoff
+
+Local branch `round6/correctness` starts at `c134941`. Tested code is at `1fb50e1`. See `f2430ec` for the [report, 121-case ledger and library rows](../verification/best-effort/native-round6.md).
+
+- **User decision needed.** 45 modeled returns omit the second word of an aggregate. Three x86-64 builds have a direct caller reading rdx. The other 42 have only external consumers. Extend the caller check for the first group and consider preserving possible outgoing register values separately for the second. No modeled output was changed. The full matrix still fails visibly on these 45.
+- The [matrix](../tests/ghidra_compare/ABI_MATRIX.md) grew from 11 to 67 fixed functions plus 24 seeds and 14 helpers. Across 840 builds, matches rose from 710 to 786. Fixed 22 unverified engine call omissions, 43 adapter mismatches and 11 adapter compilation failures. Nine builds still have unsupported operations. The quick suite passed 26 comparisons and caught eight wrong-output controls.
+- All 2,680 compiled development replacements matched eight times each on the same 44 images. No result changed. All 60 default exports and 70 modeled records matched the baseline byte for byte.
+- The app build, sanitizer checks and full `scripts/test.sh` passed, including all six Lua runtimes, 8,576 native fuzz executions with zero findings and packaged-runtime checks. The CLI and both packaged copies have SHA-256 `eb83ea7d13044910cf500085a0f9c1d4e27f2eeacd8aa10d5ef0a42a2811cedf`.
+
+Next, independently verify the local tip. Existing expectations and the 128-block and 512-instruction limits remain unchanged. Keep libcsv and btree.c reserved pending the separate budget decision. No push, PR or merge.
