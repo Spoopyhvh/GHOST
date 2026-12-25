@@ -1325,7 +1325,7 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
 // A partial table is useful for navigation, but cannot close the CFG. Only
 // close the graph when every reachable register dispatch passes the same
 // checks, including entries from the other tables. Commit them together.
-static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> code,
+static void checkDispatch(Program &q, const Image &m, std::span<const Ins> code,
                              const Vec<Ins> &image) {
   if (m.format != "Mach-O 64" || m.relocatable) return;
   Vec<int> jumps;
@@ -1347,15 +1347,19 @@ static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> co
   for (const auto &ins : image)
     if (ins.direct && ins.target >= code.front().va && ins.target <= code.back().va)
       targets.insert(ins.target);
-  struct Checked { int block; Str statement; Effect flags; };
+  const bool arm = m.arch == "arm64";
+  struct Checked { int block; Str statement; Op *producer; Effect flags; };
   Vec<Checked> checked;
   for (int which : jumps) {
     const auto &block = q.blocks[which];
     const auto &op = block.ops.back();
     const Ins &jump = *block.terminal;
     if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
-    const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
-    if (!sw) return;
+    const size_t index = &jump - code.data();
+    const auto sw = recoverSwitch(m, code, index, starts);
+    // Only signed four-byte slots here. The other ARM table form
+    // uses unsigned bytes and a scaled target.
+    if (!sw || (arm && code[index-2].mnemonic != "ldrsw")) return;
     auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
     if (m.hasEntry && bypass(m.entry)) return;
     if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
@@ -1384,21 +1388,30 @@ static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> co
     }
     for (auto target : sw->targets)
       if (!target || bypass(*target) || !labels.contains(*target)) return;
-    auto &add = block.ops[block.ops.size()-2];
-    const auto values = flagValues(add, false);
-    if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
-        !add.definesFlags || !values || values->defined() != flagAll) return;
+    const auto &add = block.ops[block.ops.size()-2];
+    if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64) return;
+    // The leave operation observes flags. On x86 they come from the
+    // address addition, on ARM from the earlier SUBS guard.
+    Op *producer = &q.blocks[which].ops[block.ops.size()-2];
+    if (arm) {
+      if (add.definesFlags || q.pred[which].size() != 1) return;
+      auto &guard = q.blocks[q.pred[which].front()].ops;
+      if (guard.size() < 2 || guard[guard.size()-2].address != sw->guard) return;
+      producer = &guard[guard.size()-2];
+    }
+    const auto values = flagValues(*producer, arm);
+    if (!producer->definesFlags || !values || values->defined() != flagAll) return;
     // The original table load and signed delta addition remain visible.
     // Dispatch on the final address, since the selector can be overwritten.
     Str text = "switch (" + jump.operands + ") {";
     for (auto [target, label] : labels)
       text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
-    checked.push_back({which, text + " default: __jump(); }", packFlags(*values, flagAll, false)});
+    checked.push_back({which, text + " default: __jump(); }", producer, packFlags(*values, flagAll, arm)});
   }
   for (auto &item : checked) {
     auto &block = q.blocks[item.block];
     block.ops.back().statement = std::move(item.statement);
-    block.ops[block.ops.size()-2].packedFlags = std::move(item.flags);
+    item.producer->packedFlags = std::move(item.flags);
     q.checkedDispatch.insert(block.terminal->va);
   }
 }
@@ -1948,7 +1961,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
       }
     }
   }
-  if (!arm) checkX86Dispatch(q, m, {firstInstruction, end}, image);
+  checkDispatch(q, m, {firstInstruction, end}, image);
   // Blocks that can leave get an exit edge. After an unresolved indirect jump
   // any block may run next with the state at the jump.
   auto edge = [&](int from, int to) {

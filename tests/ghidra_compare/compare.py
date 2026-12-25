@@ -246,7 +246,7 @@ class Ghost:
             cases = line.get("switch", {}).get("cases", [])
             targets = [c.get("target") for c in cases]
             if (targets and all(targets) and re.fullmatch(
-                    r"switch \(r[a-z0-9]+\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
+                    r"switch \((?:r[a-z0-9]+|x[0-9]+)\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
                 labels = re.findall(r"case (\d+)ull:", text)
                 if set(labels) == {str(int(target, 16)) for target in targets}:
                     return text.replace("default: __jump();", "default: ghost_trap();")
