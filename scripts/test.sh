@@ -16,6 +16,10 @@ python3 tests/best_effort_calls.py
 python3 tests/best_effort_arguments.py
 python3 tests/best_effort_callee.py
 python3 tests/best_effort_tail.py
+python3 tests/best_effort_tail_frames.py
+for check in tests/ghidra_compare/test_*.py; do
+  python3 "$check"
+done
 python3 tests/type_recovery.py
 python3 tests/type_signatures.py
 python3 tests/type_hints.py
@@ -25,6 +29,8 @@ python3 tests/best_effort_pointer_auth_lr.py
 python3 tests/best_effort_reasons.py
 python3 tests/best_effort_noreturn.py
 python3 tests/best_effort_memory.py
+python3 tests/best_effort_neon.py
+python3 tests/best_effort_xmm.py
 python3 tests/best_effort_arithmetic.py
 python3 tests/best_effort_integers.py
 python3 tests/best_effort_flag_rules.py
@@ -34,7 +40,7 @@ python3 tests/best_effort_cap.py
 python3 tests/best_effort_request.py
 python3 tests/readable.py
 python3 tests/readable_execution.py
-for name in execution zlib integers flag_rules arithmetic; do
+for name in execution zlib integers flag_rules arithmetic neon xmm; do
   GHOST_TEST_CLI="$PWD/tests/readable_cli.py" python3 "tests/best_effort_$name.py"
 done
 node tests/best_effort_proof.mjs

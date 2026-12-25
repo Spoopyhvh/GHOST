@@ -1,6 +1,7 @@
 #include "ExactInteger.hpp"
 #include "Semantics.hpp"
 #include "CalleeEntry.hpp"
+#include "Neon.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
 #include "Imports.hpp"
@@ -8,6 +9,7 @@
 #include "IntegerExpression.hpp"
 #include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
+#include "Xmm.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -112,6 +114,7 @@ struct Program {
   };
   struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
   std::map<U, Outgoing> outgoing; // by address of the call
+  bool returnSlotWritten = false; // x86-64 store overlaps the caller's return address
   Names restored; // return address proven to match the one at entry
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -1051,6 +1054,10 @@ struct Printer {
       expression = exact::text(*effect.tree, effect.args, op.conditional ? condition(op) : "");
     else if (wideArithmetic(opcode))
       expression = WideText{effect.bits, effect.args}.text(opcode, dividend(d));
+    else if (opcode.starts_with("xmm."))
+      expression = besteffort::xmm::text(effect);
+    else if (opcode.starts_with("neon."))
+      expression = op.vectorExpression;
     else if (opcode == "vector.xor")
       expression = arg(0) + " ^ " + arg(1);
     else if (tree)
@@ -1198,7 +1205,9 @@ struct Printer {
     }
     return true;
   }
-  static bool leaves(const Op &op) { return op.code.starts_with("leave.") || op.noReturn; }
+  bool leaves(const Op &op) const {
+    return op.code.starts_with("leave.") || op.noReturn || p.tailTargets.contains(op.address);
+  }
   void flat() {
     for (int i = 0; i < (int)p.blocks.size(); i++)
       if (p.dom.visited[i]) {
@@ -1384,6 +1393,10 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op = next;
         return;
       }
+    }
+    if (arm && !i.needsRelocation && besteffort::neonTransfer(i.mnemonic, parts, next)) {
+      op = std::move(next);
+      return;
     }
     // Ordinary loads and stores are described by their operands alone.
     if (const auto accesses = besteffort::memoryAccesses(i, arm, m.file.big);
@@ -1648,8 +1661,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
           op.reason = source(i);
         } else if (op.code != "return")
           leave("return", "return /* value unresolved */;" + comment);
-      } else if (i.flow == "jump" && b == 0 && block.taken < 0 &&
-                 tailWrapper(m, firstInstruction, it, arm, abi)) {
+      } else if (i.flow == "jump" && block.taken < 0 &&
+                 (q.tailTargets.contains(i.va) || (b == 0 && tailWrapper(m, firstInstruction, it, arm, abi)))) {
         q.tailTargets[i.va] = i.target;
         op = Op{i.va};
         op.code = "unknown.call";
@@ -1767,6 +1780,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         } else if (auto steps = integerSteps(i, arm); !steps.empty()) {
           op = Op{i.va};
           addSteps(i, std::move(steps), 0, op, after);
+        } else if (auto xmm = arm ? Vec<Op>{} : besteffort::xmm::steps(i, m.file.big); !xmm.empty()) {
+          addSteps(i, std::move(xmm), 0, op, after);
         } else if (!splitMemory(i, op, before, after))
           intrinsic(op);
       }
@@ -1917,7 +1932,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         if (!immediate(a)) mentioned.insert(a);
       for (const auto &w : writes(op)) mentioned.insert(w);
     }
-  for (const Str r : {"mem", "high", "remainder", "carry"})
+  for (const Str r : {"mem", "xmm_mem", "high", "remainder", "carry"})
     mentioned.erase(r); // set and used inside one instruction
   // An argument register can hold an entry value that the function never names.
   if (abi.known() && std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &block) {
@@ -2080,7 +2095,9 @@ void trackStack(Program &q, const Image &m, bool arm) {
         continue;
       for (const auto &op : q.blocks[b].ops) {
         std::optional<unwind::Expected> want;
-        if (op.code == "unknown.call")
+        if (q.tailTargets.contains(op.address))
+          want = unwind::Expected{pointer, 0, "the calling convention"};
+        else if (op.code == "unknown.call")
           want = unwind::atCall(m, op.address);
         else if (op.code == "return" || op.code == "leave.return")
           want = unwind::Expected{pointer, 0, "the calling convention"};
@@ -2259,8 +2276,12 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
       else
         writtenUnknown |= access.store && to.stack;
     for (const auto &access : op->accesses) {
-      if (access.store)
+      if (access.store) {
+        const auto to = place(*op, access);
+        if (!arm && to.stack && (!to.offset || (*to.offset < 8 && *to.offset > -int64_t(access.bytes))))
+          q.returnSlotWritten = true;
         continue;
+      }
       const auto from = place(*op, access);
       for (const auto &r : access.addressReads())
         loadedUnknown |= !from.offset && isComputed(used(*op, r));
@@ -2414,6 +2435,10 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
             const auto part = s.bytes.find(slot + k);
             whole = whole && part != s.bytes.end() && part->second.index == k && part->second.at == stored.at;
           }
+          // A scalar SIMD spill may be a floating-point argument. Its
+          // integer bit pattern alone cannot establish the call type.
+          if (arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v"))
+            break;
           // A register that carries no argument was stored to keep it or to
           // align the stack.
           const Str r = stored.value.starts_with("in_") ? stored.value.substr(3) : "";
@@ -3078,7 +3103,9 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
       if (field.bytes > 8) continue;
       NSDictionary *label = @{@"expression": item[@"expression"], @"offset": item[@"offset"],
                                @"bytes": item[@"bytes"], @"register": ns(reg)};
-      for (const auto *use : field.uses) names.emplace(use, label);
+      for (const auto *use : field.uses)
+        if (!use->value.starts_with("v") && !use->value.starts_with("xmm"))
+          names.emplace(use, label);
     }
     NSString *type = [NSString stringWithFormat:@"struct %@_arg%zu", name, k];
     [candidates addObject:@{@"type": type, @"declaration": recordDeclaration(type, fields),
@@ -3090,13 +3117,98 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
            @"limitations": @[@"Fixed offsets may refer to an array or buffer. Widths describe accesses, not declared types."]};
 }
 
+// Check a direct sibling transfer in the original jump graph. Stack offsets
+// and saved-register reloads are only available after SSA and memory tracking.
+// Leave computed jumps, unbalanced frames and ambiguous reloads unresolved.
+static bool restoredTail(const Program &q, const Block &block, const Image &m,
+                         bool arm, const besteffort::Convention &abi) {
+  const auto &jump = *block.terminal;
+  const auto &op = block.ops.back();
+  const auto stub = m.importStubs.find(jump.target);
+  if (op.code != "leave.jump" || !jump.direct || jump.needsRelocation ||
+      jump.mnemonic != (arm ? "b" : "jmp") || jump.target == q.blocks.front().va ||
+      (!m.starts.contains(jump.target) && (stub == m.importStubs.end() || stub->second.empty())) ||
+      q.returnSlotWritten || !q.conflicts.empty())
+    return false;
+  const auto &args = q.uses.at(op.address);
+  const Str pointer = arm ? "sp" : "rsp";
+  // ARM64 leaves can dispatch directly without ever creating a frame.
+  // Leave operations conservatively read all mentioned registers.
+  const bool leaf = arm && std::find(op.args.begin(), op.args.end(), pointer) == op.args.end() &&
+                    std::find(op.args.begin(), op.args.end(), "x30") == op.args.end() &&
+                    std::none_of(q.blocks.begin(), q.blocks.end(), [](const Block &b) {
+                      return std::any_of(b.ops.begin(), b.ops.end(), [](const Op &o) {
+                        return o.code.starts_with("unknown.") || o.code == "leave.undecoded";
+                      });
+                    });
+  bool balanced = false, frame = false;
+  for (size_t i = 0; i < op.args.size(); ++i) {
+    const Str &reg = op.args[i];
+    if (reg == pointer) {
+      const auto &sp = q.defs.at(q.index.at(args[i]));
+      balanced = sp.stack == Definition::atOffset && sp.stackOffset == 0;
+      continue;
+    }
+    if (!abi.kept.contains(reg) && !abi.keptLow.contains(reg) && !(arm && reg == "x30"))
+      continue;
+    // Each reaching definition must trace back to this register at entry.
+    // A loop may revisit a phi, but a cycle alone is not evidence.
+    Names seen;
+    Vec<Str> work{args[i]};
+    bool entry = false, reloaded = false;
+    while (!work.empty()) {
+      Str id = work.back();
+      work.pop_back();
+      if (id.empty() || immediate(id)) return false;
+      if (!seen.insert(id).second) continue;
+      const auto &d = q.defs.at(q.index.at(id));
+      if (id == "in_" + reg) {
+        entry = true;
+      } else if (auto it = q.loads.find(id); it != q.loads.end()) {
+        const auto &load = it->second;
+        if (!load.slot || *load.slot > -8 || load.bytes != 8 ||
+            load.value != "in_" + reg || abi.keptLow.contains(reg)) return false;
+        reloaded = entry = true;
+      } else if (d.op == "call.keep" || d.op == "phi" ||
+                 (d.op == "unknown.low" && abi.keptLow.contains(reg))) {
+        work.insert(work.end(), d.args.begin(), d.args.end());
+      } else return false;
+    }
+    if (!entry) return false;
+    if (reg == (arm ? "x30" : "rbp")) frame = reloaded;
+  }
+  return leaf || (balanced && frame);
+}
+
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, const Ins *first, const Ins *end, bool arm,
                              const besteffort::Convention &abi, bool typesOnly) {
   const int n = q.blocks.size();
-  lowerForBestEffort(q, m, first, end, arm, abi);
-  q.dataflow();
-  trackStack(q, m, arm);
-  trackMemory(q, arm, abi);
+  auto lower = [&] {
+    lowerForBestEffort(q, m, first, end, arm, abi);
+    q.dataflow();
+    trackStack(q, m, arm);
+    trackMemory(q, arm, abi);
+  };
+  // Rebuild from the pristine graph only if the new tail evidence changes
+  // liveness. An unresolved jump conservatively reads flags and all registers.
+  std::optional<Program> original;
+  if (abi.known() && m.format == "Mach-O 64" && m.starts.contains(first->va) &&
+      std::any_of(q.blocks.begin(), q.blocks.end(), [](const Block &b) {
+        return b.taken < 0 && b.terminal->direct && b.terminal->flow == "jump";
+      }))
+    original = q;
+  lower();
+  if (original) {
+    for (int b = 0; b < n; ++b)
+      if (q.dom.visited[b] && restoredTail(q, q.blocks[b], m, arm, abi)) {
+        const Ins &jump = *q.blocks[b].terminal;
+        original->tailTargets[jump.va] = jump.target;
+      }
+    if (!original->tailTargets.empty()) {
+      q = std::move(*original);
+      lower();
+    }
+  }
   describeCalls(q, code, arm, abi);
   Printer printer{q};
   NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;

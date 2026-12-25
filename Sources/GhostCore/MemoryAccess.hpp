@@ -49,11 +49,14 @@ struct Access {
       text += (at.offset < 0 ? " - " : " + ") + std::to_string(at.offset < 0 ? U{0} - U(at.offset) : U(at.offset));
     return text;
   }
-  // One C statement. Use memcpy for full vectors, including unaligned addresses.
+  // SIMD memory transfers can be unaligned. A narrow load also clears
+  // every bit above the copied little-endian bytes in the destination.
   Str text(const Str &member = {}) const {
-    if (bytes == 16) {
+    if (bytes == 16 || value.starts_with("xmm") || value.starts_with("v")) {
       const Str ptr = "(void *)(" + addressText() + ")";
-      return "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) + ", 16);";
+      const Str clear = !store && bytes < 16 ? value + " = 0; " : "";
+      return clear + "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) +
+             ", " + std::to_string(bytes) + ");";
     }
     const Str bits = std::to_string(8 * bytes);
     const Str type = Str(sign ? "" : "u") + "int" + bits + "_t";
@@ -150,7 +153,8 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
       const bool zero = c.kind == Carrier::ignored;
       if (c.kind == Carrier::unknown || c.name == "sp" || (!zero && !bits)) return {};
       Access part = access;
-      part.typed = zero || c.name[0] == 'x' || (bits == 128 && !kind->second.first);
+      // Scalar SIMD loads zero-extend into vN. Stores keep just the low bits.
+      part.typed = zero || c.name[0] == 'x' || (c.name[0] == 'v' && !kind->second.first);
       const unsigned width = zero ? (r[0] == 'x' ? 64 : 32) : bits;
       part.bytes = kind->second.first ? kind->second.first : width / 8;
       if (kind->second.first && !part.typed) return {};
@@ -247,7 +251,9 @@ inline std::optional<Vec<Access>> memoryAccesses(const Ins &i, bool arm, bool bi
   if (c.kind != Carrier::value) return {};
   access.value = c.name;
   if (c.name.starts_with("xmm")) {
-    access.typed = bits == 128 && access.bytes == 16 && fullXmmMove(m);
+    access.typed = bits == 128 && ((access.bytes == 16 && fullXmmMove(m)) ||
+                                    (access.bytes == 4 && (m == "movd" || m == "movss")) ||
+                                    (access.bytes == 8 && (m == "movq" || m == "movsd")));
     if (access.typed) access.resultBits = 128;
     return Vec<Access>{access};
   }
