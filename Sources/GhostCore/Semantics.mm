@@ -148,7 +148,7 @@ struct Program {
     std::set<U> firstStores; // distinct stores at a join, never a common SSA value
   };
   std::map<U, Outgoing> outgoing; // by address of the call
-  bool returnSlotWritten = false; // x86-64 store overlaps the caller's return address
+  std::set<U> returnSlotWrites; // x86-64 store overlaps the caller's return address
   Names restored; // return address proven to match the one at entry
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -2440,7 +2440,7 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
       if (access.store) {
         const auto to = place(*op, access);
         if (!arm && to.stack && (!to.offset || (*to.offset < 8 && *to.offset > -int64_t(access.bytes))))
-          q.returnSlotWritten = true;
+          q.returnSlotWrites.insert(op->address);
         continue;
       }
       const auto from = place(*op, access);
@@ -3379,10 +3379,27 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
   if (op.code != "leave.jump" || !jump.direct || jump.needsRelocation ||
       jump.mnemonic != (arm ? "b" : "jmp") || jump.target == q.blocks.front().va ||
       (!m.starts.contains(jump.target) && (stub == m.importStubs.end() || stub->second.empty())) ||
-      q.returnSlotWritten || !q.conflicts.empty())
+      !q.conflicts.empty())
     return false;
   const auto &args = q.uses.at(op.address);
   const Str pointer = arm ? "sp" : "rsp";
+  // A shrink-wrapped function may exit before setting up its frame.
+  // Inspect every predecessor path to this jump, including loop backedges.
+  // Stores in a disjoint path cannot have overwritten this return slot.
+  const auto reaching = visit(q.pred, int(&block - q.blocks.data())) & q.dom.visited;
+  bool registerOnly = true, conditional = false;
+  for (size_t b = 0; b < q.blocks.size(); ++b) {
+    if (!reaching[b]) continue;
+    for (const auto &step : q.blocks[b].ops) {
+      if (q.returnSlotWrites.contains(step.address)) return false;
+      if (&step == &op) continue;
+      conditional |= step.code == "branch";
+      if (step.code.starts_with("unknown.") || step.code.starts_with("leave.") ||
+          step.code == "opaque" || !step.accesses.empty() || step.memory != Op::Memory::none ||
+          step.dest == pointer || std::find(step.args.begin(), step.args.end(), pointer) != step.args.end())
+        registerOnly = false;
+    }
+  }
   // ARM64 leaves can dispatch directly without ever creating a frame.
   // Leave operations conservatively read all mentioned registers.
   const bool leaf = arm && std::find(op.args.begin(), op.args.end(), pointer) == op.args.end() &&
@@ -3398,6 +3415,7 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     if (reg == pointer) {
       const auto &sp = q.defs.at(q.index.at(args[i]));
       balanced = sp.stack == Definition::atOffset && sp.stackOffset == 0;
+      registerOnly &= args[i] == "in_" + pointer;
       continue;
     }
     if (!abi.kept.contains(reg) && !abi.keptLow.contains(reg) && !(arm && reg == "x30"))
@@ -3428,7 +3446,7 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     if (!entry) return false;
     if (reg == (arm ? "x30" : "rbp")) frame = reloaded;
   }
-  return leaf || (balanced && frame);
+  return leaf || (balanced && frame) || (conditional && registerOnly);
 }
 
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, const Ins *first, const Ins *end, bool arm,
