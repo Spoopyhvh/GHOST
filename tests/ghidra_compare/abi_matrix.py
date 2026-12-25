@@ -22,8 +22,11 @@ QUICK = {
 }
 
 
-def generate_cases(work, seed, count):
-    from abi_random import generate
+def generate_cases(work, seed, count, paths=False):
+    if paths:
+        from abi_paths import generate
+    else:
+        from abi_random import generate
     directory = work / "random"
     directory.mkdir()
     sources, calls = zip(*(generate(i) for i in range(seed, seed + count)))
@@ -114,12 +117,15 @@ def main():
     parser.add_argument("--keep", type=Path, help="new directory in which to keep builds")
     parser.add_argument("--only", nargs=3, action="append", metavar=("ARCH", "OPT", "NAME"))
     parser.add_argument("--group", choices=("abi", "abi_extended", "random"))
+    parser.add_argument("--paths", action="store_true", help="use the six control-flow and memory families with --group random")
     parser.add_argument("--seed", type=int, default=6000)
     parser.add_argument("--count", type=int, default=24)
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=2)
     args = parser.parse_args()
     if not __debug__ or args.seed < 0 or args.count < 1:
         parser.error("enable assertions and use a nonnegative seed and positive count")
+    if args.paths and args.group != "random":
+        parser.error("--paths requires --group random")
     chosen = {tuple(case) for case in args.only or []}
     if args.quick:
         if chosen or args.group or (args.seed, args.count) != (6000, 24):
@@ -138,7 +144,7 @@ def main():
         c.need(c.run("clang", "-O1", c.HERE / "spawn.c", "-o", spawn))
         for group in ([args.group] if args.group else c.SOURCES):
             random = group == "random"
-            workload = generate_cases(work, args.seed, args.count) if random else None
+            workload = generate_cases(work, args.seed, args.count, args.paths) if random else None
             for arch in c.ARCHES:
                 levels = [level for level in ("O0", "O1", "O2", "Os")
                           if not chosen or any((a, l) == (arch, level) for a, l, _ in chosen)]
