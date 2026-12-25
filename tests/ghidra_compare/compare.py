@@ -235,6 +235,17 @@ class Ghost:
         # reached by a replacement fails the comparison like any other signal.
         if line["ir"] == "leave.trap" and text == "__trap();":
             return "ghost_trap();"
+        # Only close the explicit fallback for a checked local dispatch.
+        # Preserve the engine's case labels, including any mistakes: a bad
+        # target must fail execution rather than silently select a case.
+        if line["ir"] == "leave.jump" and line.get("checkedDispatch") is True:
+            cases = line.get("switch", {}).get("cases", [])
+            targets = [c.get("target") for c in cases]
+            if (targets and all(targets) and re.fullmatch(
+                    r"switch \(r[a-z0-9]+\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
+                labels = re.findall(r"case (\d+)ull:", text)
+                if set(labels) == {str(int(target, 16)) for target in targets}:
+                    return text.replace("default: __jump();", "default: ghost_trap();")
         return text
 
     def unknown(self, a):
@@ -274,12 +285,159 @@ class Ghost:
             shape = "(" + ", ".join(["uint64_t"] * full + [SIMD_TYPE] * count + rest) + ")"
         return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
 
+    @staticmethod
+    def arm_restore_bytes(op):
+        """Recognize only positive, aligned, constant stack releases."""
+        if op["mnemonic"] == "add":
+            m = re.fullmatch(r"sp, sp, #(0x[0-9a-f]+|[0-9]+)(, lsl #12)?", op["operands"])
+            if m:
+                return int(m[1], 0) << (12 if m[2] else 0)
+        if op["mnemonic"] == "ldp":
+            m = re.fullmatch(r"x\d+, x\d+, \[sp\], #(0x[0-9a-f]+|[0-9]+)", op["operands"])
+            if m:
+                return int(m[1], 0)
+        return 0
+
+    def arm_leaf(self, a, lines, entry, body):
+        """Replay a straight-line helper with non-ABI live inputs.
+
+        Decoded registers only gate the adapter. All arithmetic, memory
+        effects and outputs must come from the emitted statements.
+        """
+        registers = {f"x{i}": i for i in (*range(16), *range(19, 29))}
+        f = self.functions[a]
+        state = f["semantic"].get("bestEffort", {}).get("extraState", {})
+        observed = (state.get("confidence") == "inferred" and state.get("callers") and
+                    state.get("kind") in ("leaf", "epilogue"))
+        frame = {"x29": 29, "sp": 31}
+        if observed:
+            registers.update({r: slot for r, slot in frame.items() if r in state["inputs"]})
+        if (f["semantic"].get("status") != "partial" or not entry.issubset(registers) or
+                not body.endswith("return x0;") or body.count("return ") != 1):
+            return
+        effects = collections.defaultdict(list)
+        for line in lines:
+            if line["ir"] != "variable":
+                effects[int(line["address"], 16)].append(self.statement(line))
+        if not hasattr(self, "_arm_code"):
+            self._arm_code = {int(i["address"], 16): i for i in self.report["instructions"]}
+        end = int(f["end"], 16)
+        if end <= a or end - a != 4 * len(effects):
+            return
+
+        def wide(r):
+            if r == "fp":
+                return "x29"
+            if r == "nzcv":
+                return "flags"
+            return "x" + r[1:] if r.startswith("w") else r
+
+        outputs = set()
+        release = 0
+        last_write = {}
+        for pc in range(a, end, 4):
+            op = self._arm_code.get(pc)
+            if not op or pc not in effects:
+                return
+            if pc == end - 4:
+                if op["mnemonic"] != "ret" or op["operands"] or effects[pc] != ["return x0;"]:
+                    return
+                break
+            if op["flow"] != "next":
+                return
+            # x16 and x17 are already consumed by the entry shim. A frame
+            # or flags dependency needs explicit caller evidence.
+            if any(wide(r) not in registers and r not in ("xzr", "wzr", "q0") and
+                   not (observed and r == "nzcv")
+                   for r in op["reads"] + op["writes"]):
+                return
+            if "nzcv" in op["reads"] and "flags" not in last_write:
+                return
+            if "sp" in op["writes"]:
+                delta = self.arm_restore_bytes(op)
+                if not observed or "sp" not in state["outputs"] or not delta or delta % 16:
+                    return
+                release += delta
+                if release > 1024 * 1024:
+                    return
+            if "fp" in op["writes"] or "x29" in op["writes"]:
+                return
+            written = set()
+            for stmt in effects[pc]:
+                if m := re.fullmatch(r"(x\d+|sp|flags|cmp_l|cmp_r) = [^;]+;", stmt):
+                    written.add(m[1])
+                elif stmt.startswith("memcpy(&v0,") and stmt.endswith(", 16);"):
+                    written.add("q0")
+                elif not stmt.startswith(("*(uint", "memcpy((void *)")):
+                    return
+            # CMP/CMN can feed a local CSET through the printed operands.
+            # They cannot stand in for a flag result visible to the caller.
+            if (written == {"cmp_l", "cmp_r"} and observed and "flags" not in state["outputs"]
+                    and op["mnemonic"] in ("cmp", "cmn") and op["writes"] == ["nzcv"]
+                    and self._arm_code.get(pc + 4, {}).get("mnemonic") == "cset"):
+                last_write["flags"] = pc
+                continue
+            if written != {wide(r) for r in op["writes"]}:
+                return
+            last_write.update(dict.fromkeys(written, pc))
+            outputs.update(written)
+
+        if observed and any(r not in outputs or state["producers"].get(r) != hex(last_write[r])
+                            for r in state["outputs"]):
+            return
+        # Keep the caller's red zone intact. The compiler may use registers
+        # absent from the C body, so restore the untouched ones as well.
+        save = [f"str x{i}, [sp, #{8*i}]" for i in (*registers.values(), 30) if i != 31]
+        save += [f"str q{i}, [sp, #{256+16*i}]" for i in range(32)]
+        asm = [".text", ".globl _recovered", ".p2align 2", "_recovered:", "sub sp, sp, #896", *save,
+               "mrs x16, NZCV", "str x16, [sp, #136]", "mov x0, sp", "bl _recovered_leaf",
+               "ldr x16, [sp, #136]", "msr NZCV, x16"]
+        asm.extend(s.replace("str ", "ldr ") for s in save)
+        asm.append("add sp, sp, #896")
+        if release >> 12:
+            asm.append(f"add sp, sp, #{release >> 12}, lsl #12")
+        if release & 4095:
+            asm.append(f"add sp, sp, #{release & 4095}")
+        asm.append("ret")
+        code = ['#include "ghost_prelude.h"', "__asm__(" + json.dumps("\n".join(asm)) + ");",
+                "void recovered_leaf(uint64_t *state) {"]
+        for r in sorted(entry):
+            value = "(uint64_t)state + 896" if r == "sp" else f"state[{registers[r]}]"
+            code.append(f"uint64_t in_{r} = {value};")
+        code.append(body.removesuffix("return x0;"))
+        # Reject a mismatched result before applying the checked immediate.
+        # The native SP never takes an arbitrary value from generated code.
+        if release:
+            code.append(f"if (sp != in_sp + {release}) ghost_trap();")
+            outputs.remove("sp")
+        if "flags" in outputs:
+            code.append("state[17] = (flags & 15ull) << 28;")
+            outputs.remove("flags")
+        for r in sorted(outputs | {"x0"}):
+            code.append("memcpy(state + 32, &v0, 16);" if r == "q0" else f"state[{registers[r]}] = {r};")
+        return ["\n".join(code) + "\n}\n"]
+
+    @staticmethod
+    def arm_tail_entry(saved):
+        """Snapshot live saved registers before the C prologue can reuse them."""
+        # The eight integer argument registers are already occupied. Pass
+        # additional 64-bit values on the stack, with a separate slot for LR.
+        size = (8 * (len(saved) + 1) + 15) & ~15
+        asm = [".text", ".globl _recovered", ".p2align 2", "_recovered:",
+               f"sub sp, sp, #{size}", f"str x30, [sp, #{size - 8}]"]
+        asm.extend(f"str {reg}, [sp, #{8 * i}]" for i, reg in enumerate(saved))
+        asm.extend(["bl _recovered_body", f"ldr x30, [sp, #{size - 8}]", f"add sp, sp, #{size}", "ret"])
+        return "__asm__(" + json.dumps("\n".join(asm)) + ");\n"
+
     def sources(self, a):
         code = []
         has_call = False
-        for l in self.lines(a):
+        depth = 0
+        lines = self.lines(a)
+        for l in lines:
             if l["ir"] == "unreached":
                 continue
+            depth = max(depth, -(l.get("stackOffset") or 0), -(l.get("stack", {}).get("slot") or 0))
             raw = l["text"]
             has_call |= "__call" in raw
             text = self.call(self.statement(l))
@@ -308,8 +466,13 @@ class Ghost:
                 body = f"uint64_t {n} = in_{n};\n  " + body
                 entry.add(n)
         top = "(uint64_t)(frame + sizeof frame - 512)"
-        # The recovered body uses its own stack, with the caller's arguments above it.
-        setup = ["_Alignas(16) unsigned char frame[16384]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
+        # Reserve room for caller arguments above entry and the 128-byte
+        # red zone below the deepest known stack address. Unknown dynamic
+        # depths still have only the original minimum allocation guaranteed.
+        size = max(16384, (depth + 512 + 128 + 15) & ~15)
+        if size > 1024 * 1024 and entry & {"sp", "rsp"}:
+            return ["#error recovered stack frame exceeds the 1 MiB replay limit\n"]
+        setup = [f"_Alignas(16) unsigned char frame[{size}]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
                  + ("16" if self.arch == "arm64" else "8") + ", 256);"] if entry & {"sp", "rsp"} else []
         # SIMD argument registers form a separate bank on both platforms.
         # Fill earlier positions even if only a later register is read.
@@ -321,9 +484,23 @@ class Ghost:
             args.append(f"{SIMD_TYPE} arg_{r}")
             if r in entry:
                 setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
-        for n in sorted(entry - set(carriers) - set(vectors)):
+        extra = sorted(entry - set(carriers) - set(vectors))
+        if arm and extra and not has_call:
+            leaf = self.arm_leaf(a, lines, entry, body)
+            if leaf:
+                return leaf
+        bridge = ""
+        # Only adapt tail helpers whose extra incoming state is entirely
+        # x19..x28. In particular, never move a caller-relative SP or FP.
+        if (arm and extra and lines[-1].get("call", {}).get("tail") and
+                all(re.fullmatch(r"x(?:19|2[0-8])", n) for n in extra)):
+            bridge = self.arm_tail_entry(extra)
+            args.extend("uint64_t in_" + n for n in extra)
+            extra = []
+        for n in extra:
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
-        header = f"uint64_t recovered({', '.join(args)})"
+        function = "recovered_body" if bridge else "recovered"
+        header = f"{bridge}uint64_t {function}({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
         # A nested call can clobber this register without assigning it
@@ -334,13 +511,22 @@ class Ghost:
             publish = (f'register {SIMD_TYPE} out '
                        f'__asm__("{result}") = (__typeof__(out)){result}; '
                        f'__asm__ volatile("" : : "{constraint}"(out));')
-            # With nested calls, require a fresh vector definition in
-            # the straight-line sequence leading to this particular return.
+            # Preserve a post-call definition across a structured if only
+            # when it is fresh on both the taken and the bypass path.
+            # Other blocks and jump targets remain conservative barriers.
             fresh = False
+            bypass = []
             rows = body.splitlines()
             for i, row in enumerate(rows):
                 stmt = row.strip()
-                if "{" in stmt or "}" in stmt or stmt.endswith(":;") or "(*)" in stmt:
+                if re.fullmatch(r"if \(.*\) \{", stmt) and "(*)" not in stmt:
+                    bypass.append(fresh)
+                elif stmt == "}" and bypass:
+                    fresh = bypass.pop() and fresh
+                elif "{" in stmt or "}" in stmt:
+                    bypass.clear()
+                    fresh = False
+                elif stmt.endswith(":;") or "(*)" in stmt:
                     fresh = False
                 elif stmt.startswith(f"memcpy(&{result},") or stmt.startswith(f"{result} = 0; memcpy("):
                     fresh = True

@@ -102,9 +102,8 @@ function returnRegisterBits(fn) {
 
 export function scalarExpression(fn, carriers) {
   const semantic = fn.semantic;
-  const instructions = semantic?.ir?.filter((row) => row.reachable);
+  const instructions = semantic?.status === "modeled" ? semantic.ir?.filter((row) => row.reachable) : null;
   if (
-    semantic?.status !== "modeled" ||
     !instructions?.length ||
     instructions.some((row) => !accepted.has(row.op))
   )

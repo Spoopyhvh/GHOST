@@ -1,6 +1,7 @@
 #include "ExactInteger.hpp"
 #include "Semantics.hpp"
 #include "CalleeEntry.hpp"
+#include "ArmCallerState.hpp"
 #include "Neon.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
@@ -10,6 +11,7 @@
 #include "IntrinsicText.hpp"
 #include "RegisterEffects.hpp"
 #include "Xmm.hpp"
+#include "Switch.hpp"
 #include <CommonCrypto/CommonDigest.h>
 #include <bit>
 #include <functional>
@@ -32,6 +34,30 @@ template <class T> NSArray *strings(const T &values) {
   for (auto &s : values)
     [result addObject:ns(s)];
   return result;
+}
+using ArmState = besteffort::ArmCallerState;
+NSDictionary *armStateDetails(const ArmState &state) {
+  auto registers = [](const std::map<Str, U> &uses) {
+    auto dict = [NSMutableDictionary dictionary];
+    for (const auto &[r, va] : uses) dict[ns(r)] = addr(va);
+    return dict;
+  };
+  auto callers = array();
+  for (U va : state.callers) [callers addObject:addr(va)];
+  auto inputs = registers(state.inputs), outputs = registers(state.producers);
+  return @{@"kind": state.epilogue ? @"epilogue" : @"leaf", @"confidence": @"inferred",
+           @"callers": callers, @"inputs": [inputs.allKeys sortedArrayUsingSelector:@selector(compare:)],
+           @"outputs": [outputs.allKeys sortedArrayUsingSelector:@selector(compare:)],
+           @"inputReads": inputs, @"producers": outputs, @"consumers": registers(state.consumers)};
+}
+Str armStateText(const ArmState &state) {
+  Str text = state.epilogue ? "inferred shared epilogue" : "inferred register effects";
+  for (const auto *table : {&state.inputs, &state.producers}) {
+    if (table->empty()) continue;
+    text += table == &state.inputs ? ", reads " : ", writes ";
+    for (const auto &[r, va] : *table) text += (r == table->begin()->first ? "" : ", ") + r;
+  }
+  return text;
 }
 struct Block {
   U va;
@@ -78,12 +104,15 @@ struct Program {
   Names read; // Best effort: definitions that a printed line reads.
   std::map<U, NSDictionary *> callDetails;
   std::map<U, U> tailTargets;
+  std::optional<U> checkedDispatch;
   struct Conflict { U at; Str reg; int64_t found, expected; Str source; };
   Vec<Conflict> conflicts;
   // Calls and returns: checked, without unwind information, or with an
   // offset that was unknown already.
   unsigned stackAgreed = 0, stackNoEvidence = 0, stackNoOffset = 0;
   std::map<U, Vec<const Ins *>> afterNoReturn; // by address of the call
+  ArmState armState;
+  std::map<U, ArmState> armSites;
   Set beforeNoReturn; // blocks reachable if every call returned
   // An x86 operation with a memory source runs as a load and an operation on
   // registers. The later steps have addresses inside the instruction.
@@ -111,6 +140,7 @@ struct Program {
     Str value;
     U storedAt;
     bool object;     // could be part of an object whose address is used
+    bool simd;       // scalar SIMD store, requires evidence from the callee
   };
   struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
   std::map<U, Outgoing> outgoing; // by address of the call
@@ -840,6 +870,8 @@ struct Printer {
       NSMutableDictionary *labeled = [row mutableCopy];
       labeled[@"confidence"] = trust == trustModeled ? @"modeled"
           : trust == trustInferred ? @"inferred" : @"unverified";
+      if (ir == "leave.jump" && p.armSites.contains(va))
+        labeled[@"extraState"] = armStateDetails(p.armSites.at(va));
       if (trust == trustUnverified)
         labeled[@"why"] = ns(why(va, ir, from));
       row = labeled;
@@ -916,9 +948,11 @@ struct Printer {
         const auto &d = p.defs.at(p.index.at(defs[0]));
         if (d.state == Definition::constant)
           v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
+        const bool extra = p.armState.active();
         line(op.address, "return " + v + ";" +
+             (extra ? " /* " + armStateText(p.armState) + " */" : "") +
              (p.bestEffort && !op.reason.empty() ? " /* " + op.reason + " */" : ""),
-             Str("return") + suffix, d.trust, d.id);
+             Str("return") + suffix, extra ? std::max<unsigned>(trustInferred, d.trust) : d.trust, d.id);
         shown.insert(op.address);
         continue;
       }
@@ -1284,9 +1318,78 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
   return true;
 }
 
+// A partial table is useful for navigation, but cannot close the CFG. Only
+// specialize a single reachable register dispatch after checking the entire
+// guarded sequence and every destination against the actual local blocks.
+static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> code,
+                             const Vec<Ins> &image) {
+  if (m.format != "Mach-O 64" || m.relocatable) return;
+  int which = -1;
+  for (int b = 0; b < (int)q.blocks.size(); ++b) {
+    const auto &end = *q.blocks[b].terminal;
+    if (!q.beforeNoReturn[b] || end.flow != "jump" || !end.indirectOperand) continue;
+    if (which >= 0 || q.succ[b].empty()) return;
+    which = b;
+  }
+  if (which < 0) return;
+  auto &block = q.blocks[which];
+  auto &op = block.ops.back();
+  const Ins &jump = *block.terminal;
+  if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
+  std::set<U> starts;
+  for (const auto &ins : code)
+    if (ins.flow != "unknown") starts.insert(ins.va);
+  const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
+  if (!sw) return;
+  // A branch from elsewhere in the image, a separate entry or a table
+  // destination must not allow a path to bypass any part of the guard.
+  auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
+  if (m.hasEntry && bypass(m.entry)) return;
+  if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
+  for (const auto &ins : image)
+    if (ins.direct && bypass(ins.target)) return;
+  const U end = sw->table + sw->targets.size() * 4;
+  auto inTable = [&](U va) { return va >= sw->table && va < end; };
+  if (inTable(sw->fallback) || (sw->table < jump.va + jump.size && end > sw->first)) return;
+  // recoverSwitch already rejects writable, overlapping and unbacked
+  // sections. Require a readable mapping in a non-writable segment too.
+  std::optional<U> fileOffset;
+  for (const auto &s : m.sections)
+    if (s.va <= sw->table && end - s.va <= std::min(s.size, s.fileSize))
+      fileOffset = s.offset + (sw->table - s.va);
+  if (!fileOffset) return;
+  bool mapped = false;
+  for (const auto &s : m.segments) {
+    if (s.va >= end || (s.va <= sw->table && sw->table - s.va >= s.size)) continue;
+    if (mapped || (s.permissions & 3) != 1 || s.va > sw->table ||
+        end - s.va > std::min(s.size, s.fileSize) || *fileOffset != s.offset + (sw->table - s.va)) return;
+    mapped = true;
+  }
+  if (!mapped) return;
+  std::map<U, int> labels;
+  for (int to : q.succ[which]) {
+    if (to >= (int)q.blocks.size()) return;
+    labels[q.blocks[to].va] = to;
+  }
+  for (auto target : sw->targets)
+    if (!target || bypass(*target) || !labels.contains(*target)) return;
+  auto &add = block.ops[block.ops.size()-2];
+  const auto values = flagValues(add, false);
+  if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
+      !add.definesFlags || !values || values->defined() != flagAll) return;
+  // The original table load and signed delta addition remain visible.
+  // Dispatch on the final address, since the selector can be overwritten.
+  Str text = "switch (" + jump.operands + ") {";
+  for (auto [target, label] : labels)
+    text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
+  op.statement = text + " default: __jump(); }";
+  add.packedFlags = packFlags(*values, flagAll, false);
+  q.checkedDispatch = jump.va;
+}
+
 // Copy of a partially modeled function in which every operation outside the
 // model has explicit unknown results. It shares the block graph only.
-void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *end, bool arm,
+void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const Ins *it, const Ins *end, bool arm,
                         const besteffort::Convention &abi) {
   const int n = q.blocks.size();
   const Ins *firstInstruction = it;
@@ -1661,6 +1764,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
           op.reason = source(i);
         } else if (op.code != "return")
           leave("return", "return /* value unresolved */;" + comment);
+      } else if (i.flow == "jump" && block.taken < 0 && q.armSites.contains(i.va) && q.armSites.at(i.va).epilogue) {
+        leave("jump", "__jump(); /* " + source(i) + "; " + armStateText(q.armSites.at(i.va)) + " */");
       } else if (i.flow == "jump" && block.taken < 0 &&
                  (q.tailTargets.contains(i.va) || (b == 0 && tailWrapper(m, firstInstruction, it, arm, abi)))) {
         q.tailTargets[i.va] = i.target;
@@ -1806,6 +1911,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       }
     }
   }
+  if (!arm) checkX86Dispatch(q, m, {firstInstruction, end}, image);
   // Blocks that can leave get an exit edge. After an unresolved indirect jump
   // any block may run next with the state at the jump.
   auto edge = [&](int from, int to) {
@@ -1818,7 +1924,10 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     auto &block = q.blocks[b];
     const auto &op = block.ops.back();
     const auto &i = *block.terminal;
-    if (op.code == "leave.jump" && i.indirectOperand && q.succ[b].empty())
+    // A recovered switch contributes candidate CFG edges. It does not
+    // prove that every path to the dispatch used the guard or that every
+    // table slot was readable. Keep the other possible successors here.
+    if (op.code == "leave.jump" && i.indirectOperand && q.checkedDispatch != i.va)
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
@@ -1908,8 +2017,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
     });
   }
   // Print `flags` as a value when something reads its bits.
-  unsigned wanted = 0;
-  bool exactly = false;
+  bool exactly = q.armState.producers.contains("flags");
+  unsigned wanted = exactly ? flagAll : 0;
   for (int b = 0; b < n; b++)
     if (q.dom.visited[b])
       for (const auto &op : q.blocks[b].ops) {
@@ -1921,7 +2030,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
   if (exactly)
     for (auto &block : q.blocks)
       for (auto &op : block.ops)
-        if (op.definesFlags)
+        if (op.definesFlags && !op.packedFlags)
           if (const auto values = flagValues(op, arm))
             op.packedFlags = packFlags(*values, wanted, arm);
   // Only registers mentioned elsewhere in the function can be observed.
@@ -1953,11 +2062,12 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         // The caller still sees these. The stack pointer, the return address
         // and saved registers must never look unused.
         const Str front = op.args.front(), link = "x30";
-        for (const auto &r : mentioned)
-          if (r != front && !internal(r) &&
-              (!abi.known() || abi.kept.contains(r) || abi.keptLow.contains(r) || (arm && r == link) ||
-               std::find(abi.results.begin(), abi.results.end(), r) != abi.results.end()))
+        for (const auto &r : mentioned) {
+          const bool visible = !abi.known() || abi.kept.contains(r) || abi.keptLow.contains(r) || (arm && r == link) ||
+                               std::find(abi.results.begin(), abi.results.end(), r) != abi.results.end();
+          if (r != front && (q.armState.producers.contains(r) || (!internal(r) && visible)))
             op.args.push_back(r);
+        }
         continue;
       }
       const bool clobber = op.code == "unknown.clobber" || op.code == "unknown.call";
@@ -1965,7 +2075,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         continue;
       for (const auto &r : mentioned) {
         const bool scratch = internal(r) || r == "x16" || r == "x17" || r == "x30";
-        if (op.code == "unknown.call" && (abi.kept.contains(r) || (op.stackProbe && !scratch)))
+        const bool changed = q.armSites.contains(op.address) && q.armSites.at(op.address).producers.contains(r);
+        if (op.code == "unknown.call" && !changed && (abi.kept.contains(r) || (op.stackProbe && !scratch)))
           op.keptWrites.push_back(r);
         else if (op.code == "unknown.call" && abi.keptLow.contains(r)) {
           op.lowWrites.push_back(r);
@@ -2437,17 +2548,18 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
           }
           // A scalar SIMD spill may be a floating-point argument. Its
           // integer bit pattern alone cannot establish the call type.
-          if (arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v"))
+          const bool simd = arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v");
+          if (simd && (slot != *low || stored.width != 8 || abi.name != "Apple ARM64"))
             break;
           // A register that carries no argument was stored to keep it or to
           // align the stack.
           const Str r = stored.value.starts_with("in_") ? stored.value.substr(3) : "";
-          filler = !r.empty() && std::find(abi.integers.begin(), abi.integers.end(), r) == abi.integers.end();
+          filler = !simd && !r.empty() && std::find(abi.integers.begin(), abi.integers.end(), r) == abi.integers.end();
           if (!whole || filler)
             break;
           const auto object = taken.upper_bound(slot);
           const bool address = takenUnknown || (object != taken.begin() && *std::prev(object) >= *low);
-          out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address});
+          out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address, simd});
           // Apple packs small arguments. Others use eight bytes for each.
           const int64_t next = slot + stored.width;
           const auto packed = s.bytes.find(next);
@@ -2804,7 +2916,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool variable = abi.name == "Apple ARM64";
         // The address of an object can also be the address of the arguments.
         const bool expected = callees[op.address].stack;
-        if ((slot.object && !expected) || (!full && !variable)) {
+        if ((slot.object && !expected) || (!full && !variable) ||
+            (slot.simd && !callees[op.address].firstStack)) {
           more = true;
           break;
         }
@@ -2812,7 +2925,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && !slot.object && (last || (variable && !full));
+        const bool likely = !entryValue && !slot.object && !slot.simd && (last || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
@@ -2820,6 +2933,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         [stackRows addObject:@{@"offset" : @(slot.offset), @"bytes" : @(slot.bytes), @"evidence" : ns(evidence),
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
                                @"reason" : likely ? @"stored before this call and not used for anything else"
+                                         : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
@@ -2851,6 +2965,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         text += "; stack arguments may be missing";
     } else
       text += "calling convention unknown: all registers, flags and memory are unknown after this";
+    if (const auto it = q.armSites.find(op.address); it != q.armSites.end())
+      text += "; " + armStateText(it->second);
     op.statement = text + " */";
     q.callDetails[op.address] = @{
       @"import" : op.import.empty() ? NSNull.null : ns(op.import),
@@ -2863,6 +2979,11 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
     };
+    if (const auto it = q.armSites.find(op.address); it != q.armSites.end()) {
+      NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
+      details[@"extraState"] = armStateDetails(it->second);
+      q.callDetails[op.address] = details;
+    }
     if (tail) {
       NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
       details[@"tail"] = @YES;
@@ -3184,7 +3305,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
                              const besteffort::Convention &abi, bool typesOnly) {
   const int n = q.blocks.size();
   auto lower = [&] {
-    lowerForBestEffort(q, m, first, end, arm, abi);
+    lowerForBestEffort(q, m, code, first, end, arm, abi);
     q.dataflow();
     trackStack(q, m, arm);
     trackMemory(q, arm, abi);
@@ -3214,7 +3335,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
   NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;
   Set reachable = q.dom.visited;
   reachable.reset(n);
-  const bool structured = printer.region(0, n) && printer.emitted == reachable;
+  const bool structured = !q.checkedDispatch && printer.region(0, n) && printer.emitted == reachable;
   if (!structured) {
     printer.lines = array();
     printer.indent = 0;
@@ -3299,6 +3420,15 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
       @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Unchanged vector registers and special conventions are not described."
     ]
   };
+  if (q.armState.active()) {
+    NSMutableDictionary *annotated = [result mutableCopy];
+    annotated[@"extraState"] = armStateDetails(q.armState);
+    NSMutableArray *limitations = [result[@"limitations"] mutableCopy];
+    limitations[2] = @"The return expression names x0. Other observed register effects are inferred from direct references and may be incomplete. Loads and stores use ordinary little-endian addresses.";
+    limitations[3] = @"Direct references can expose a private register convention. Other calls, register preservation and stack arguments are not verified.";
+    annotated[@"limitations"] = limitations;
+    result = annotated;
+  }
   if (!layouts) return result;
   NSMutableDictionary *report = [layouts mutableCopy];
   report[@"bestEffort"] = result;
@@ -3308,7 +3438,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
-                                bool includeBestEffort, bool typesOnly,
+                                bool includeBestEffort, bool typesOnly, bool hasSwitch,
                                 NSDictionary *__strong &bestEffort) {
   auto first = std::lower_bound(a.ins.begin(), a.ins.end(), f.start,
                                 [](auto &i, U v) { return i.va < v; });
@@ -3624,6 +3754,12 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     }];
   }
   if ((typesOnly || (includeBestEffort && !p.complete)) && (arm || m.arch == "x86_64")) {
+    // Layouts, prototypes and one-hop parameter hints share the same graph.
+    // A candidate case can make a load or call appear reachable. Keep this
+    // graph for presentation only until those paths are independently known.
+    if (typesOnly && !p.complete && hasSwitch)
+      return @{@"status": @"unavailable",
+               @"reason": @"Unverified switch destinations cannot establish a function signature or layout."};
     Program q;
     q.succ = p.succ;
     q.pred = p.pred;
@@ -3638,6 +3774,15 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     const auto abi = besteffort::callingConvention(m.arch, m.format);
     if (typesOnly && !abi.known())
       return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
+    if (arm && !p.complete && abi.known()) {
+      q.armState = besteffort::armCallerState(a, f.start, abi);
+      for (auto i = first; i != end; ++i)
+        if (i->direct && !i->needsRelocation && (i->mnemonic == "bl" || i->mnemonic == "b") &&
+            (i->target < f.start || i->target >= f.end)) {
+          auto state = besteffort::armCallerState(a, i->target, abi, i->va);
+          if (state.active()) q.armSites.emplace(i->va, std::move(state));
+        }
+    }
     bestEffort = bestEffortBody(q, m, a.ins, &*first, &*first + (end - first), arm, abi, typesOnly);
     if (typesOnly) return bestEffort;
   }
@@ -3724,7 +3869,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
                                 bool includeBestEffort, NSArray *switches, bool typesOnly) {
   NSDictionary *bestEffort = nil;
   NSDictionary *result = modeledSemantics(m, a, f, successors,
-                                          includeBestEffort, typesOnly, bestEffort);
+                                          includeBestEffort, typesOnly, switches.count != 0, bestEffort);
   if (typesOnly) return result;
   if (!includeBestEffort || [result[@"status"] isEqual:@"modeled"])
     return result;
@@ -3751,6 +3896,7 @@ NSDictionary *functionSemantics(const Image &m, const Analysis &a,
       if (!table || ![line[@"ir"] isEqual:@"leave.jump"]) continue;
       NSMutableDictionary *row = [line mutableCopy];
       row[@"switch"] = table;
+      if ([line[@"text"] hasPrefix:@"switch ("]) row[@"checkedDispatch"] = @YES;
       row[@"why"] = @"The table identifies candidate destinations. The indirect jump remains unverified.";
       lines[i] = row;
     }

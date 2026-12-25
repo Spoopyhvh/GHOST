@@ -18,6 +18,28 @@ function unconditionalWrite(op) {
     /^(add|sub)\.[su]xtw$/.test(op);
 }
 
+// The scalar pass can widen operations after following a candidate case.
+// Neither that width nor the resulting inputs are signature evidence.
+export function hasUnverifiedSwitch(fn) {
+  return fn.semantic?.status !== "modeled" &&
+    (Boolean(fn.switches?.length) || fn.cfg?.edges?.some((e) => e.kind === "case") === true);
+}
+
+// Keep a call only if the entry reaches its block without any table lookup.
+// A default is the taken target of an ordinary direct conditional branch.
+function directBlocks(fn) {
+  const next = new Map();
+  for (const edge of fn.cfg?.edges ?? []) {
+    if (!["branch", "default", "fallthrough"].includes(edge.kind)) continue;
+    if (!next.has(edge.from)) next.set(edge.from, []);
+    next.get(edge.from).push(edge.to);
+  }
+  const seen = new Set([fn.address]);
+  for (const block of seen)
+    for (const to of next.get(block) ?? []) seen.add(to);
+  return seen;
+}
+
 function matchesInstruction(row, index) {
   const ins = index.insByAddr.get(row?.address);
   return row?.reachable === true && ins && row.bytes === ins.bytes &&
@@ -117,9 +139,13 @@ export function signatureEvidence(report, callee, index) {
     const ir = caller?.semantic?.ir;
     if (!Array.isArray(ir)) continue;
     if (!positions.has(caller))
-      positions.set(caller, new Map(ir.map((row, i) => [row.address, i])));
-    const at = positions.get(caller).get(xref.from);
-    if (at === undefined) continue;
+      positions.set(caller, {
+        offsets: new Map(ir.map((row, i) => [row.address, i])),
+        direct: hasUnverifiedSwitch(caller) ? directBlocks(caller) : null,
+      });
+    const { offsets, direct } = positions.get(caller);
+    const at = offsets.get(xref.from);
+    if (at === undefined || (direct && !direct.has(ir[at].block))) continue;
     const evidence = siteEvidence(caller, ir, at, index, callee.address, names);
     if (evidence) { rows.push(evidence); checked++; }
   }

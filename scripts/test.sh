@@ -15,6 +15,9 @@ python3 tests/best_effort.py
 python3 tests/best_effort_calls.py
 python3 tests/best_effort_arguments.py
 python3 tests/best_effort_callee.py
+python3 tests/best_effort_simd_stack.py
+python3 tests/best_effort_arm_state.py
+python3 tests/best_effort_x86_switch.py
 python3 tests/best_effort_tail.py
 python3 tests/best_effort_tail_frames.py
 for check in tests/ghidra_compare/test_*.py; do
@@ -45,6 +48,7 @@ for name in execution zlib integers flag_rules arithmetic neon xmm; do
 done
 node tests/best_effort_proof.mjs
 node tests/best_effort_readers.mjs
+node tests/switch_boundaries.mjs
 node tests/best_effort_mcp.mjs
 node tests/engine_versions_mcp.mjs
 node tests/titan_types.mjs

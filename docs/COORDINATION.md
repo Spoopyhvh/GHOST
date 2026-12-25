@@ -168,6 +168,8 @@ It is worth having:
 
 ## Held-out libraries
 
+**Native replay, round 2.** The [Parson and LZ4 score](../verification/best-effort/native-coverage.md) is final. The frozen run matched 254 of 349 observable builds, including 254 of 287 compiled replacements. Both libraries are now development inputs. Report diagnostics and reruns separately from that score. Reserve new libraries for the next independent evaluation.
+
 **Milestone 5 completed.** The [measurement report](../verification/best-effort/readable-milestone-5.md) records the single totals-only run. The four libraries are now spent for this evaluation. Choose a fresh set before the next independent test.
 
 ### Original protocol
@@ -179,6 +181,9 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 ## Decisions
 
 - 2026-12-24: the project owner approved the three memory expectations that `4d60a7e` changed in `tests/best_effort_memory.py` (`ldr q0,[x1]`, `stp q0,q1,[x1]` and `movups xmm0,[rsi]`).
+- On 2026-12-25, Claude accepted the three test changes in PR #9 on the owner's behalf.
+  - In `tests/best_effort_memory.py`, both `ldr d0,[x1]` and the memory form `movsd xmm0,qword ptr [rsi]` load the low 64 bits and clear the upper 64 bits of the destination register. The tests now expect GHOST to zero the register before copying eight bytes into it.
+  - GHOST now models `fmov x1,d0`. The dependency chain in `tests/best_effort_reasons.py` now starts with the unsupported `fcvtzs x1,d0` so the test still checks how an unknown result affects later instructions.
 
 ## Open points for Codex
 
@@ -228,3 +233,29 @@ GHOST also treated `____chkstk_darwin` as an ordinary call that changes the argu
 With the harness of PR #7, the 1,572 functions of the five libraries that can be compiled and that the workloads call matched in 8 runs each, and the ten above in 40 runs each. That count includes functions whose result the workload might not notice, so it is not comparable with the tables in `tests/ghidra_compare`. Before, 703 of 712 in md4c and LibTomMath matched in a single run. Functions that are fully modeled, and all output without `--best-effort`, did not change on 31 files.
 
 md4c and LibTomMath have now been read and used for debugging. They are development libraries, and the next independent test needs new ones.
+
+## Native correctness, round 2
+
+The [development report](../verification/best-effort/native-round2.md) covers all seven libraries at `8ea0a7b`. Of 1,989 observable compiled replacements, 1,969 matched in eight runs each, up from 1,956. Thirteen former failures matched and none regressed. All 20 remaining failures are ARM64 LZ4 helpers at `-O2`. The [caller evidence](../verification/best-effort/arm64-outlines.md) separates 15 missing engine effects from five cases requiring caller stack state. The independent score remains frozen.
+
+SDS and libfixmath are reserved for the next independent evaluation. The [preflight](../verification/best-effort/round2-preflight.json) checked only the eight original builds, three runs each. No GHOST analysis or replacement runs used these libraries.
+
+## Native correctness, round 3
+
+The [seven-library report](../verification/best-effort/native-round3.md) compares `c7a061c` with the engine and replay code at `af2ca72`. Of 2,225 observable builds, 2,006 matched in eight runs each, up from 1,969. Fourteen partial ARM64 helpers now match and 23 previously blocked x86-64 switches became replayable. All 25 checked dispatches remain unverified. Ten external direct jumps remain unresolved. The [missing-body inventory](../verification/best-effort/missing-bodies.md) explains all 170 cases without changing limits.
+
+The [read-only audit](../verification/best-effort/modeled-live-outs.json) found 15 modeled candidates with omitted caller-visible writes in optimized ARM64 LZ4. Six are the outstanding replay failures. All modeled records stayed byte-identical across the 28 development images and 16 system slices. Changes to modeled results still await approval. SDS and libfixmath remain reserved and the independent score is unchanged.
+
+## Default output and switch evidence
+
+For every integration, compare the complete default exports against the base revision and list every changed image, address, status and field. Report an explicit zero for identical runs. Keep the separate modeled-record check. The [round 2 correction](../verification/best-effort/native-round2.md#default-output) distinguishes the two comparison samples.
+
+The [round 3 reader checks](../verification/best-effort/native-round3.md#reader-boundaries-and-default-output) cover direct-call observations, forwarded type hints, proof, execution and both MCP profiles. Candidate switch edges may inform navigation and best-effort text. They cannot establish an argument, a return width or a proof. The 44 default exports stayed byte-identical to `c7a061c`.
+
+## Resume after round 3
+
+Checkpoint `7b1e92e` on `round3/caller-evidence` includes the ARM64 helper fixes, guarded x86-64 switches, signature safeguards and [verification report](../verification/best-effort/native-round3.md). The suite passed. Replay matched 2,006 of 2,225 observable builds, up from 1,969.
+
+Six modeled ARM64 LZ4 failures await the user's decision. Ten direct jumps lack frame or return-slot evidence, and 170 builds still have no body. SDS and libfixmath remain unrun against GHOST.
+
+When work resumes, check Claude's verification and the user's decision first. If approved, start with the six known failures and their caller evidence. Otherwise leave modeled output untouched and investigate the two jumps missing frame-pointer evidence.

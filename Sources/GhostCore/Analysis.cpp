@@ -585,6 +585,10 @@ Analysis analyze(const Image &m, unsigned limit, bool recursive) {
     }
     f.blocks.assign(leaders.begin(), leaders.end());
   }
+  if (m.arch == "arm64")
+    for (const auto &i : a.ins)
+      if (i.direct && !i.needsRelocation && (i.mnemonic == "bl" || i.mnemonic == "b"))
+        a.armReferences[i.target].push_back(i.va);
   if (!recursive)
     return a;
   // Decode reachable streams independently, including alternate x86 boundaries.
