@@ -1,0 +1,44 @@
+{
+  "archives": {
+    "btree": "64499f29b282554855c0d91441cf38e6887af0087d2ebc96c9d4ee195299850e",
+    "csv": "328ccd918edeeeea52164f7c43500d3ce2f039594c0c81b0aa2e6041bce88ec4"
+  },
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "mode": "originals_only",
+  "programs": {
+    "btree-arm64-O0": {
+      "api_bindings": 33,
+      "workload_lines": 372
+    },
+    "btree-arm64-O2": {
+      "api_bindings": 33,
+      "workload_lines": 372
+    },
+    "btree-x86_64-O0": {
+      "api_bindings": 33,
+      "workload_lines": 372
+    },
+    "btree-x86_64-O2": {
+      "api_bindings": 33,
+      "workload_lines": 372
+    },
+    "csv-arm64-O0": {
+      "api_bindings": 22,
+      "workload_lines": 287
+    },
+    "csv-arm64-O2": {
+      "api_bindings": 22,
+      "workload_lines": 287
+    },
+    "csv-x86_64-O0": {
+      "api_bindings": 22,
+      "workload_lines": 287
+    },
+    "csv-x86_64-O2": {
+      "api_bindings": 22,
+      "workload_lines": 287
+    }
+  },
+  "protocol_sha256": "b460dc8aced8a87a6533886f0a21ecdbb9830ab33d6af525fb8ef78118a1228c",
+  "repeats": 3
+}
