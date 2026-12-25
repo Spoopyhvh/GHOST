@@ -49,11 +49,14 @@ struct Access {
       text += (at.offset < 0 ? " - " : " + ") + std::to_string(at.offset < 0 ? U{0} - U(at.offset) : U(at.offset));
     return text;
   }
-  // One C statement. Use memcpy for full vectors, including unaligned addresses.
+  // SIMD memory transfers can be unaligned. A narrow load also clears
+  // every bit above the copied little-endian bytes in the destination.
   Str text(const Str &member = {}) const {
-    if (bytes == 16) {
+    if (bytes == 16 || value.starts_with("xmm") || value.starts_with("v")) {
       const Str ptr = "(void *)(" + addressText() + ")";
-      return "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) + ", 16);";
+      const Str clear = !store && bytes < 16 ? value + " = 0; " : "";
+      return clear + "memcpy(" + (store ? ptr + ", &" + value : "&" + value + ", " + ptr) +
+             ", " + std::to_string(bytes) + ");";
     }
     const Str bits = std::to_string(8 * bytes);
     const Str type = Str(sign ? "" : "u") + "int" + bits + "_t";

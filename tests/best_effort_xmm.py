@@ -93,7 +93,7 @@ def test_xmm():
         assert len(calls) == len(cases)
         src.write_text("\n".join(functions) + "\nint main(void) { int bad = 0;\n" + "\n".join(calls) + "\nreturn bad; }")
         run("clang", "-arch", "x86_64", "-O1", "-fno-strict-aliasing", "-fsanitize=undefined",
-            "-fno-sanitize=alignment", "-fno-sanitize-recover=all", src, obj, "-o", exe)
+            "-fno-sanitize-recover=all", src, obj, "-o", exe)
         try:
             run(exe)
         except subprocess.CalledProcessError as e:

@@ -276,10 +276,12 @@ class Ghost:
 
     def sources(self, a):
         code = []
+        has_call = False
         for l in self.lines(a):
             if l["ir"] == "unreached":
                 continue
             raw = l["text"]
+            has_call |= "__call" in raw
             text = self.call(self.statement(l))
             # The target of a direct call is in the comment.
             if "__call<" in text:
@@ -324,9 +326,10 @@ class Ghost:
         header = f"uint64_t recovered({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
-        # Direct tail calls already leave the result in the callee's registers.
+        # A nested call can clobber this register without assigning it
+        # in the printed body. Never publish a stale pre-call value.
         result = vectors[0]
-        if re.search(rf"\bvector_t {result}\b", body):
+        if not has_call and re.search(rf"\bvector_t {result}\b", body):
             constraint = "w" if arm else "x"
             publish = (f'register {SIMD_TYPE} out '
                        f'__asm__("{result}") = (__typeof__(out)){result}; '

@@ -3103,7 +3103,9 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
       if (field.bytes > 8) continue;
       NSDictionary *label = @{@"expression": item[@"expression"], @"offset": item[@"offset"],
                                @"bytes": item[@"bytes"], @"register": ns(reg)};
-      for (const auto *use : field.uses) names.emplace(use, label);
+      for (const auto *use : field.uses)
+        if (!use->value.starts_with("v") && !use->value.starts_with("xmm"))
+          names.emplace(use, label);
     }
     NSString *type = [NSString stringWithFormat:@"struct %@_arg%zu", name, k];
     [candidates addObject:@{@"type": type, @"declaration": recordDeclaration(type, fields),
@@ -3130,6 +3132,15 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     return false;
   const auto &args = q.uses.at(op.address);
   const Str pointer = arm ? "sp" : "rsp";
+  // ARM64 leaves can dispatch directly without ever creating a frame.
+  // Leave operations conservatively read all mentioned registers.
+  const bool leaf = arm && std::find(op.args.begin(), op.args.end(), pointer) == op.args.end() &&
+                    std::find(op.args.begin(), op.args.end(), "x30") == op.args.end() &&
+                    std::none_of(q.blocks.begin(), q.blocks.end(), [](const Block &b) {
+                      return std::any_of(b.ops.begin(), b.ops.end(), [](const Op &o) {
+                        return o.code.starts_with("unknown.") || o.code == "leave.undecoded";
+                      });
+                    });
   bool balanced = false, frame = false;
   for (size_t i = 0; i < op.args.size(); ++i) {
     const Str &reg = op.args[i];
@@ -3166,7 +3177,7 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     if (!entry) return false;
     if (reg == (arm ? "x30" : "rbp")) frame = reloaded;
   }
-  return balanced && frame;
+  return leaf || (balanced && frame);
 }
 
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, const Ins *first, const Ins *end, bool arm,

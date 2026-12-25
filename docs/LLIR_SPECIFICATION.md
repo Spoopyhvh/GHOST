@@ -24,7 +24,7 @@ An `unverified` line also has `why`, one sentence that names its own operation o
 
 **The label describes the translation, not the value.** This definition changed. Before memory was modeled, a load was always `unverified` because its value was not known, and so was everything computed from it. An ordinary load is now `modeled` when its address is. The loaded value counts like a function input. A value that is known to come from an unmodeled operation or a call stays `unverified` when it is loaded back.
 
-Ordinary loads and stores print as C accesses with their exact width and extension, such as `x0 = (uint32_t)*(int8_t *)(x1 - 1);`. Atomic, exclusive, acquire/release, segment-relative, 32-bit addressed, vector and floating-point accesses stay intrinsics, whose names begin with `__`. An x86 operation with a memory operand prints as separate steps through the variable `mem`.
+Ordinary loads and stores print as C accesses with their exact width and extension, such as `x0 = (uint32_t)*(int8_t *)(x1 - 1);`. Atomic, exclusive, acquire/release, segment-relative, 32-bit addressed and unsupported vector accesses stay intrinsics, whose names begin with `__`. An x86 operation with a memory operand prints as separate steps through the variable `mem`.
 
 Integer multiplication and division print as exact C. A high half uses `uint128_t` or `int128_t`. ARM64 division by zero gives 0. x86-64 division raises an error when the divisor is zero or the quotient does not fit, which prints as `raise_divide_error()` before the division. Flags that the architecture leaves undefined are unknown.
 
@@ -42,11 +42,15 @@ A load from the frame can say more: `/* value stored at 0x1008 */`, with the sam
 
 Globals and memory of the caller are always read anew.
 
-### Full vector transfers in best-effort output
+### Vector operations in best-effort output
 
-The C representation of vector_t is an unsigned 128-bit integer. Legacy register MOVAPS and MOVUPS copy all 128 bits. Register XORPS uses bitwise XOR across both halves, and self-XOR and ARM64 MOVI with a zero byte in all 16 lanes clear the register. Full ARM64 Q transfers and legacy MOVUPS and MOVAPS memory transfers use memcpy for 16 bytes per register. As with scalar memory accesses, this describes successful accesses only. MOVAPS requires a 16-byte aligned address and the text does not simulate alignment faults. Partial vector writes and wider registers retain their existing fallback behavior.
+The C representation of vector_t is an unsigned 128-bit integer. Legacy register MOVAPS and MOVUPS copy all 128 bits. Register XORPS uses bitwise XOR across both halves, and self-XOR and ARM64 MOVI with a zero byte in all 16 lanes clear the register. Full ARM64 Q transfers and legacy MOVUPS and MOVAPS memory transfers use memcpy for 16 bytes per register. As with scalar memory accesses, this describes successful accesses only. MOVAPS requires a 16-byte aligned address and the text does not simulate alignment faults. Unsupported partial writes and wider registers retain their fallback behavior.
 
 Legacy MOVDQA, MOVDQU, MOVAPD and MOVUPD use the same full-width transfer rules. MOVDQA and MOVAPD require 16-byte alignment for memory operands. Register PXOR, XORPD and ARM64 EOR on 16 byte lanes use the same bitwise XOR rule, including clearing the destination when both sources are identical.
+
+ARM64 supports scalar SIMD loads and stores, selected paired transfers, raw FMOV transfers, indexed lane moves, MOVI, DUP and logical operations. An indexed write preserves the other lanes. A scalar write or short vector write clears the remaining bits. Legacy x86 MOVSS and MOVSD register moves preserve the upper lanes of the destination while their memory loads clear them. Both architectures use `memcpy` for these memory transfers, including unaligned addresses.
+
+Supported legacy XMM operations also include bitwise operations, shuffles, extraction, unpacking, immediate shifts and selected packed integer arithmetic. Each result lane is truncated separately. Best-effort SIMD expressions operate on raw register bits. They do not imply a floating-point type or a recovered source signature.
 
 ### Best-effort transfers
 
@@ -54,7 +58,7 @@ Apple's stack probe, `____chkstk_darwin`, has its own convention. A call to it t
 
 A direct Mach-O branch between linker-recorded function starts can be an inferred tail call when the entry block only prepares integer argument registers and optionally saves and restores the x86-64 frame pointer. The line remains unverified. Its call object adds tail and target. The return expression assumes an integer result. Unchanged integer arguments are possible forwards. Stack and vector arguments may be missing.
 
-A direct Mach-O jump to another recorded start or a named import stub can also be an inferred tail call after a frame restore. The first pass tracks the stack and saved registers with the jump unresolved. It requires the entry stack offset, a traced reload of the ARM64 link register or x86-64 frame pointer, and entry values for the preserved registers. Stack conflicts and detected writes to the x86-64 return slot disqualify the transfer. A second pass lowers accepted jumps as terminal calls. The call stays unverified, including its return type and possible forwarded arguments.
+A direct Mach-O jump to another recorded start or a named import stub can also be an inferred tail call after a frame restore. The first pass tracks the stack and saved registers with the jump unresolved. It requires the entry stack offset, a traced reload of the ARM64 link register or x86-64 frame pointer, and entry values for the preserved registers. Stack conflicts and detected writes to the x86-64 return slot disqualify the transfer. A frameless ARM64 leaf may also qualify when neither the stack nor the link register is mentioned, the preserved registers are intact and there are no opaque operations. A second pass lowers accepted jumps as terminal calls. The call stays unverified, including its return type and possible forwarded arguments.
 
 A line with IR `leave.trap` and text `__trap();` stops execution on that path. The trap cause, signal delivery and subsequent system behavior remain unverified. The native comparison executes a terminal trap and counts reaching it as a failed replacement.
 

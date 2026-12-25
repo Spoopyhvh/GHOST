@@ -1,6 +1,6 @@
 # GHOST against Ghidra
 
-`compare.py` builds zlib 1.3.1, cJSON 1.7.19 and heatshrink 0.4.1 for ARM64 and x86-64 at `-O0` and `-O2`, strips them, and gives the same files to both tools. GHOST was developed against zlib. It was not tuned on the other two.
+`compare.py` builds zlib 1.3.1, cJSON 1.7.19 and heatshrink 0.4.1 for ARM64 and x86-64 at `-O0` and `-O2`, strips them, and gives the same files to both tools. All three are now development inputs. See the [independent replay protocol](FRESH_NATIVE.md) for the separate evaluation.
 
 - [RESULTS.md](RESULTS.md): the tables
 - [RESULTS.json](RESULTS.json): every function, without its text, and the versions
@@ -51,6 +51,8 @@ No recovered function is edited by hand. Each tool gets fixed rewriting rules fo
 For imported compiler runtime helpers that return 128-bit integers, the GHOST adapter now captures both halves when the call lists both ABI return registers. Ordinary calls can list extra registers that the callee may overwrite, so the adapter retains the original single-result rule for them. Watchdog timeouts count as failed replacements and are labeled separately from a child returning 97.
 
 An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. GHOST's `__trap();` on a `leave.trap` line has a defined stop effect. The adapter uses a compiler trap, so reaching it fails the replay. Unresolved operations include GHOST's other undocumented names beginning with `__` and Ghidra's processor operations such as `NEON_uqsub`.
+
+SIMD arguments use a separate register bank in both native ABIs. The adapter keeps holes in that bank and uses Clang vector types at call boundaries. For call-free bodies it can publish the first SIMD register alongside the integer return using Clang register constraints. A nested call can overwrite that register, so the adapter skips this extra step when the body contains calls. These rules replay machine state. They do not establish a source-level return type. Run `test_vector_abi.py` when changing compiler or ABI.
 
 ## What to keep in mind
 

@@ -32,19 +32,22 @@ def check(arch, root):
         "helper": ["ret"],
         "callee": ["ret"],
     }
+    if arm:
+        cases["leaf"] = [test, "ldr x0,[x0]", jump, "1:", "ret"]
+        cases["lost_link"] = ["mov x30,x0", jump]
     asm = root / "tail.s"
     asm.write_text(head + "\n" + "".join(f".globl _{k}\n_{k}:\n" + "\n".join(v) + "\n" for k, v in cases.items()))
     lib = root / "tail.dylib"
     subprocess.run(["clang", "-arch", arch, "-dynamiclib", asm, "-o", lib], check=True)
     data = json.loads(subprocess.check_output([CLI, lib, "auto", "0", "65536", "--best-effort"]))
     functions = {f["name"].lstrip("_"): f for f in data["functions"]}
-    for name in list(cases)[:-2]:
+    for name in cases.keys() - {"callee", "helper"}:
         lines = functions[name]["semantic"]["bestEffort"]["lines"]
         tails = [l for l in lines if l.get("call", {}).get("tail")]
-        if name in ("good", "diamond", "flat", "imported"):
+        if name in ("good", "diamond", "flat", "imported", "leaf"):
             assert len(tails) == 1, (arch, name, [l["text"] for l in lines])
             tail = tails[0]
-            assert tail["confidence"] == "unverified" and tail["text"].startswith("return __call(")
+            assert tail["confidence"] == "unverified" and tail["text"].strip().startswith("return __call(")
             if name == "imported":
                 assert tail["call"]["import"] == "_free"
             else:

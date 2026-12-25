@@ -25,6 +25,7 @@ def cases():
         yield f"str {fp}0,[x0,#32]"
         yield f"ldur {fp}0,[x0,#24]"
         yield f"stur {fp}0,[x0,#32]"
+        yield f"ldur {fp}0,[x0,#17]\n stur {fp}0,[x0,#33]"
     for form in ("8b", "16b", "4h", "8h", "2s", "4s", "2d"):
         bits = {"b": 8, "h": 16, "s": 32, "d": 64}[form[-1]]
         source = "x1" if bits == 64 else "w1"

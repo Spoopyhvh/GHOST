@@ -18,6 +18,10 @@ def test_vector_abi():
                  f"uint64_t {result} = in_{arg} + 2;", f"{first} = {third} ^ 1;", f"return {result};"]
         ghost.lines = lambda _: [{"ir": "test", "text": line} for line in lines]
         source = ghost.sources(0)[0]
+        # A scalar call may also overwrite the vector return register.
+        # Never restore a stale pre-call value at the wrapper's exit.
+        lines.insert(-1, f"{result} = __call(); /* {'bl' if arch == 'arm64' else 'call'} 0x1000; */")
+        assert "__asm__" not in ghost.sources(0)[0]
         # Read both physical registers in the caller. No C prototype needs to
         # guess which result the original function advertised.
         wrapper = """
