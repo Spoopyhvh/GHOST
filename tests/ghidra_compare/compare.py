@@ -274,11 +274,24 @@ class Ghost:
             shape = "(" + ", ".join(["uint64_t"] * full + [SIMD_TYPE] * count + rest) + ")"
         return text[:m.start()] + m[1] + f"<{shape}>({', '.join(args)});"
 
+    @staticmethod
+    def arm_tail_entry(saved):
+        """Snapshot live saved registers before the C prologue can reuse them."""
+        # The eight integer argument registers are already occupied. Pass
+        # additional 64-bit values on the stack, with a separate slot for LR.
+        size = (8 * (len(saved) + 1) + 15) & ~15
+        asm = [".text", ".globl _recovered", ".p2align 2", "_recovered:",
+               f"sub sp, sp, #{size}", f"str x30, [sp, #{size - 8}]"]
+        asm.extend(f"str {reg}, [sp, #{8 * i}]" for i, reg in enumerate(saved))
+        asm.extend(["bl _recovered_body", f"ldr x30, [sp, #{size - 8}]", f"add sp, sp, #{size}", "ret"])
+        return "__asm__(" + json.dumps("\n".join(asm)) + ");\n"
+
     def sources(self, a):
         code = []
         has_call = False
         depth = 0
-        for l in self.lines(a):
+        lines = self.lines(a)
+        for l in lines:
             if l["ir"] == "unreached":
                 continue
             depth = max(depth, -(l.get("stackOffset") or 0), -(l.get("stack", {}).get("slot") or 0))
@@ -328,9 +341,19 @@ class Ghost:
             args.append(f"{SIMD_TYPE} arg_{r}")
             if r in entry:
                 setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
-        for n in sorted(entry - set(carriers) - set(vectors)):
+        extra = sorted(entry - set(carriers) - set(vectors))
+        bridge = ""
+        # Only adapt tail helpers whose extra incoming state is entirely
+        # x19..x28. In particular, never move a caller-relative SP or FP.
+        if (arm and extra and lines[-1].get("call", {}).get("tail") and
+                all(re.fullmatch(r"x(?:19|2[0-8])", n) for n in extra)):
+            bridge = self.arm_tail_entry(extra)
+            args.extend("uint64_t in_" + n for n in extra)
+            extra = []
+        for n in extra:
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
-        header = f"uint64_t recovered({', '.join(args)})"
+        function = "recovered_body" if bridge else "recovered"
+        header = f"{bridge}uint64_t {function}({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
         # A nested call can clobber this register without assigning it
