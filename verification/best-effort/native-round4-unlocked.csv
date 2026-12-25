@@ -1,0 +1,24 @@
+program,address,function,previous_blockers,successful_runs
+fixmath-arm64-O0,0x10000087c,fix16_div,__clz64,8
+fixmath-arm64-O2,0x10000068c,fix16_div,__clz32,8
+fixmath-arm64-O2,0x100000794,fix16_sdiv,__clz32,8
+fixmath-x86_64-O0,0x1000007e0,fix16_div,__bsr64,8
+sds-arm64-O2,0x1000006b4,sdsempty,__st1,8
+sds-arm64-O2,0x100002cc8,sdsjoin,__st1,8
+sds-arm64-O2,0x100002d7c,sdsjoinsds,__st1,8
+sds-x86_64-O2,0x100000720,sdsdup,__flags_add __flags_copy __flags_shr __jump __undecoded,8
+sds-x86_64-O2,0x1000007c0,sdsupdatelen,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100000830,sdsclear,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100000b40,sdsRemoveFreeSpace,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100000f40,sdsgrowzero,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100001030,sdscatlen,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100001160,sdscatsds,__flags_add __flags_copy __flags_shr __jump __undecoded,8
+sds-x86_64-O2,0x1000011d0,sdscpylen,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100002100,sdstrim,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100002230,sdsrange,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100002370,sdstolower,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x100002420,sdstoupper,__flags_add __jump __undecoded,8
+sds-x86_64-O2,0x1000024d0,sdscmp,__jump __undecoded,8
+sds-x86_64-O2,0x100003970,sdsmapchars,__flags_add __jump __undecoded,8
+tommath-arm64-O2,0x100000ed8,mp_count_bits,__clz64,8
+tommath-x86_64-O2,0x100001080,mp_count_bits,__bsr64,8

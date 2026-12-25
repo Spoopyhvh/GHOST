@@ -42,6 +42,15 @@ inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, siz
   static const std::regex reload(R"((r[a-z0-9]+), (qword ptr \[rbp - [0-9a-fx]+\]))");
   std::smatch parts;
   const auto &last = code[base-1];
+  // CMP r8/16 bounds a narrow selector when MOVZX copies that very
+  // operand to the full table index on the guarded fallthrough.
+  if (last.mnemonic == "movzx") {
+    static const std::regex narrow(R"(([a-z0-9]+), ([a-z0-9]+))");
+    if (!std::regex_match(last.operands, parts, narrow) || x86Wide(parts[1]) != index ||
+        code[base-3].mnemonic != "cmp" || !code[base-3].operands.starts_with(parts[2].str() + ", "))
+      return {};
+    return X86TableGuard{base-3, base-3, parts[2]};
+  }
   if (base >= 4 && last.mnemonic == "mov" && std::regex_match(last.operands, parts, reload) &&
       parts[1].str() == index) {
     const Str slot = parts[2];
@@ -80,7 +89,8 @@ inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, siz
   // Checking only the low word does not bound a 64-bit index unless the
   // instruction immediately before the check zeroed its upper half.
   if ((normalize.mnemonic == "dec" && normalize.operands == selector) ||
-      ((normalize.mnemonic == "add" || normalize.mnemonic == "sub") &&
+      ((normalize.mnemonic == "add" || normalize.mnemonic == "sub" ||
+        normalize.mnemonic == "and" || normalize.mnemonic == "lea") &&
        normalize.operands.starts_with(selector + ", ")))
     return X86TableGuard{pos-3, pos-2, selector};
   return {};

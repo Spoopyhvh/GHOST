@@ -42,9 +42,12 @@ inline RegisterEffects armBoundaryEffects(const Ins &i) {
   return effect;
 }
 
+enum class ArmSearch { Fallthrough, Forward };
+
 // Follow both sides of local branches. A direct call can itself consume the
 // live value. Trace its entry, never assume it preserved a register on return.
-inline std::map<Str, U> armConsumers(const Analysis &analysis, U after, const std::map<Str, U> &written) {
+inline std::map<Str, U> armConsumers(const Analysis &analysis, U after, const std::map<Str, U> &written,
+                                     ArmSearch order) {
   std::map<Str, U> reads;
   using Names = std::set<Str>;
   Names live;
@@ -72,6 +75,13 @@ inline std::map<Str, U> armConsumers(const Analysis &analysis, U after, const st
         const auto reg = carrier(i->operands.substr(0, i->operands.find(',')), true);
         if (regs.contains(reg.name)) reads.emplace(reg.name, va);
       } else continue;
+      // For best-effort annotations, visit an outer forward exit before a long
+      // fallthrough eats the budget. Keep the modeled-status walk stable.
+      if (order == ArmSearch::Forward && pending.empty() && i->target > va) {
+        pending.emplace_back(va + i->size, regs);
+        pending.emplace_back(i->target, std::move(regs));
+        continue;
+      }
       pending.emplace_back(i->target, regs);
     } else {
       if (i->flow != "next") continue;
@@ -87,7 +97,7 @@ inline std::map<Str, U> armConsumers(const Analysis &analysis, U after, const st
 }
 
 inline ArmCallerState armCallerState(const Analysis &analysis, U start, const Convention &abi,
-                                     std::optional<U> site = {}) {
+                                     std::optional<U> site = {}, ArmSearch order = ArmSearch::Fallthrough) {
   const auto refs = analysis.armReferences.find(start);
   if (refs == analysis.armReferences.end()) return {};
   const auto f = std::lower_bound(analysis.funcs.begin(), analysis.funcs.end(), start,
@@ -132,7 +142,7 @@ inline ArmCallerState armCallerState(const Analysis &analysis, U start, const Co
       state.epilogue = true;
       state.producers = written;
     } else {
-      const auto reads = armConsumers(analysis, va + 4, written);
+      const auto reads = armConsumers(analysis, va + 4, written, order);
       if (reads.empty() && state.inputs.empty()) return;
       for (const auto &[r, read] : reads) {
         state.consumers.emplace(r, read);

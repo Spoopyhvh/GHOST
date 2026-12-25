@@ -1,0 +1,11 @@
+{
+  "source_revision": "1fe1595d79308f454387e34f792bbe270811a64c",
+  "cli_sha256": "24f803cb5ea52f950d175c63c1e45a0243eeb50632ed9add93c4d9af57a94eef",
+  "protocol_sha256": "0fcb770eed8dad96260b2c42dd6ca6df46394aaac65367fdb4d096abea9cc4ff",
+  "sources": {
+    "fixmath": "3b073a5b756d1753fc2c3a18c217fd63396b77579b1ca9967c0a9d56f58254f6",
+    "sds": "37a4afd7d2b766609dfb0c2e3da84eaec74d00302165c0d04a0f42b204dfb295"
+  },
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "repeats": 3
+}

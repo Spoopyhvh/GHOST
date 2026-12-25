@@ -274,3 +274,15 @@ In eight runs each, that build now matches 34 of its 36 compiled and observable 
 - `0x10000434c`: `x11` is still missing. The search ends before it reaches the read at `0x10000b230`.
 
 `tests/modeled_results.py` checks both sides of the rule.
+
+## Round 4 verification handoff
+
+Local branch `round4/correctness` starts at `02fe3d1`. The final engine is `cc2d502`, and `41d4ddd` records the [nine-library replay and all default-export changes](../verification/best-effort/native-round4.md). Final CLI SHA-256 is `94a899adc2bb0f1a24596707f8bfe2112e5af1f90c78dd3d625278bd4adfa6d9`.
+
+- 2,275 of 2,505 observable builds matched, up from 2,238. All 14 failures and 23 previously unsupported builds matched. The eight-run replay used `52739ce`. After the CLZ label correction, all 2,275 generated sources were byte-identical by SHA-256, and the four new CLZ builds matched eight more times each.
+- No wrong modeled line was found. Nine failures in modeled functions came from the adapter. Three unverified calls needed argument recovery. Both partial LZ4 helpers now match within the existing traversal bound.
+- The default comparison found 33 changed partial or over-budget records in five images. All gained switch evidence. All 67 modeled records were unchanged. No existing expectation or limit changed.
+- The app build, `scripts/sanitize.sh` and `scripts/test.sh` passed on the final engine. Both packaged CLI copies match the tested binary. Native sanitizer fuzzing reported zero findings in 8,544 executions. The six-runtime Lua checks and package verification ran.
+- The independent SDS and libfixmath score stays frozen. [libfort and iniparser](../tests/ghidra_compare/ROUND4_PREFLIGHT.md) passed originals-only preflight with matching online and offline records. Keep them out of GHOST until the next scoring freeze.
+
+Next, independently verify the local tip. Of 117 unsupported builds, 48 still contain an unresolved jump. Another 113 have no body. Preserve the unknown upper half of partially saved SIMD registers. Discuss any proposed change to the existing `__low64` expectation before editing it.

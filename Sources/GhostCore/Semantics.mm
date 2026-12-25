@@ -104,7 +104,7 @@ struct Program {
   Names read; // Best effort: definitions that a printed line reads.
   std::map<U, NSDictionary *> callDetails;
   std::map<U, U> tailTargets;
-  std::optional<U> checkedDispatch;
+  std::set<U> checkedDispatch;
   struct Conflict { U at; Str reg; int64_t found, expected; Str source; };
   Vec<Conflict> conflicts;
   // Calls and returns: checked, without unwind information, or with an
@@ -142,7 +142,11 @@ struct Program {
     bool object;     // could be part of an object whose address is used
     bool simd;       // scalar SIMD store, requires evidence from the callee
   };
-  struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
+  struct Outgoing {
+    bool known = false, more = false;
+    Vec<StackSlot> slots;
+    std::set<U> firstStores; // distinct stores at a join, never a common SSA value
+  };
   std::map<U, Outgoing> outgoing; // by address of the call
   bool returnSlotWritten = false; // x86-64 store overlaps the caller's return address
   Names restored; // return address proven to match the one at entry
@@ -1319,72 +1323,84 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
 }
 
 // A partial table is useful for navigation, but cannot close the CFG. Only
-// specialize a single reachable register dispatch after checking the entire
-// guarded sequence and every destination against the actual local blocks.
+// close the graph when every reachable register dispatch passes the same
+// checks, including entries from the other tables. Commit them together.
 static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> code,
                              const Vec<Ins> &image) {
   if (m.format != "Mach-O 64" || m.relocatable) return;
-  int which = -1;
+  Vec<int> jumps;
+  std::set<U> targets;
   for (int b = 0; b < (int)q.blocks.size(); ++b) {
     const auto &end = *q.blocks[b].terminal;
     if (!q.beforeNoReturn[b] || end.flow != "jump" || !end.indirectOperand) continue;
-    if (which >= 0 || q.succ[b].empty()) return;
-    which = b;
+    if (q.succ[b].empty()) return;
+    jumps.push_back(b);
+    for (int to : q.succ[b]) {
+      if (to >= (int)q.blocks.size()) return;
+      targets.insert(q.blocks[to].va);
+    }
   }
-  if (which < 0) return;
-  auto &block = q.blocks[which];
-  auto &op = block.ops.back();
-  const Ins &jump = *block.terminal;
-  if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
+  if (jumps.empty()) return;
   std::set<U> starts;
   for (const auto &ins : code)
     if (ins.flow != "unknown") starts.insert(ins.va);
-  const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
-  if (!sw) return;
-  // A branch from elsewhere in the image, a separate entry or a table
-  // destination must not allow a path to bypass any part of the guard.
-  auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
-  if (m.hasEntry && bypass(m.entry)) return;
-  if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
   for (const auto &ins : image)
-    if (ins.direct && bypass(ins.target)) return;
-  const U end = sw->table + sw->targets.size() * 4;
-  auto inTable = [&](U va) { return va >= sw->table && va < end; };
-  if (inTable(sw->fallback) || (sw->table < jump.va + jump.size && end > sw->first)) return;
-  // recoverSwitch already rejects writable, overlapping and unbacked
-  // sections. Require a readable mapping in a non-writable segment too.
-  std::optional<U> fileOffset;
-  for (const auto &s : m.sections)
-    if (s.va <= sw->table && end - s.va <= std::min(s.size, s.fileSize))
-      fileOffset = s.offset + (sw->table - s.va);
-  if (!fileOffset) return;
-  bool mapped = false;
-  for (const auto &s : m.segments) {
-    if (s.va >= end || (s.va <= sw->table && sw->table - s.va >= s.size)) continue;
-    if (mapped || (s.permissions & 3) != 1 || s.va > sw->table ||
-        end - s.va > std::min(s.size, s.fileSize) || *fileOffset != s.offset + (sw->table - s.va)) return;
-    mapped = true;
+    if (ins.direct && ins.target >= code.front().va && ins.target <= code.back().va)
+      targets.insert(ins.target);
+  struct Checked { int block; Str statement; Effect flags; };
+  Vec<Checked> checked;
+  for (int which : jumps) {
+    const auto &block = q.blocks[which];
+    const auto &op = block.ops.back();
+    const Ins &jump = *block.terminal;
+    if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
+    const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
+    if (!sw) return;
+    auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
+    if (m.hasEntry && bypass(m.entry)) return;
+    if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
+    if (auto it = targets.upper_bound(sw->first); it != targets.end() && bypass(*it)) return;
+    const U end = sw->table + sw->targets.size() * 4;
+    auto inTable = [&](U va) { return va >= sw->table && va < end; };
+    if (inTable(sw->fallback) || (sw->table < jump.va + jump.size && end > sw->first)) return;
+    // recoverSwitch already rejects writable, overlapping and unbacked
+    // sections. Require a readable mapping in a non-writable segment too.
+    std::optional<U> fileOffset;
+    for (const auto &s : m.sections)
+      if (s.va <= sw->table && end - s.va <= std::min(s.size, s.fileSize))
+        fileOffset = s.offset + (sw->table - s.va);
+    if (!fileOffset) return;
+    bool mapped = false;
+    for (const auto &s : m.segments) {
+      if (s.va >= end || (s.va <= sw->table && sw->table - s.va >= s.size)) continue;
+      if (mapped || (s.permissions & 3) != 1 || s.va > sw->table ||
+          end - s.va > std::min(s.size, s.fileSize) || *fileOffset != s.offset + (sw->table - s.va)) return;
+      mapped = true;
+    }
+    if (!mapped) return;
+    std::map<U, int> labels;
+    for (int to : q.succ[which]) {
+      labels[q.blocks[to].va] = to;
+    }
+    for (auto target : sw->targets)
+      if (!target || bypass(*target) || !labels.contains(*target)) return;
+    auto &add = block.ops[block.ops.size()-2];
+    const auto values = flagValues(add, false);
+    if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
+        !add.definesFlags || !values || values->defined() != flagAll) return;
+    // The original table load and signed delta addition remain visible.
+    // Dispatch on the final address, since the selector can be overwritten.
+    Str text = "switch (" + jump.operands + ") {";
+    for (auto [target, label] : labels)
+      text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
+    checked.push_back({which, text + " default: __jump(); }", packFlags(*values, flagAll, false)});
   }
-  if (!mapped) return;
-  std::map<U, int> labels;
-  for (int to : q.succ[which]) {
-    if (to >= (int)q.blocks.size()) return;
-    labels[q.blocks[to].va] = to;
+  for (auto &item : checked) {
+    auto &block = q.blocks[item.block];
+    block.ops.back().statement = std::move(item.statement);
+    block.ops[block.ops.size()-2].packedFlags = std::move(item.flags);
+    q.checkedDispatch.insert(block.terminal->va);
   }
-  for (auto target : sw->targets)
-    if (!target || bypass(*target) || !labels.contains(*target)) return;
-  auto &add = block.ops[block.ops.size()-2];
-  const auto values = flagValues(add, false);
-  if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
-      !add.definesFlags || !values || values->defined() != flagAll) return;
-  // The original table load and signed delta addition remain visible.
-  // Dispatch on the final address, since the selector can be overwritten.
-  Str text = "switch (" + jump.operands + ") {";
-  for (auto [target, label] : labels)
-    text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
-  op.statement = text + " default: __jump(); }";
-  add.packedFlags = packFlags(*values, flagAll, false);
-  q.checkedDispatch = jump.va;
 }
 
 // Copy of a partially modeled function in which every operation outside the
@@ -1497,7 +1513,9 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
         return;
       }
     }
-    if (arm && !i.needsRelocation && besteffort::neonTransfer(i.mnemonic, parts, next)) {
+    if (arm && !i.needsRelocation &&
+        ((!m.file.big && i.mnemonic == "st1" && besteffort::neonLaneStore(parts, next)) ||
+         besteffort::neonTransfer(i.mnemonic, parts, next))) {
       op = std::move(next);
       return;
     }
@@ -1574,6 +1592,25 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
                                         : "(" + results + ") = ") +
         text.name + "(" + join(text.args) + "); /* " +
         source(i) + " */";
+    // Register BSR followed immediately by XOR. No BSR flags can
+    // reach another instruction. Its destination is undefined on zero.
+    // Retain the unverified effect and explicitly stop on that path.
+    if (!arm && !i.needsRelocation && i.mnemonic == "bsr" && parts.size() == 2 &&
+        it != end && it == &i && it + 1 != end && it[1].va == i.va + i.size &&
+        it[1].mnemonic == "xor" && !it[1].needsRelocation) {
+      const auto bits = besteffort::registerBits(parts[0], false);
+      const auto dest = besteffort::carrier(parts[0], false), src = besteffort::carrier(parts[1], false);
+      if ((bits == 32 || bits == 64) && besteffort::registerBits(parts[1], false) == bits &&
+          src.kind == besteffort::Carrier::value && dest.kind == besteffort::Carrier::value &&
+          dest.name != "rsp" && src.name != "rsp") {
+        const Str value = bits == 32 ? "(uint32_t)" + src.name : src.name;
+        const Str count = bits == 32 ? "__builtin_clz" : "__builtin_clzll";
+        next.args = {src.name};
+        next.statement = dest.name + " = " + value + " ? " + std::to_string(bits - 1) + "u - " +
+                         count + "(" + value + ") : (__builtin_trap(), 0u); /* " + source(i) +
+                         "; zero leaves the destination undefined */";
+      }
+    }
     unknownFlags(next.unknownWrites);
     op = next;
     rename(op);
@@ -1927,7 +1964,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
     // A recovered switch contributes candidate CFG edges. It does not
     // prove that every path to the dispatch used the guard or that every
     // table slot was readable. Keep the other possible successors here.
-    if (op.code == "leave.jump" && i.indirectOperand && q.checkedDispatch != i.va)
+    if (op.code == "leave.jump" && i.indirectOperand && !q.checkedDispatch.contains(i.va))
       for (int to = 0; to < n; to++)
         edge(b, to);
     if (op.code == "leave.jump" ? i.indirectOperand || q.succ[b].empty()
@@ -2638,6 +2675,42 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
   for (int b = 0; b < n; b++)
     if (q.dom.visited[b])
       run(b, true);
+  // Different values correctly disappear at the memory meet. At a call
+  // immediately after a join, separately check whether every incoming
+  // block supplied the same full-width argument slot. Never forward a value.
+  if (abi.name == "Apple ARM64") {
+    for (int b = 1; b < n; ++b) {
+      if (!q.dom.visited[b] || q.pred[b].size() < 2 || q.blocks[b].ops.empty()) continue;
+      const auto &call = q.blocks[b].ops.front();
+      if (call.code != "unknown.call" || call.stackProbe ||
+          std::find(call.args.begin(), call.args.end(), pointer) == call.args.end()) continue;
+      auto &out = q.outgoing[call.address];
+      if (!out.known || !out.slots.empty()) continue;
+      const auto low = offsetOf(used(call, pointer));
+      if (!low || *low > -8 || *low % 16) continue;
+      const auto load = loadedBytes.lower_bound(*low);
+      if (load != loadedBytes.end() && *load < *low + 8) continue;
+      auto producer = [&](int pred) -> std::optional<U> {
+        if (pred >= n || !q.dom.visited[pred]) return {};
+        const auto state = run(pred, false);
+        const auto first = state.bytes.find(*low);
+        if (first == state.bytes.end() || saved(state, *low)) return {};
+        const auto &slot = first->second;
+        if (slot.width != 8 || slot.at < q.blocks[pred].va || slot.at > q.blocks[pred].terminal->va ||
+            (!immediate(slot.value) && !def(slot.value).var.starts_with("x"))) return {};
+        for (unsigned k = 0; k < 8; ++k) {
+          const auto part = state.bytes.find(*low + k);
+          if (part == state.bytes.end() || part->second.at != slot.at || part->second.index != k) return {};
+        }
+        return slot.at;
+      };
+      for (int pred : q.pred[b]) {
+        const auto store = producer(pred);
+        if (!store) { out.firstStores.clear(); break; }
+        out.firstStores.insert(*store);
+      }
+    }
+  }
   // An authenticated return address that was signed here with the same key
   // and stack pointer, and was kept in a register or a slot in between.
   for (int b = 0; b < n; b++) {
@@ -2678,7 +2751,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
     return d.op == "phi" || d.op == "call.keep" || d.op == "unknown.low";
   };
   for (auto &d : q.defs)
-    d.trust = d.conflict ? trustUnverified
+    // CLZ renders a compiler intrinsic. Keep its result and consumers unverified.
+    d.trust = d.conflict || d.op == "integer-clz" ? trustUnverified
               : d.op == "call.keep" ? trustInferred
               : q.restored.contains(d.id) ? trustInferred
               : d.op.starts_with("unknown.") ? trustUnverified : trustModeled;
@@ -2806,8 +2880,10 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         else if (set)
           g = possible, reason = mixed ? "set before this call on some paths only"
                                        : "set before this call but also used elsewhere";
-        else if (result && !lost && !fromEntry)
-          g = possible, reason = "still holds the result register of an earlier call";
+        else if (result && !lost)
+          // A loop can pass the entry value first and the previous result thereafter.
+          g = possible, reason = fromEntry ? "holds its entry value or the result of an earlier call"
+                                           : "still holds the result register of an earlier call";
         else if (fromEntry && !lost && !result)
           // The function uses this argument itself, so a callee may as well.
           g = integers && std::any_of(seen.begin(), seen.end(), [&](const Str &v) { return direct.contains(v); }) ? possible : entry,
@@ -2910,6 +2986,15 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const auto &registers = found[op.address];
         return std::any_of(registers.begin(), registers.end(), [&](const auto &a) { return a.reg == r; }); });
       more = it->second.more;
+      if (it->second.firstStores.size() > 1 && callees[op.address].firstStack && !arguments.empty()) {
+        auto sites = array();
+        for (U va : it->second.firstStores) [sites addObject:addr(q.shownAt(va))];
+        arguments += ", *(uint64_t *)(sp) /* possible, on the stack */";
+        [stackRows addObject:@{@"offset": @0, @"bytes": @8, @"evidence": @"possible",
+                               @"storedAt": sites.firstObject, @"storedOnPaths": sites,
+                               @"confidence": @"inferred",
+                               @"reason": @"Every incoming block stores the first slot, which the callee uses."}];
+      }
       for (const auto &slot : it->second.slots) {
         // Only variable arguments on Apple ARM64 use the stack before the
         // registers are full. Elsewhere it could be a structure or alignment.
@@ -3335,7 +3420,7 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
   NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;
   Set reachable = q.dom.visited;
   reachable.reset(n);
-  const bool structured = !q.checkedDispatch && printer.region(0, n) && printer.emitted == reachable;
+  const bool structured = q.checkedDispatch.empty() && printer.region(0, n) && printer.emitted == reachable;
   if (!structured) {
     printer.lines = array();
     printer.indent = 0;
@@ -3802,11 +3887,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     if (typesOnly && !abi.known())
       return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
     if (arm && !p.complete && abi.known()) {
-      q.armState = besteffort::armCallerState(a, f.start, abi);
+      q.armState = besteffort::armCallerState(a, f.start, abi, {}, besteffort::ArmSearch::Forward);
       for (auto i = first; i != end; ++i)
         if (i->direct && !i->needsRelocation && (i->mnemonic == "bl" || i->mnemonic == "b") &&
             (i->target < f.start || i->target >= f.end)) {
-          auto state = besteffort::armCallerState(a, i->target, abi, i->va);
+          auto state = besteffort::armCallerState(a, i->target, abi, i->va, besteffort::ArmSearch::Forward);
           if (state.active()) q.armSites.emplace(i->va, std::move(state));
         }
     }

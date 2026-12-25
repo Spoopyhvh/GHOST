@@ -1,0 +1,88 @@
+{
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "cli_sha256": "24f803cb5ea52f950d175c63c1e45a0243eeb50632ed9add93c4d9af57a94eef",
+  "mode": "score",
+  "programs": {
+    "fixmath-arm64-O0": {
+      "compiled": 40,
+      "failed": 4,
+      "matched": 36,
+      "observable": 41,
+      "total": 41,
+      "unknown": 1
+    },
+    "fixmath-arm64-O2": {
+      "compiled": 25,
+      "failed": 2,
+      "matched": 23,
+      "observable": 27,
+      "total": 27,
+      "unknown": 2
+    },
+    "fixmath-x86_64-O0": {
+      "compiled": 40,
+      "failed": 4,
+      "matched": 36,
+      "observable": 41,
+      "total": 41,
+      "unknown": 1
+    },
+    "fixmath-x86_64-O2": {
+      "compiled": 21,
+      "matched": 21,
+      "observable": 27,
+      "total": 27,
+      "unknown": 6
+    },
+    "sds-arm64-O0": {
+      "compiled": 40,
+      "matched": 40,
+      "observable": 41,
+      "total": 49,
+      "unknown": 1,
+      "unobserved": 8
+    },
+    "sds-arm64-O2": {
+      "compiled": 24,
+      "failed": 2,
+      "matched": 22,
+      "no_body": 1,
+      "observable": 31,
+      "total": 47,
+      "unknown": 6,
+      "unobserved": 16
+    },
+    "sds-x86_64-O0": {
+      "compiled": 41,
+      "matched": 41,
+      "observable": 41,
+      "total": 49,
+      "unobserved": 8
+    },
+    "sds-x86_64-O2": {
+      "compiled": 9,
+      "matched": 9,
+      "no_body": 3,
+      "observable": 31,
+      "total": 47,
+      "unknown": 19,
+      "unobserved": 16
+    }
+  },
+  "protocol_sha256": "0fcb770eed8dad96260b2c42dd6ca6df46394aaac65367fdb4d096abea9cc4ff",
+  "repeats": 3,
+  "sources": {
+    "fixmath": "3b073a5b756d1753fc2c3a18c217fd63396b77579b1ca9967c0a9d56f58254f6",
+    "sds": "37a4afd7d2b766609dfb0c2e3da84eaec74d00302165c0d04a0f42b204dfb295"
+  },
+  "totals": {
+    "compiled": 240,
+    "failed": 12,
+    "matched": 228,
+    "no_body": 4,
+    "observable": 280,
+    "total": 328,
+    "unknown": 36,
+    "unobserved": 48
+  }
+}

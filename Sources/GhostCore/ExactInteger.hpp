@@ -1,6 +1,7 @@
 #pragma once
 #include "WideArithmetic.hpp"
 #include <array>
+#include <bit>
 #include <memory>
 // Integer instructions outside decode(), as expression trees. The same tree
 // prints as C and folds constants. Only the best-effort pass uses this file, so
@@ -8,7 +9,7 @@
 namespace ghost::scalar {
 struct Exact {
   enum Node { input, literal, condition, add, sub, mul, bitAnd, bitOr, bitXor, shl, shr, sar,
-              eq, ult, uge, slt, choose, resize, extend };
+              eq, ult, uge, slt, choose, resize, extend, clz };
   Node node;
   unsigned bits;  // width of the value, 1 for a comparison
   U value = 0;    // literal, or the index of the operand
@@ -69,6 +70,7 @@ inline std::optional<U> evaluate(const Exact &e, const Vec<U> &args) {
   const unsigned from = e.kids[0].bits;
   if (e.node == Exact::resize) return truncate(*a, e.bits);
   if (e.node == Exact::extend) return truncate(U(asSigned(*a, from)), e.bits);
+  if (e.node == Exact::clz) return from == 32 ? std::countl_zero(uint32_t(*a)) : std::countl_zero(*a);
   const auto b = evaluate(e.kids[1], args);
   if (!b) return {};
   const bool shifts = e.node == Exact::shl || e.node == Exact::shr || e.node == Exact::sar;
@@ -111,6 +113,10 @@ inline Str text(const Exact &e, const Vec<Str> &args, const Str &predicate, bool
   case Exact::input: return args.at(e.value);
   case Exact::literal: return literal(e.value, e.bits);
   case Exact::condition: return wrap(predicate);
+  case Exact::clz:
+    // The ISA defines zero, the compiler builtins require a nonzero input.
+    return wrap(kid(0) + " ? " + (e.bits == 32 ? "__builtin_clz" : "__builtin_clzll") +
+                bare(0) + " : " + std::to_string(e.bits) + "u");
   case Exact::choose: return wrap(kid(0) + " ? " + kid(1) + " : " + kid(2));
   case Exact::resize:
     if (e.bits == 1) return wrap(kid(0) + " != 0"); // only ever 0 or 1 here
@@ -424,6 +430,11 @@ inline Vec<Op> integerSteps(const Ins &i, bool arm, const Str &scratch = "") {
       const auto value = from.read(parts[k]);
       return value && value->bits == bits ? value : std::nullopt;
     };
+    if (m == "clz" && parts.size() == 2) {
+      const auto src = same(1);
+      if (!src || !write(parts[0], Exact{N::clz, bits, 0, {*src}})) return {};
+      return finish();
+    }
     if (m == "cmp" || m == "cmn" || m == "tst") {
       const auto l = same(0), r = last(1);
       if (!l || !r) return {};

@@ -49,6 +49,10 @@ if "--held-out" in sys.argv:
     # libtommath names random sources of other systems in code that never runs.
 ARCHES, LEVELS = ("arm64", "x86_64"), ("O0", "O2")
 CARRIERS = {"arm64": ["x%d" % n for n in range(8)], "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]}
+WORD_ARGUMENTS = {
+    "arm64": {f"w{i}": f"x{i}" for i in range(8)},
+    "x86_64": dict(zip(("edi", "esi", "edx", "ecx", "r8d", "r9d"), CARRIERS["x86_64"])),
+}
 SIMD = {arch: [prefix + str(i) for i in range(8)] for arch, prefix in (("arm64", "v"), ("x86_64", "xmm"))}
 SIMD_TYPE = "unsigned long long __attribute__((vector_size(16)))"
 QUIET = ["-std=gnu17", "-fno-strict-aliasing", "-fwrapv", "-w", "-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-return-type",
@@ -251,7 +255,9 @@ class Ghost:
     def unknown(self, a):
         """Operations the output itself calls unknown. Calls are not among them."""
         return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", self.statement(l))
-                       if n not in ("__call", "__call_indirect")})
+                       if n not in ("__call", "__call_indirect")
+                       and not (l["ir"] in ("integer-clz.u64", "unknown.intrinsic")
+                                and n in ("__builtin_clz", "__builtin_clzll", "__builtin_trap"))})
 
     def prototype(self, a):
         text = re.sub(r"/\*.*?\*/", "", self.text(a) or "")
@@ -299,7 +305,7 @@ class Ghost:
         return 0
 
     def arm_leaf(self, a, lines, entry, body):
-        """Replay a straight-line helper with non-ABI live inputs.
+        """Replay a straight-line helper with non-ABI live inputs or outputs.
 
         Decoded registers only gate the adapter. All arithmetic, memory
         effects and outputs must come from the emitted statements.
@@ -370,11 +376,13 @@ class Ghost:
                     written.add("q0")
                 elif not stmt.startswith(("*(uint", "memcpy((void *)")):
                     return
-            # CMP/CMN can feed a local CSET through the printed operands.
-            # They cannot stand in for a flag result visible to the caller.
-            if (written == {"cmp_l", "cmp_r"} and observed and "flags" not in state["outputs"]
+            # A local compare may feed the adjacent select. If flags escape,
+            # the producer check below still requires an explicit later write.
+            select = self._arm_code.get(pc + 4, {})
+            if (written == {"cmp_l", "cmp_r"} and observed
                     and op["mnemonic"] in ("cmp", "cmn") and op["writes"] == ["nzcv"]
-                    and self._arm_code.get(pc + 4, {}).get("mnemonic") == "cset"):
+                    and select.get("mnemonic") in ("cset", "csel", "csinc") and "nzcv" in select["reads"]
+                    and any("cmp_l" in stmt and "cmp_r" in stmt for stmt in effects[pc + 4])):
                 last_write["flags"] = pc
                 continue
             if written != {wide(r) for r in op["writes"]}:
@@ -484,11 +492,20 @@ class Ghost:
             args.append(f"{SIMD_TYPE} arg_{r}")
             if r in entry:
                 setup.append(f"vector_t in_{r} = (vector_t)arg_{r};")
-        extra = sorted(entry - set(carriers) - set(vectors))
-        if arm and extra and not has_call:
+        # Low-word projections name the same argument bank. Keep each ABI
+        # position intact and truncate at the boundary, including sparse inputs.
+        words = WORD_ARGUMENTS[self.arch]
+        for name in sorted(entry.intersection(words)):
+            setup.append(f"uint32_t in_{name} = (uint32_t)in_{words[name]};")
+        extra = sorted(entry - set(carriers) - set(vectors) - words.keys())
+        state = self.functions[a]["semantic"].get("bestEffort", {}).get("extraState", {})
+        live_outputs = state.get("confidence") == "inferred" and state.get("outputs")
+        if arm and (extra or live_outputs) and not has_call:
             leaf = self.arm_leaf(a, lines, entry, body)
             if leaf:
                 return leaf
+            if live_outputs and state.get("kind") in ("leaf", "epilogue"):
+                return ["#error cannot replay all inferred ARM64 outputs\n"]
         bridge = ""
         # Only adapt tail helpers whose extra incoming state is entirely
         # x19..x28. In particular, never move a caller-relative SP or FP.
