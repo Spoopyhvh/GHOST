@@ -52,7 +52,16 @@ For imported compiler runtime helpers that return 128-bit integers, the GHOST ad
 
 An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. GHOST's `__trap();` on a `leave.trap` line has a defined stop effect. The adapter uses a compiler trap, so reaching it fails the replay. Unresolved operations include GHOST's other undocumented names beginning with `__` and Ghidra's processor operations such as `NEON_uqsub`.
 
-SIMD arguments use a separate register bank in both native ABIs. The adapter keeps holes in that bank and uses Clang vector types at call boundaries. For call-free bodies it can publish the first SIMD register alongside the integer return using Clang register constraints. A nested call can overwrite that register. In bodies with calls the adapter requires a fresh assignment in the same straight-line sequence as the return. These rules replay machine state. They do not establish a source-level return type. Run `test_vector_abi.py` when changing compiler or ABI.
+SIMD arguments use a separate register bank in both native ABIs. The adapter keeps holes in that bank and uses Clang vector types at call boundaries. For call-free bodies it can publish the first SIMD register alongside the integer return using Clang register constraints. A nested call can overwrite that register. A fresh definition can survive a structured `if` only when it reaches the return on both paths. Jump targets and unrecognized blocks reset this evidence. These rules replay machine state. They do not establish a source-level return type.
+
+The private stack reserves at least 16 KiB. Known stack offsets and slots can increase the size to include 512 bytes above entry and 128 bytes below the deepest observed offset. An inferred size above 1 MiB stops compilation. Dynamic offsets can still exceed the known range.
+
+Two ARM64 entry shims handle limited cases where a compiler helper uses additional registers.
+
+- A tail helper that needs extra inputs solely from x19 through x28 can take their actual values before the C prologue.
+- A straight-line leaf with extra register inputs can use a register snapshot when every instruction is represented, each destination matches its emitted assignment and there are no stack, link or flag dependencies. The shim preserves untouched registers and writes back the recovered results. It cannot recover an operation absent from the emitted code.
+
+The normal entry shim uses x16 and x17. A body requiring their original values cannot use the snapshot. The [outlined helper analysis](../../verification/best-effort/arm64-outlines.md) records the remaining limitations. The adapter tests under `tests/ghidra_compare/test_*.py` include deliberately incorrect stores and return values.
 
 ## What to keep in mind
 
