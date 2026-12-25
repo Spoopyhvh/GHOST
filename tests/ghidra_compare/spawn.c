@@ -8,7 +8,12 @@
 #include <unistd.h>
 #define NO_ADDRESS_RANDOMIZATION 0x0100
 static pid_t child;
-static void expired(int n) { kill(child, SIGKILL); _exit(97); }
+static void expired(int n) {
+  static const char message[] = "compare: watchdog expired\n";
+  kill(child, SIGKILL);
+  write(STDERR_FILENO, message, sizeof message - 1);
+  _exit(97);
+}
 int main(int count, char **args) {
   if (count != 5) return 98;
   static char library[4096], slot[64], use[4096];

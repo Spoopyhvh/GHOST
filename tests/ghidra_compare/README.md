@@ -17,7 +17,13 @@ RESULTS and FIVE describe GHOST before its integer operations were modeled. Late
 | [ffce79b](after-ffce79b/HELD_OUT.md) | 887 | 631 | 558 | 627 | 10 (1.6%) | 155 (24.7%) |
 | [64a12e8](after-64a12e8/HELD_OUT.md) | 887 | 656 | 558 | 651 | 9 (1.4%) | 163 (25.0%) |
 
-The number of functions that both tools compile grows with GHOST, so the rates of different rows are not over the same functions. The held-out libraries are md4c 0.5.2 and libtommath 1.3.0, chosen before the integer work. Only their totals were ever looked at. Wrong results there have not been explained.
+The number of functions that both tools compile grows with GHOST, so the rates of different rows are not over the same functions. The held-out libraries are md4c 0.5.2 and libtommath 1.3.0, chosen before the integer work. Only totals were examined for the historical comparisons above. Both libraries have since been used for debugging. Future independent evaluations need fresh libraries.
+
+### Native replay after the historical comparison
+
+On GHOST `e084a16`, three LibTomMath replacements exceeded both the eight-second watchdog and a diagnostic 60-second limit. In each case GHOST listed both return registers for an imported `__udivti3` call. The adapter kept only the low half. Retaining both halves made all three workloads match within the original deadline. This changes how the harness executes recovered calls. The historical tables above remain as recorded.
+
+Six other crashes reproduced consistently in the initial comparison and follow-up. Two x86-64 wrappers omitted an incoming argument forwarded to a callee. Four ARM64 functions contained variadic calls with missing stack arguments. A further x86-64 case, `s_mp_invmod_fast` at `-O2`, crashed on four of five retries. Treat the failure count as variable until that case is resolved.
 
 ## Settings
 
@@ -41,6 +47,8 @@ No recovered function is edited by hand. Each tool gets fixed rewriting rules fo
 | Documented helpers | `raise_divide_error` | `CONCAT`, `SUB`, `ZEXT`, `SEXT`, carry and borrow tests, partial variables |
 | Register state at entry | a private stack, with the caller's stack arguments copied above it | not needed |
 | Attempts | one | two: calls with Ghidra's own prototypes, then without them |
+
+For imported compiler runtime helpers that return 128-bit integers, the GHOST adapter now captures both halves when the call lists both ABI return registers. Ordinary calls can list extra registers that the callee may overwrite, so the adapter retains the original single-result rule for them. Watchdog timeouts count as failed replacements and are labeled separately from a child returning 97.
 
 An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. That covers GHOST's names that begin with `__`, and Ghidra's processor operations such as `NEON_uqsub`.
 
