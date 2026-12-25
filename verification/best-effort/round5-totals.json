@@ -1,0 +1,89 @@
+{
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "cli_sha256": "94a899adc2bb0f1a24596707f8bfe2112e5af1f90c78dd3d625278bd4adfa6d9",
+  "mode": "score",
+  "programs": {
+    "fort-arm64-O0": {
+      "compiled": 113,
+      "matched": 113,
+      "no_body": 1,
+      "observable": 114,
+      "total": 224,
+      "unobserved": 110
+    },
+    "fort-arm64-O2": {
+      "compiled": 39,
+      "matched": 39,
+      "no_body": 3,
+      "observable": 43,
+      "total": 249,
+      "unknown": 1,
+      "unobserved": 206
+    },
+    "fort-x86_64-O0": {
+      "compiled": 114,
+      "matched": 114,
+      "no_body": 1,
+      "observable": 115,
+      "total": 224,
+      "unobserved": 109
+    },
+    "fort-x86_64-O2": {
+      "compiled": 39,
+      "matched": 39,
+      "no_body": 3,
+      "observable": 43,
+      "total": 238,
+      "unknown": 1,
+      "unobserved": 195
+    },
+    "iniparser-arm64-O0": {
+      "compiled": 25,
+      "failed": 1,
+      "matched": 24,
+      "observable": 25,
+      "total": 35,
+      "unobserved": 10
+    },
+    "iniparser-arm64-O2": {
+      "compiled": 19,
+      "failed": 1,
+      "matched": 18,
+      "observable": 20,
+      "total": 30,
+      "unknown": 1,
+      "unobserved": 10
+    },
+    "iniparser-x86_64-O0": {
+      "compiled": 25,
+      "matched": 25,
+      "observable": 25,
+      "total": 35,
+      "unobserved": 10
+    },
+    "iniparser-x86_64-O2": {
+      "compiled": 16,
+      "matched": 16,
+      "observable": 20,
+      "total": 30,
+      "unknown": 4,
+      "unobserved": 10
+    }
+  },
+  "protocol_sha256": "1133e1c72595318020dc2fc1ef1f8df792a5238e5d3b15707a6606291af4d786",
+  "repeats": 3,
+  "sources": {
+    "fort": "e56faae5122c4a313349d00a6ce0d2613278d263fe4559594bf1402819675aaa",
+    "iniparser": "d45bdff79418c1f1df467da15941cef9270b33f7e04e3aed7c61f2b3da5ae270"
+  },
+  "totals": {
+    "compiled": 390,
+    "failed": 2,
+    "matched": 388,
+    "no_body": 8,
+    "observable": 405,
+    "total": 1065,
+    "unknown": 7,
+    "unobserved": 660
+  }
+}
