@@ -498,6 +498,11 @@ class Ghost:
             if self.arch == "x86_64":
                 text = re.sub(r"__call_indirect\((r\w+), (r\w+(?: \* [1248])?), (-?\d+)\)<(.*?)>\(",
                               r"((uint64_t(*)\4)*(uint64_t *)((\1) + (\2) + (\3)))(", text)
+            # A sole v0/xmm0 assignment names the SIMD return bank. Read
+            # its bits through the vector ABI, without inferring a scalar
+            # type or treating a list of possible clobbers as a result.
+            if text.startswith(f"{SIMD[self.arch][0]} = ((uint64_t(*)"):
+                text = text.replace("((uint64_t(*)", f"(vector_t)(({SIMD_TYPE}(*)", 1)
             # Capture both physical result registers of a local call only
             # when the printed pair is consumed in this basic block. This
             # does not infer the callee's C type or recreate missing stores.
