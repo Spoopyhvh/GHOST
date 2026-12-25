@@ -43,6 +43,16 @@ The original five libraries still have 52 builds with unresolved jumps. Adding P
 
 The x86-64 decoder recognized 25 guarded dispatch tables with 424 case slots, up from one table with ten slots. An independent read of the Mach-O segment bytes confirmed all 424 signed offsets, read-only mappings and local instruction destinations. It checks the index width, its range guard and any adjacent spill and reload. An intervening direct entry, modified index or mismatched stack slot defeats the new rule. Candidate edges appear in the graph. The indirect instruction still says `__jump()` and remains unverified. Best-effort data flow retains other potential destinations, including when a slot is unreadable. All 54 fully modeled function records in the 28 reports matched the baseline byte for byte.
 
+## Default output
+
+The first report checked modeled records and missed changes in the default export without `--best-effort`. Claude's separate 31-file verification of `98611e9` against `c7a061c` found **11 changed files, 36 changed functions and 42 recovered switches**. All affected functions were partial or over budget. No status changed. All 42 modeled functions in that set stayed identical.
+
+A separate comparison on the [round 3 sample](native-round3.md#modeled-output-audit) used the same two round 2 revisions with 28 development programs and 16 thin system slices. It found 67 added switches in 50 functions across 12 images, all x86-64. Of those functions, 28 were partial and 22 were over budget. All 50 changed their graph edges and switch data. Reachability changed in 48 and block boundaries in five. The 28 partial functions also changed their blockers, components, diagnostics, dominators and instruction records. Thirteen changed loop data. Seven functions changed block-local pseudocode. No function changed status and no other part of the default report changed. The two samples overlap and their counts must be kept separate.
+
+The [function inventory](native-round2-default.csv) lists every changed image, function address, status, switch count and changed field in the 44-image comparison. Run `python3 verification/best-effort/default_changes.py BEFORE_CLI AFTER_CLI PROGRAM...` on the same images to compare whole default exports. Use thin system slices and stripped development programs. The [comparison script](default_changes.py) reports changes outside function records as well. A header alone means byte-identical output for all supplied images.
+
+The independent round 2 replay counted 2,053 matches at eight runs each and 20 failures, with no intermittent results. That count includes the 84 called replacements whose constant controls also passed. Removing them gives the 1,969 observable matches above.
+
 ## Verification inputs
 
 - Baseline `98611e9` used the CLI with SHA-256 `9ea477e21b02d957df4497baa97f17f1595ee52b394a464387dd811cc655f58b`.
