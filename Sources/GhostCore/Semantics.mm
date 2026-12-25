@@ -2612,6 +2612,18 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
           out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address, simd});
           // Apple packs small arguments. Others use eight bytes for each.
           const int64_t next = slot + stored.width;
+          // Apple may leave alignment padding between narrow arguments.
+          // Require an intact store at the natural offset for its width.
+          if (abi.name == "Apple ARM64" && !s.bytes.contains(next)) {
+            const auto aligned = s.bytes.lower_bound(next);
+            if (aligned != s.bytes.end() && !aligned->second.index) {
+              const auto width = aligned->second.width;
+              if ((width == 2 || width == 4) && aligned->first == next + (width - (next - *low) % width) % width) {
+                slot = aligned->first;
+                continue;
+              }
+            }
+          }
           const auto packed = s.bytes.find(next);
           slot = packed != s.bytes.end() && !packed->second.index ? next : next + (8 - (next - *low) % 8) % 8;
         }
@@ -3027,7 +3039,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
           {"___sprintf_chk", 4}, {"___snprintf_chk", 5}};
       const auto format = formatArgs.find(op.import);
       const auto &given = found[op.address];
-      const bool formatted = abi.name == "Apple ARM64" && format != formatArgs.end() &&
+      const bool sysv = abi.name == "System V x86-64";
+      const bool formatted = (abi.name == "Apple ARM64" || (sysv && full)) && format != formatArgs.end() &&
           given.size() >= format->second &&
           std::equal(given.begin(), given.begin() + format->second, abi.integers.begin(),
                      [](const Argument &arg, const Str &reg) { return arg.reg == reg; });
@@ -3038,7 +3051,11 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         // The address of an object can also be the address of the arguments.
         const bool formatSlot = formatted && slot.bytes == 8 && !(slot.offset % 8) && !slot.simd;
         const bool expected = callees[op.address].stack || formatSlot;
-        if ((slot.object && !expected) || (!full && !variable) ||
+        // SysV passes MEMORY-class objects on the stack independently
+        // of the integer bank. Require evidence at both ends of the call.
+        const bool byValue = sysv && callees[op.address].firstStack &&
+                             !(slot.offset % 8) && (slot.bytes == 8 || slot.bytes == 16);
+        if ((slot.object && !expected) || (!full && !variable && !byValue) ||
             (slot.simd && !callees[op.address].firstStack)) {
           more = true;
           break;
@@ -3047,7 +3064,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && !slot.object && !slot.simd && (last || (variable && !full));
+        const bool likely = !entryValue && !slot.object && !slot.simd && ((last && (full || !byValue)) || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
@@ -3058,6 +3075,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
                                          : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
                                          : slot.object && formatSlot ? @"stored before a variadic format call, but the slot may belong to a local object"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
+                                         : byValue && !full ? @"the callee uses the first stack slot and this store may pass part of an aggregate"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
       }
