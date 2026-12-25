@@ -8,6 +8,7 @@ namespace ghost::besteffort {
 // An absent entry means only that nothing was seen.
 struct CalleeEntry {
   std::set<Str> integers; // argument registers that still hold the caller's value
+  bool firstStack = false; // reads the first slot or takes its address
   bool stack = false;     // loads a stack argument or takes the address of the first
 };
 inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Convention &abi, unsigned depth = 0) {
@@ -47,6 +48,7 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
         const auto inner = calleeEntry(code, i->target, arm, abi, depth + 1);
         for (const auto &r : inner.integers)
           if (!written.contains(r)) out.integers.insert(r);
+        out.firstStack |= i->flow == "jump" && inner.firstStack && offsetOf(pointer) == 0;
         out.stack |= i->flow == "jump" && inner.stack && offsetOf(pointer) == 0;
       }
       break;
@@ -83,6 +85,7 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
         }
         const auto base = offsetOf(text);
         const auto by = number.empty() ? std::optional<int64_t>(0) : integerText(number);
+        out.firstStack |= base && by && *base + *by == arguments;
         out.stack |= base && by && *base + *by >= arguments;
       }
       if (i->lea && i->lea->index.empty() && registerBits(i->lea->dest, arm) == 64)
@@ -102,7 +105,8 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
         if (base && name == "mov" && operands.size() == 2) changed[to] = *base;
         if (base && by) changed[to] = name == "add" ? *base + *by : *base - *by;
         if (const auto it = changed.find(to); arm && it != changed.end() && to != pointer && to != frame)
-          out.stack |= it->second == arguments;
+          out.firstStack |= it->second == arguments;
+        out.stack |= out.firstStack;
       }
     }
     for (const auto &r : i->writes)

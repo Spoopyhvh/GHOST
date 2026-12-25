@@ -111,6 +111,7 @@ struct Program {
     Str value;
     U storedAt;
     bool object;     // could be part of an object whose address is used
+    bool simd;       // scalar SIMD store, requires evidence from the callee
   };
   struct Outgoing { bool known = false, more = false; Vec<StackSlot> slots; };
   std::map<U, Outgoing> outgoing; // by address of the call
@@ -2437,17 +2438,18 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
           }
           // A scalar SIMD spill may be a floating-point argument. Its
           // integer bit pattern alone cannot establish the call type.
-          if (arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v"))
+          const bool simd = arm && stored.width < 16 && !immediate(stored.value) && def(stored.value).var.starts_with("v");
+          if (simd && (slot != *low || stored.width != 8 || abi.name != "Apple ARM64"))
             break;
           // A register that carries no argument was stored to keep it or to
           // align the stack.
           const Str r = stored.value.starts_with("in_") ? stored.value.substr(3) : "";
-          filler = !r.empty() && std::find(abi.integers.begin(), abi.integers.end(), r) == abi.integers.end();
+          filler = !simd && !r.empty() && std::find(abi.integers.begin(), abi.integers.end(), r) == abi.integers.end();
           if (!whole || filler)
             break;
           const auto object = taken.upper_bound(slot);
           const bool address = takenUnknown || (object != taken.begin() && *std::prev(object) >= *low);
-          out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address});
+          out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address, simd});
           // Apple packs small arguments. Others use eight bytes for each.
           const int64_t next = slot + stored.width;
           const auto packed = s.bytes.find(next);
@@ -2804,7 +2806,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool variable = abi.name == "Apple ARM64";
         // The address of an object can also be the address of the arguments.
         const bool expected = callees[op.address].stack;
-        if ((slot.object && !expected) || (!full && !variable)) {
+        if ((slot.object && !expected) || (!full && !variable) ||
+            (slot.simd && !callees[op.address].firstStack)) {
           more = true;
           break;
         }
@@ -2812,7 +2815,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && !slot.object && (last || (variable && !full));
+        const bool likely = !entryValue && !slot.object && !slot.simd && (last || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
@@ -2820,6 +2823,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         [stackRows addObject:@{@"offset" : @(slot.offset), @"bytes" : @(slot.bytes), @"evidence" : ns(evidence),
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
                                @"reason" : likely ? @"stored before this call and not used for anything else"
+                                         : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
