@@ -251,3 +251,11 @@ The [read-only audit](../verification/best-effort/modeled-live-outs.json) found 
 For every integration, compare the complete default exports against the base revision and list every changed image, address, status and field. Report an explicit zero for identical runs. Keep the separate modeled-record check. The [round 2 correction](../verification/best-effort/native-round2.md#default-output) distinguishes the two comparison samples.
 
 The [round 3 reader checks](../verification/best-effort/native-round3.md#reader-boundaries-and-default-output) cover direct-call observations, forwarded type hints, proof, execution and both MCP profiles. Candidate switch edges may inform navigation and best-effort text. They cannot establish an argument, a return width or a proof. The 44 default exports stayed byte-identical to `c7a061c`.
+
+## Resume after round 3
+
+Checkpoint `7b1e92e` on `round3/caller-evidence` includes the ARM64 helper fixes, guarded x86-64 switches, signature safeguards and [verification report](../verification/best-effort/native-round3.md). The suite passed. Replay matched 2,006 of 2,225 observable builds, up from 1,969.
+
+Six modeled ARM64 LZ4 failures await the user's decision. Ten direct jumps lack frame or return-slot evidence, and 170 builds still have no body. SDS and libfixmath remain unrun against GHOST.
+
+When work resumes, check Claude's verification and the user's decision first. If approved, start with the six known failures and their caller evidence. Otherwise leave modeled output untouched and investigate the two jumps missing frame-pointer evidence.
