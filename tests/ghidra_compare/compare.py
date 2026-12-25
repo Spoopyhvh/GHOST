@@ -329,12 +329,26 @@ class Ghost:
         # A nested call can clobber this register without assigning it
         # in the printed body. Never publish a stale pre-call value.
         result = vectors[0]
-        if not has_call and re.search(rf"\bvector_t {result}\b", body):
+        if re.search(rf"\bvector_t {result}\b", body):
             constraint = "w" if arm else "x"
             publish = (f'register {SIMD_TYPE} out '
                        f'__asm__("{result}") = (__typeof__(out)){result}; '
                        f'__asm__ volatile("" : : "{constraint}"(out));')
-            body = re.sub(r"\breturn (\w+);", lambda m: "{ " + publish + " " + m[0] + " }", body)
+            # With nested calls, require a fresh vector definition in
+            # the straight-line sequence leading to this particular return.
+            fresh = False
+            rows = body.splitlines()
+            for i, row in enumerate(rows):
+                stmt = row.strip()
+                if "{" in stmt or "}" in stmt or stmt.endswith(":;") or "(*)" in stmt:
+                    fresh = False
+                elif stmt.startswith(f"memcpy(&{result},") or stmt.startswith(f"{result} = 0; memcpy("):
+                    fresh = True
+                elif stmt.startswith(f"{result} = "):
+                    fresh = fresh or not re.search(rf"\b{result}\b", stmt.split("=", 1)[1])
+                if (not has_call or fresh) and re.fullmatch(r"return \w+;", stmt):
+                    rows[i] = "{ " + publish + " " + stmt + " }"
+            body = "\n".join(rows)
         return [f'#include "ghost_prelude.h"\n{header} {{\n  ' + "\n  ".join(setup) + f"\n  {body}\n}}\n"]
 
 

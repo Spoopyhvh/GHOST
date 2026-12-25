@@ -52,7 +52,7 @@ For imported compiler runtime helpers that return 128-bit integers, the GHOST ad
 
 An operation that a tool prints without a stated meaning is left undefined, so the function does not compile. GHOST's `__trap();` on a `leave.trap` line has a defined stop effect. The adapter uses a compiler trap, so reaching it fails the replay. Unresolved operations include GHOST's other undocumented names beginning with `__` and Ghidra's processor operations such as `NEON_uqsub`.
 
-SIMD arguments use a separate register bank in both native ABIs. The adapter keeps holes in that bank and uses Clang vector types at call boundaries. For call-free bodies it can publish the first SIMD register alongside the integer return using Clang register constraints. A nested call can overwrite that register, so the adapter skips this extra step when the body contains calls. These rules replay machine state. They do not establish a source-level return type. Run `test_vector_abi.py` when changing compiler or ABI.
+SIMD arguments use a separate register bank in both native ABIs. The adapter keeps holes in that bank and uses Clang vector types at call boundaries. For call-free bodies it can publish the first SIMD register alongside the integer return using Clang register constraints. A nested call can overwrite that register. In bodies with calls the adapter requires a fresh assignment in the same straight-line sequence as the return. These rules replay machine state. They do not establish a source-level return type. Run `test_vector_abi.py` when changing compiler or ABI.
 
 ## What to keep in mind
 

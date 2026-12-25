@@ -22,6 +22,10 @@ def test_vector_abi():
         # Never restore a stale pre-call value at the wrapper's exit.
         lines.insert(-1, f"{result} = __call(); /* {'bl' if arch == 'arm64' else 'call'} 0x1000; */")
         assert "__asm__" not in ghost.sources(0)[0]
+        lines.insert(-1, f"{first} = 0; memcpy(&{first}, (void *){arg}, 8);")
+        assert "__asm__" in ghost.sources(0)[0]
+        lines.insert(-1, "block_2:")
+        assert "__asm__" not in ghost.sources(0)[0]
         # Read both physical registers in the caller. No C prototype needs to
         # guess which result the original function advertised.
         wrapper = """
