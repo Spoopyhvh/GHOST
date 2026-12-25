@@ -35,7 +35,10 @@ _live:
         names = {f["name"]: a for a, f in tool.functions.items()}
         a = names["_count"]
         assert not tool.unknown(a), tool.text(a)
-        if not arm:
+        if arm:
+            line, = (l for l in tool.lines(a) if "__builtin_clz" in l["text"])
+            assert line["confidence"] == "unverified", line
+        else:
             assert f"__bsr{bits}" in tool.unknown(names["_live"])
             line, = (l for l in tool.lines(a) if "__builtin_trap" in l["text"])
             assert line["confidence"] == "unverified"

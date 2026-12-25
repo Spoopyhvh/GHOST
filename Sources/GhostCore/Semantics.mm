@@ -2751,7 +2751,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
     return d.op == "phi" || d.op == "call.keep" || d.op == "unknown.low";
   };
   for (auto &d : q.defs)
-    d.trust = d.conflict ? trustUnverified
+    // CLZ renders a compiler intrinsic. Keep its result and consumers unverified.
+    d.trust = d.conflict || d.op == "integer-clz" ? trustUnverified
               : d.op == "call.keep" ? trustInferred
               : q.restored.contains(d.id) ? trustInferred
               : d.op.starts_with("unknown.") ? trustUnverified : trustModeled;
