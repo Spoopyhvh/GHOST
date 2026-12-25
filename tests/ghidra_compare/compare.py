@@ -255,7 +255,9 @@ class Ghost:
     def unknown(self, a):
         """Operations the output itself calls unknown. Calls are not among them."""
         return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", self.statement(l))
-                       if n not in ("__call", "__call_indirect")})
+                       if n not in ("__call", "__call_indirect")
+                       and not (l["ir"] in ("integer-clz.u64", "unknown.intrinsic")
+                                and n in ("__builtin_clz", "__builtin_clzll", "__builtin_trap"))})
 
     def prototype(self, a):
         text = re.sub(r"/\*.*?\*/", "", self.text(a) or "")

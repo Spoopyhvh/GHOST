@@ -60,6 +60,8 @@ A direct Mach-O branch between linker-recorded function starts can be an inferre
 
 A direct Mach-O jump to another recorded start or a named import stub can also be an inferred tail call after a frame restore. The first pass tracks the stack and saved registers with the jump unresolved. It requires the entry stack offset, a traced reload of the ARM64 link register or x86-64 frame pointer, and entry values for the preserved registers. Stack conflicts and detected writes to the x86-64 return slot disqualify the transfer. A frameless ARM64 leaf may also qualify when neither the stack nor the link register is mentioned, the preserved registers are intact and there are no opaque operations. A second pass lowers accepted jumps as terminal calls. The call stays unverified, including its return type and possible forwarded arguments.
 
+ARM64 scalar `clz` prints a guarded `__builtin_clz` or `__builtin_clzll` and returns the operand width for zero. An x86-64 register `bsr` immediately followed by `xor` can use the same builtins because the XOR overwrites the flags. That line stays unverified. A zero input leaves the destination undefined, so `__builtin_trap()` refuses replay on that path.
+
 A line with IR `leave.trap` and text `__trap();` stops execution on that path. The trap cause, signal delivery and subsequent system behavior remain unverified. The native comparison executes a terminal trap and counts reaching it as a failed replacement.
 
 Indirect dispatch lines retain the unknown jump. When the control-flow pass recovered a table, the line's switch object repeats its selector, default target and case mapping. Null targets are unresolved. A table does not establish that all possible destinations are known.

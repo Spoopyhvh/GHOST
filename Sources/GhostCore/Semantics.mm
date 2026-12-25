@@ -1592,6 +1592,25 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
                                         : "(" + results + ") = ") +
         text.name + "(" + join(text.args) + "); /* " +
         source(i) + " */";
+    // Register BSR followed immediately by XOR. No BSR flags can
+    // reach another instruction. Its destination is undefined on zero.
+    // Retain the unverified effect and explicitly stop on that path.
+    if (!arm && !i.needsRelocation && i.mnemonic == "bsr" && parts.size() == 2 &&
+        it != end && it == &i && it + 1 != end && it[1].va == i.va + i.size &&
+        it[1].mnemonic == "xor" && !it[1].needsRelocation) {
+      const auto bits = besteffort::registerBits(parts[0], false);
+      const auto dest = besteffort::carrier(parts[0], false), src = besteffort::carrier(parts[1], false);
+      if ((bits == 32 || bits == 64) && besteffort::registerBits(parts[1], false) == bits &&
+          src.kind == besteffort::Carrier::value && dest.kind == besteffort::Carrier::value &&
+          dest.name != "rsp" && src.name != "rsp") {
+        const Str value = bits == 32 ? "(uint32_t)" + src.name : src.name;
+        const Str count = bits == 32 ? "__builtin_clz" : "__builtin_clzll";
+        next.args = {src.name};
+        next.statement = dest.name + " = " + value + " ? " + std::to_string(bits - 1) + "u - " +
+                         count + "(" + value + ") : (__builtin_trap(), 0u); /* " + source(i) +
+                         "; zero leaves the destination undefined */";
+      }
+    }
     unknownFlags(next.unknownWrites);
     op = next;
     rename(op);
