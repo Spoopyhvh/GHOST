@@ -239,3 +239,9 @@ md4c and LibTomMath have now been read and used for debugging. They are developm
 The [development report](../verification/best-effort/native-round2.md) covers all seven libraries at `8ea0a7b`. Of 1,989 observable compiled replacements, 1,969 matched in eight runs each, up from 1,956. Thirteen former failures matched and none regressed. All 20 remaining failures are ARM64 LZ4 helpers at `-O2`. The [caller evidence](../verification/best-effort/arm64-outlines.md) separates 15 missing engine effects from five cases requiring caller stack state. The independent score remains frozen.
 
 SDS and libfixmath are reserved for the next independent evaluation. The [preflight](../verification/best-effort/round2-preflight.json) checked only the eight original builds, three runs each. No GHOST analysis or replacement runs used these libraries.
+
+## Native correctness, round 3
+
+The [seven-library report](../verification/best-effort/native-round3.md) compares `c7a061c` with the engine and replay code at `af2ca72`. Of 2,225 observable builds, 2,006 matched in eight runs each, up from 1,969. Fourteen partial ARM64 helpers now match and 23 previously blocked x86-64 switches became replayable. All 25 checked dispatches remain unverified. Ten external direct jumps remain unresolved. The [missing-body inventory](../verification/best-effort/missing-bodies.md) explains all 170 cases without changing limits.
+
+The [read-only audit](../verification/best-effort/modeled-live-outs.json) found 15 modeled candidates with omitted caller-visible writes in optimized ARM64 LZ4. Six are the outstanding replay failures. All modeled records stayed byte-identical across the 28 development images and 16 system slices. Changes to modeled results still await approval. SDS and libfixmath remain reserved and the independent score is unchanged.
