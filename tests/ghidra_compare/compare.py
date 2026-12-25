@@ -277,9 +277,11 @@ class Ghost:
     def sources(self, a):
         code = []
         has_call = False
+        depth = 0
         for l in self.lines(a):
             if l["ir"] == "unreached":
                 continue
+            depth = max(depth, -(l.get("stackOffset") or 0), -(l.get("stack", {}).get("slot") or 0))
             raw = l["text"]
             has_call |= "__call" in raw
             text = self.call(self.statement(l))
@@ -308,8 +310,13 @@ class Ghost:
                 body = f"uint64_t {n} = in_{n};\n  " + body
                 entry.add(n)
         top = "(uint64_t)(frame + sizeof frame - 512)"
-        # The recovered body uses its own stack, with the caller's arguments above it.
-        setup = ["_Alignas(16) unsigned char frame[16384]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
+        # Reserve room for caller arguments above entry and the 128-byte
+        # red zone below the deepest known stack address. Unknown dynamic
+        # depths still have only the original minimum allocation guaranteed.
+        size = max(16384, (depth + 512 + 128 + 15) & ~15)
+        if size > 1024 * 1024 and entry & {"sp", "rsp"}:
+            return ["#error recovered stack frame exceeds the 1 MiB replay limit\n"]
+        setup = [f"_Alignas(16) unsigned char frame[{size}]; memcpy(frame + sizeof frame - 512, (char *)__builtin_frame_address(0) + "
                  + ("16" if self.arch == "arm64" else "8") + ", 256);"] if entry & {"sp", "rsp"} else []
         # SIMD argument registers form a separate bank on both platforms.
         # Fill earlier positions even if only a later register is read.
