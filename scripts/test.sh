@@ -58,6 +58,7 @@ node tests/titan_types.mjs
 node tests/titan_layout.mjs
 node tests/titan_signatures.mjs
 node tests/titan_ssa_validation.mjs
+node tests/semantic_limits.mjs
 node tests/titan_navigation.mjs
 node tests/titan_runtime_boundaries.mjs
 node tests/titan_declarations.mjs

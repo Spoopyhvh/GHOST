@@ -53,7 +53,15 @@ const tally = (lines) => {
 };
 let pages = 0;
 try {
-  writeFileSync(join(folder, "a.c"), source);
+  // Give x86 alignment padding its own symbol after the 1024th instruction.
+  writeFileSync(join(folder, "a.c"), source + `
+__asm__(".text\\n.globl _edge\\n.p2align 2\\n_edge:\\n.rept 1023\\n"
+#ifdef __arm64__
+        "rbit x0,x0\\n"
+#else
+        "bswap %rax\\n"
+#endif
+        ".endr\\nret\\n.globl _after_edge\\n_after_edge:\\nret\\n");`);
   const call = await connect(resolve("dist/GhostMCP")), files = {};
   for (const arch of ["arm64", "x86_64"]) {
     const file = files[arch] = join(folder, arch + ".o");
@@ -63,6 +71,13 @@ try {
     assert(!before.includes('"bestEffort"'), "a saved report holds best-effort output");
     const at = (name) => report.functions.find((f) => f.name === name).address;
     const ask = (name, more = {}) => call({ project: id, address: at(name), bestEffort: true, ...more });
+    const edge = await ask("_edge", { limit: 16 });
+    assert.equal(edge.status, "partial");
+    assert.equal(edge.bestEffort.status, "available");
+    assert(edge.bestEffort.total >= 1024);
+    const end = await ask("_edge", { offset: edge.bestEffort.total - 1, limit: 1 });
+    assert.match(end.bestEffort.lines[0].text, /return/);
+    assert.equal(end.bestEffort.next, null);
     for (const name of ["_plus", "_calls", "_sum", "_large"]) {
       // Everything outside the new field is the answer without it.
       const plain = await call({ project: id, address: at(name) }), off = await ask(name, { bestEffort: false });
@@ -138,7 +153,7 @@ try {
       // Without the option, nothing of it shows.
       assert(!JSON.stringify(await ask(name)).includes('"readable"'));
     }
-    for (const [name, why] of [["_plus", /fully modeled/], ["_large", /128|block|limit/i]]) {
+    for (const [name, why] of [["_plus", /fully modeled/], ["_large", /256 blocks or 1024 instructions/i]]) {
       const b = (await ask(name)).bestEffort;
       assert.deepEqual(Object.keys(b), ["status", "reason"]);
       assert.equal(b.status, "unavailable");

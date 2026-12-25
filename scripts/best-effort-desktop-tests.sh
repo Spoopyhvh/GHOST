@@ -11,6 +11,7 @@ folder = pathlib.Path(sys.argv[1])
 branches = "".join(f" cbz x{n % 8},1f\n add x0,x0,#{n % 9}\n1: eor x0,x0,#1\n" for n in range(140))
 folder.joinpath("a.s").write_text(
     ".text\n.p2align 2\n.globl _plus,_empty,_large\n_plus: add x0,x0,#1\n ret\n"
+    ".globl _edge\n_edge:\n.rept 1023\n rbit x0,x0\n.endr\n ret\n"
     "_empty: .space 32\n_large:\n" + branches + " ret\n")
 folder.joinpath("a.c").write_text(
     "extern int outside(int); int shared;\n"

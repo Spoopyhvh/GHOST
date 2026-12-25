@@ -311,7 +311,7 @@ def oversized(tmp):
     fns = functions(tmp, "arm64", ".globl _big\n.p2align 2\n_big:\n" + body + " ret\n")
     s = fns["big"]["semantic"]
     assert s["status"] == "budget" and s["bestEffort"]["status"] == "unavailable"
-    assert "128 blocks or 512 instructions" in s["bestEffort"]["reason"]
+    assert "256 blocks or 1024 instructions" in s["bestEffort"]["reason"]
 
 
 with tempfile.TemporaryDirectory(prefix="ghost-best-effort-") as temp:

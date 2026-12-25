@@ -202,6 +202,8 @@ private func notice(_ state: BestEffortState) -> BestEffortNotice? {
       check(read != nil && read!.short.isEmpty && read!.shortReason.contains("do not match"), name)
     }
     check(notice(await load("_empty"))?.kind == .noCode, "empty start")
+    let edge = await load("_edge").listing
+    check((edge?.lines.count ?? 0) >= 1024 && edge?.lines.last?.text.contains("return") == true, "instruction boundary")
     let large = notice(await load("_large"))
     check(large?.kind == .tooLarge && large!.text.contains("\(routine("_large").cfg.nodes.count.formatted()) blocks"), "\(String(describing: large))")
 
