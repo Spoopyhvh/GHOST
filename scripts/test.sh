@@ -14,6 +14,7 @@ python3 tests/best_effort_registers.py
 python3 tests/best_effort.py
 python3 tests/best_effort_calls.py
 python3 tests/best_effort_arguments.py
+python3 tests/best_effort_callee.py
 python3 tests/best_effort_tail.py
 python3 tests/type_recovery.py
 python3 tests/type_signatures.py

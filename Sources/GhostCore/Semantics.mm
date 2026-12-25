@@ -1,5 +1,6 @@
 #include "ExactInteger.hpp"
 #include "Semantics.hpp"
+#include "CalleeEntry.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
 #include "Imports.hpp"
@@ -1718,6 +1719,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
         op.reason = source(i);
         op.import = imports::callee(m, i);
         op.noReturn = !op.import.empty() && imports::neverReturns(m, op.import);
+        op.stackProbe = abi.known() && imports::stackProbe(m, op.import);
         op.statement = "__call";
         if (arm ? i.mnemonic != "bl" : !besteffort::integerText(i.operands)) {
           Str target;
@@ -1947,7 +1949,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Ins *it, const Ins *en
       if (!clobber && (op.code.compare(0, 6, "leave.") || op.code == "leave.trap"))
         continue;
       for (const auto &r : mentioned) {
-        if (op.code == "unknown.call" && abi.kept.contains(r))
+        const bool scratch = internal(r) || r == "x16" || r == "x17" || r == "x30";
+        if (op.code == "unknown.call" && (abi.kept.contains(r) || (op.stackProbe && !scratch)))
           op.keptWrites.push_back(r);
         else if (op.code == "unknown.call" && abi.keptLow.contains(r)) {
           op.lowWrites.push_back(r);
@@ -2523,8 +2526,9 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
   }
 }
 // Trust, argument evidence and call text. Runs after dataflow.
-void describeCalls(Program &q, const besteffort::Convention &abi) {
+void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort::Convention &abi) {
   const int n = q.blocks.size();
+  std::map<U, besteffort::CalleeEntry> callees; // by address of the call
   auto eachOp = [&](auto visit) {
     for (int b = 0; b < n; b++)
       if (q.dom.visited[b])
@@ -2563,8 +2567,12 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
   }
   std::set<U> calls;
   eachOp([&](const Op &op) {
-    if (op.code == "unknown.call")
-      calls.insert(op.address);
+    if (op.code != "unknown.call")
+      return;
+    calls.insert(op.address);
+    if (const auto at = std::lower_bound(code.begin(), code.end(), op.address, [](const Ins &i, U v) { return i.va < v; });
+        at != code.end() && at->va == op.address && at->direct && !at->needsRelocation)
+      callees[op.address] = besteffort::calleeEntry(code, at->target, arm, abi);
   });
   auto argument = [&](const Op &op, const Str &r) -> Str {
     const auto at = std::find(op.args.begin(), op.args.end(), r);
@@ -2609,6 +2617,12 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     if (op.code != "unknown.call" || !abi.known())
       return;
     auto &arguments = found[op.address];
+    if (op.stackProbe) {
+      const Str size = arm ? "x9" : "rax";
+      if (const auto id = argument(op, size); !id.empty())
+        arguments.push_back({size, id, true, "holds the frame size for the stack probe"});
+      return;
+    }
     enum { none, entry, possible, likely };
     struct Grades {
       Vec<int> grade;
@@ -2662,6 +2676,8 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
           g = integers && std::any_of(seen.begin(), seen.end(), [&](const Str &v) { return direct.contains(v); }) ? possible : entry,
           reason = g == possible ? "still holds its value from function entry, which this function uses too"
                                  : "still holds its value from function entry";
+        if (g == entry && integers && callees[op.address].integers.contains(r))
+          g = possible, reason = "still holds its value from function entry, and the called function reads it";
         if (g >= possible)
           out.highest = out.grade.size();
         out.grade.push_back(g);
@@ -2751,7 +2767,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     // The first weak sign ends the list, because the slots have no gaps.
     auto stackRows = array();
     bool more = false;
-    if (const auto it = q.outgoing.find(op.address); it != q.outgoing.end()) {
+    if (const auto it = q.outgoing.find(op.address); it != q.outgoing.end() && !op.stackProbe) {
       const Str pointer = abi.kept.contains("rsp") ? "rsp" : "sp";
       const bool full = std::all_of(abi.integers.begin(), abi.integers.end(), [&](const Str &r) {
         const auto &registers = found[op.address];
@@ -2761,7 +2777,9 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
         // Only variable arguments on Apple ARM64 use the stack before the
         // registers are full. Elsewhere it could be a structure or alignment.
         const bool variable = abi.name == "Apple ARM64";
-        if (slot.object || (!full && !variable)) {
+        // The address of an object can also be the address of the arguments.
+        const bool expected = callees[op.address].stack;
+        if ((slot.object && !expected) || (!full && !variable)) {
           more = true;
           break;
         }
@@ -2769,7 +2787,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && (last || (variable && !full));
+        const bool likely = !entryValue && !slot.object && (last || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
@@ -2777,6 +2795,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
         [stackRows addObject:@{@"offset" : @(slot.offset), @"bytes" : @(slot.bytes), @"evidence" : ns(evidence),
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
                                @"reason" : likely ? @"stored before this call and not used for anything else"
+                                         : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
       }
@@ -2796,11 +2815,12 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
     text += op.noReturn ? "; does not return, inferred from the import name" : "; target effects unresolved, ";
     if (op.noReturn) {
     } else if (abi.known()) {
-      text += abi.name + " convention inferred: " + (kept.empty() ? "" : join(kept) + " kept, ") +
+      text += (op.stackProbe ? "stack probe convention inferred from the import name: " : abi.name + " convention inferred: ") + (kept.empty() ? "" : join(kept) + " kept, ") +
               "other registers a call may change, flags and memory are unknown after this";
       if (auto rest = untouched.find(op.address); rest != untouched.end())
         text += "; possible further arguments: " + rest->second + " unchanged since entry";
-      if (!q.outgoing[op.address].known)
+      if (op.stackProbe) {
+      } else if (!q.outgoing[op.address].known)
         text += "; stack arguments may be missing, the stack pointer is not known here";
       else if (more)
         text += "; stack arguments may be missing";
@@ -2813,7 +2833,7 @@ void describeCalls(Program &q, const besteffort::Convention &abi) {
       @"convention" : abi.known() ? ns(abi.name) : @"unknown",
       @"arguments" : rows,
       @"stackArguments" : stackRows,
-      @"stackArgumentsMayBeMissing" : @(abi.known() && (more || !q.outgoing[op.address].known)),
+      @"stackArgumentsMayBeMissing" : @(abi.known() && !op.stackProbe && (more || !q.outgoing[op.address].known)),
       @"kept" : strings(kept),
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
@@ -3070,14 +3090,14 @@ static NSDictionary *inferLayouts(const Program &q, const besteffort::Convention
            @"limitations": @[@"Fixed offsets may refer to an array or buffer. Widths describe accesses, not declared types."]};
 }
 
-NSDictionary *bestEffortBody(Program &q, const Image &m, const Ins *first, const Ins *end, bool arm,
+NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, const Ins *first, const Ins *end, bool arm,
                              const besteffort::Convention &abi, bool typesOnly) {
   const int n = q.blocks.size();
   lowerForBestEffort(q, m, first, end, arm, abi);
   q.dataflow();
   trackStack(q, m, arm);
   trackMemory(q, arm, abi);
-  describeCalls(q, abi);
+  describeCalls(q, code, arm, abi);
   Printer printer{q};
   NSDictionary *layouts = typesOnly ? inferLayouts(q, abi, printer.fields) : nil;
   Set reachable = q.dom.visited;
@@ -3506,7 +3526,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     const auto abi = besteffort::callingConvention(m.arch, m.format);
     if (typesOnly && !abi.known())
       return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
-    bestEffort = bestEffortBody(q, m, &*first, &*first + (end - first), arm, abi, typesOnly);
+    bestEffort = bestEffortBody(q, m, a.ins, &*first, &*first + (end - first), arm, abi, typesOnly);
     if (typesOnly) return bestEffort;
   }
   id digest = NSNull.null;

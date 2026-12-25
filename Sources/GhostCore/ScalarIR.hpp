@@ -54,6 +54,7 @@ struct Op {
   Vec<Effect> exact;         // modeled part of an operation, reads the old state
   Str import;                // exact import name that a call reaches
   bool noReturn = false;     // that import never returns
+  bool stackProbe = false; // keeps every register that a caller can use
   bool exactFirst = false;   // print that part before the statement
   Vec<besteffort::Access> accesses; // memory with a described address
   enum class Memory { none, reads, writes, unknown } memory = Memory::none; // otherwise
