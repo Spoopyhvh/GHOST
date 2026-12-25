@@ -168,6 +168,10 @@ It is worth having:
 
 ## Held-out libraries
 
+**Milestone 5 completed.** The [measurement report](../verification/best-effort/readable-milestone-5.md) records the single totals-only run. The four libraries are now spent for this evaluation. Choose a fresh set before the next independent test.
+
+### Original protocol
+
 The view is developed on zlib and on small programs written for the tests. md4c, libtommath, cJSON and heatshrink are not used to design it, and their text is not read. They are run once at milestone 5, totals only.
 
 This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and the backend note holds out cJSON and heatshrink. The nine wrong results on md4c and libtommath are not being investigated by the readable view.
@@ -191,6 +195,7 @@ This keeps both lists: the Ghidra comparison holds out md4c and libtommath, and 
 | 2. Moved values, names, saved registers | `0f0e20f` | On the four zlib builds, 67,376 lines became 29,041 and 10,015 jumps became 4,628. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. Random bodies with flow that no compiler writes agree too. The machine-code tests pass on the readable lines. Built together with the backend at `aeb9cd2`, all 574 functions agree as well. |
 | 3. `if`, loops, `break`, `continue` | `eab5454` | On the four zlib builds, 4,628 jumps became 723. All 574 functions agree with the original lines on 172,200 runs, which reached 73% of the statements that are compared. A separate test follows every path through both texts, also on 4,000 random graphs of blocks with 31,564 jumps, of which 12,003 stay. Output without the option is byte-identical. Built together with the backend at `dea1cd5`, `831e979` and `2d90c28`, all 574 functions agree as well, and the links hold on the `--types` output of the last two. |
 | 4. App and MCP | `a720017` | The Pseudocode tab has a third choice, Readable, and Best effort stays the default. One engine run gives both. Choosing a line shows the best-effort lines behind it. `ghost_decompile` takes `readable`, with paging. Both refuse readable lines that have no source or a stronger label than a source. Every test in `scripts/test.sh` passes, except the ones skipped as above. |
+| 5. Measurement | Engine `e084a16`, runner `aaa5c31` | On `measurement/readable-milestone-5`, `tests/readable_measurement.py` checked 1,682 bodies across 16 builds. All observed traces agreed. Of 504,600 paired runs, 494,831 finished on both sides. Results and per-build totals are in `verification/best-effort/`. |
 
 ## Backend integration check at 2ac00be
 
@@ -198,7 +203,7 @@ Codex tested the milestone 1 sources (53a9068) and backend together in a separat
 
 Across four zlib builds, the original and readable traces agreed on 574 functions and 172,200 runs. Of those, 163,138 completed and the others agreed up to the execution limit. The harness reached 39,894 of 53,862 statements. These comparisons use stand-ins for calls and unknowns. They check presentation equivalence, not the accuracy of the recovered program. All eleven inferred tail returns kept their text, source link and unverified label.
 
-The standalone readable branch passed 37,800 comparisons across 126 functions using dist/GhostCLI. Both feature branches are now on origin. The four held-out libraries remain reserved.
+The standalone readable branch passed 37,800 comparisons across 126 functions using dist/GhostCLI. Both feature branches are now on origin. At this checkpoint the four held-out libraries remained reserved.
 
 ## Typed preview integration of milestone 3
 
