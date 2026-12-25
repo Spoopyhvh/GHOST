@@ -1,0 +1,44 @@
+{
+  "archives": {
+    "fixmath": "3b073a5b756d1753fc2c3a18c217fd63396b77579b1ca9967c0a9d56f58254f6",
+    "sds": "37a4afd7d2b766609dfb0c2e3da84eaec74d00302165c0d04a0f42b204dfb295"
+  },
+  "clang": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "mode": "originals_only",
+  "programs": {
+    "fixmath-arm64-O0": {
+      "api_bindings": 27,
+      "workload_lines": 3688
+    },
+    "fixmath-arm64-O2": {
+      "api_bindings": 27,
+      "workload_lines": 3688
+    },
+    "fixmath-x86_64-O0": {
+      "api_bindings": 27,
+      "workload_lines": 3688
+    },
+    "fixmath-x86_64-O2": {
+      "api_bindings": 27,
+      "workload_lines": 3688
+    },
+    "sds-arm64-O0": {
+      "api_bindings": 31,
+      "workload_lines": 298
+    },
+    "sds-arm64-O2": {
+      "api_bindings": 31,
+      "workload_lines": 298
+    },
+    "sds-x86_64-O0": {
+      "api_bindings": 31,
+      "workload_lines": 298
+    },
+    "sds-x86_64-O2": {
+      "api_bindings": 31,
+      "workload_lines": 298
+    }
+  },
+  "protocol_sha256": "4ea4b40ee6b070938c111a5429cb277608a3dbeb645fd7d6978b7fe713344873",
+  "repeats": 3
+}
