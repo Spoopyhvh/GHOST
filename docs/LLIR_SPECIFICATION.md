@@ -8,6 +8,14 @@ Logical shifts act on an unsigned operand of the operation width before arithmet
 
 [Decoder and effects](../Sources/GhostCore/ScalarIR.hpp) · [Byte validation and dataflow](../Sources/GhostCore/Semantics.mm)
 
+## Scalar returns and register effects
+
+The scalar return expression names the primary integer result. On Apple ARM64 and System V x86-64, GHOST checks the last write to x1 or rdx respectively on every reachable path to a return. A write to a narrower alias counts. The check walks backward from each return through predecessor blocks, stopping each path at its first write. It ignores unreachable blocks and paths with no write. An assignment must name the same register at the same instruction address. If an otherwise complete model omits one, the function becomes partial. The diagnostic names the register and identifies the write. The best-effort body keeps the assignment and marks the affected return with a possible second result. That interpretation is inferred even if the arithmetic is exact.
+
+This deliberately includes scratch writes whose values remain in the register at return. A scratch assignment already shown, an earlier overwritten value or an untouched incoming register does not by itself trigger the rule. A visible register value establishes neither a source type nor that any caller consumes it. Microsoft x64 has a different return convention.
+
+Direct calls can supply stronger evidence. The bounded reader search follows decoded branches and direct transfers until use, overwrite or an unknown effect, including a subsequent direct callee's entry. It considers up to 32 references and 192 search steps per reference. A short straight-line leaf of at most 128 bytes can also have private register effects, including flags. On System V x86-64 this check covers volatile integer registers and definite flag producers. A whole-register zero idiom kills the previous value. An omitted observed result also makes the model partial. The inferred effects appear in `extraState` on the body and at evidenced call sites. An absent reader does not prove a value dead.
+
 ## Best-effort bodies
 
 A function that is not fully modeled can have a best-effort body. A normal report leaves it out. `GhostCLI --best-effort` adds it to every such function as `semantic.bestEffort`, and `GhostCLI --function 0xADDRESS` returns the same body for one function. The desktop app and `ghost_decompile` use the second form. It never changes `semantic.status`, which stays `partial` or `budget`, and it is not evidence: proof, execution, signature and type code accept only `modeled` functions.
