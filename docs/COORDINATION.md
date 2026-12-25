@@ -259,3 +259,18 @@ Checkpoint `7b1e92e` on `round3/caller-evidence` includes the ARM64 helper fixes
 Six modeled ARM64 LZ4 failures await the user's decision. Ten direct jumps lack frame or return-slot evidence, and 170 builds still have no body. SDS and libfixmath remain unrun against GHOST.
 
 When work resumes, check Claude's verification and the user's decision first. If approved, start with the six known failures and their caller evidence. Otherwise leave modeled output untouched and investigate the two jumps missing frame-pointer evidence.
+
+## Modeled status and results read by callers
+
+The user approved this change to modeled output on 2026-12-25. An ARM64 function is no longer `modeled` when a register or flag that it writes is read after a direct call and its printed lines do not assign it. It becomes `partial`. A diagnostic gives the write, the missing result and the address of the read. Proof and execution already refuse partial functions.
+
+The rule uses the bounded evidence in `Sources/GhostCore/ArmCallerState.hpp`. The reader can be the caller or the next function it calls. A value that is overwritten first, or that would have to survive another call, does not count. The evidence covers ARM64 only.
+
+Of the 44 comparison images, only LZ4 for ARM64 at `-O2` changed, in 19 functions and both with and without `--best-effort`. Fifteen are the candidates of the round 3 audit. The other four, `0x100003ec0`, `0x1000040d0`, `0x10000424c` and `0x100004360`, pass their results to the next call, where the audit stops.
+
+In eight runs each, that build now matches 34 of its 36 compiled and observable replacements, up from 30. No former match regressed. Two of the six known failures remain:
+
+- `0x100004294`: the best-effort body has the missing results, but the replay adapter does not accept a comparison that feeds `csel`.
+- `0x10000434c`: `x11` is still missing. The search ends before it reaches the read at `0x10000b230`.
+
+`tests/modeled_results.py` checks both sides of the rule.

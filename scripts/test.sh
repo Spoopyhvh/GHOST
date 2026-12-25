@@ -17,6 +17,7 @@ python3 tests/best_effort_arguments.py
 python3 tests/best_effort_callee.py
 python3 tests/best_effort_simd_stack.py
 python3 tests/best_effort_arm_state.py
+python3 tests/modeled_results.py
 python3 tests/best_effort_x86_switch.py
 python3 tests/best_effort_tail.py
 python3 tests/best_effort_tail_frames.py

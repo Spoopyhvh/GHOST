@@ -3435,6 +3435,26 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
   return report;
 }
 } // namespace
+// The scalar result describes x0. A compiler can also outline a helper whose
+// callers use other registers or the flags. The result is not a complete model
+// when such a value is read after a direct call and no printed line assigns
+// it. The reader can be the caller or the next function it calls.
+static void omittedResults(Program &p, const Analysis &a, U start, const besteffort::Convention &abi,
+                           NSArray *lines) {
+  if (!abi.known()) return;
+  const auto state = besteffort::armCallerState(a, start, abi);
+  for (const auto &[reg, read] : state.consumers) {
+    const U write = state.producers.at(reg);
+    bool shown = false;
+    for (NSDictionary *line in lines) {
+      NSString *text = [line[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+      shown |= [line[@"address"] isEqual:addr(write)] && [text hasPrefix:ns(reg + " = ")];
+    }
+    if (!shown)
+      p.issue(write, "The scalar result omits " + Str(reg == "flags" ? "the condition flags" : reg) +
+                     ", which is read after a direct call at " + Str([addr(read) UTF8String]));
+  }
+}
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
                                 const Function &f,
                                 const std::map<U, Vec<U>> &successors,
@@ -3729,6 +3749,13 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       } else
         style = "structured";
       code = printer.lines;
+    }
+    if (p.complete && arm) {
+      omittedResults(p, a, f.start, besteffort::callingConvention(m.arch, m.format), code);
+      if (!p.complete) {
+        code = array();
+        style = "partial";
+      }
     }
   }
   // SCCs of the observed graph include unreachable islands but exclude the
