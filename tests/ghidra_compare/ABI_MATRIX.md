@@ -29,7 +29,7 @@ The aggregate workload checks every returned byte for sizes 1 through 16. It pla
 
 The generator uses unsigned wrapping arithmetic, bounded shifts, nonzero divisors, representable signed division, initialized storage, bounded recursion and exact variadic types. The original comparison checks optimization sensitivity. It cannot prove the absence of undefined behavior.
 
-For the separate [control-flow and memory search](../../verification/best-effort/round7-random.md), use `--group random --paths --seed 8400 --count 96`. The six families cover switch dispatch, nested arrays, linked nodes, string scans, call chains and multiple exits. This opt-in set includes known wrong callers. Its nonzero exit keeps those failures visible.
+For the separate [control-flow and memory search](../../verification/best-effort/round7-random.md), use `--group random --paths --seed 8400 --count 96`. The six families cover switch dispatch, nested arrays, linked nodes, string scans, call chains and multiple exits. The [round 8 replay](../../verification/best-effort/native-round8.md) separates the 54 previously wrong callers from fresh seeds. A missing stack object is unsupported. The harness also refuses to compile it directly.
 
 ## Quick checks
 
