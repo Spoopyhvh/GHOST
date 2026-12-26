@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory(prefix="ghost-noreturn-") as folder:
             check(found["_f_slot"], True, "_exit")
 
     # PE: the import table names the slot.
-    def pe(symbol):
+    def pe(symbol, provider="KERNEL32.dll"):
         image = bytearray(0x600)
         image[:2] = b"MZ"
         struct.pack_into("<I", image, 60, 128)
@@ -136,7 +136,9 @@ with tempfile.TemporaryDirectory(prefix="ghost-noreturn-") as folder:
         struct.pack_into("<IIIII", image, 0x300, 0x1160, 0, 0, 0x11a0, 0x1180)
         struct.pack_into("<Q", image, 0x360, 0x11c0)
         struct.pack_into("<Q", image, 0x380, 0x11c0)
-        image[0x3a0:0x3ad] = b"KERNEL32.dll\0"
+        dll = provider.encode() + b"\0"
+        assert len(dll) <= 32
+        image[0x3a0:0x3a0 + len(dll)] = dll
         text = b"\0\0" + symbol.encode() + b"\0"
         image[0x3c0:0x3c0 + len(text)] = text
         return bytes(image)
@@ -146,6 +148,31 @@ with tempfile.TemporaryDirectory(prefix="ghost-noreturn-") as folder:
         path.write_bytes(pe(symbol))
         entry = next(f for f in analyze(path).values() if f["address"] == "0x140001000")
         check(entry, ends, "KERNEL32.dll!" + symbol)
+        checked += 1
+
+    # DLL matching ignores ASCII case. Entry names and the complete provider
+    # must both match, including when the symbol itself contains a bang.
+    for provider, symbol, ends in (
+        ("probe.dll", "ExitThread", False),
+        ("KeRnEl32.DLL", "ExitThread", True),
+        ("KERNELBASE.DLL", "ExitThread", True),
+        ("kernel32.dll", "exitthread", False),
+        ("kernel32.dll.bak", "ExitThread", False),
+        ("kernel32.dll", "Other!ExitThread", False),
+        ("kernel32.dll", "FreeLibraryAndExitThread", True),
+        ("ntdll.dll", "RtlExitUserProcess", True),
+        ("probe.dll", "RtlExitUserProcess", False),
+        ("kernel32.dll", "abort", False),
+        ("msvcrt.dll", "abort", True),
+        ("ucrtbase.dll", "quick_exit", True),
+        ("ucrtbase.dll", "ExitThread", False),
+        ("vcruntime140.dll", "_CxxThrowException", True),
+        ("probe.dll", "_CxxThrowException", False),
+    ):
+        path = tmp / "provider.exe"
+        path.write_bytes(pe(symbol, provider))
+        entry = next(f for f in analyze(path).values() if f["address"] == "0x140001000")
+        check(entry, ends, provider + "!" + symbol)
         checked += 1
 
     # A block that only the return of such a call would reach is accounted for.

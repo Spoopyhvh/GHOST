@@ -63,14 +63,26 @@ inline bool neverReturns(const Image &m, Str name) {
       "_ZSt22__throw_overflow_errorPKc", "_ZSt23__throw_underflow_errorPKc",
       "_ZSt20__throw_system_errori", "_ZNSt3__120__throw_system_errorEiPKc",
       "_ZNSt3__122__libcpp_verbose_abortEPKcz", "_ZNSt3__121__throw_runtime_errorEPKc"};
-  static const std::set<Str> windows = {
-      "exit", "_exit", "_Exit", "quick_exit", "abort", "longjmp", "ExitProcess", "ExitThread",
-      "FreeLibraryAndExitThread", "RtlExitUserProcess", "RtlExitUserThread", "_CxxThrowException",
-      "_invalid_parameter_noinfo_noreturn", "_invoke_watson", "_purecall", "terminate",
-      "?terminate@@YAXXZ", "__std_terminate", "_amsg_exit"};
   if (m.format.starts_with("PE")) {
-    if (const auto bang = name.rfind('!'); bang != Str::npos) name.erase(0, bang + 1);
-    return windows.contains(name);
+    // PE import slots preserve both DLL and export name. Only fold ASCII
+    // case on the DLL. An ambiguous provider cannot justify pruning code.
+    const auto bang = name.find('!');
+    if (bang == Str::npos || !bang) return false;
+    Str dll = name.substr(0, bang);
+    for (char &c : dll)
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    name.erase(0, bang + 1);
+    static const std::map<Str, std::set<Str>> windows = {
+        {"kernel32.dll", {"ExitProcess", "ExitThread", "FreeLibraryAndExitThread"}},
+        {"kernelbase.dll", {"ExitThread"}},
+        {"ntdll.dll", {"RtlExitUserProcess", "RtlExitUserThread"}},
+        {"msvcrt.dll", {"exit", "_exit", "abort", "longjmp", "_CxxThrowException", "_purecall",
+                        "?terminate@@YAXXZ", "_amsg_exit"}},
+        {"ucrtbase.dll", {"exit", "_exit", "_Exit", "quick_exit", "abort", "longjmp", "_CxxThrowException",
+                          "_invalid_parameter_noinfo_noreturn", "_invoke_watson", "_purecall", "terminate"}},
+        {"vcruntime140.dll", {"_CxxThrowException", "_purecall", "longjmp", "__std_terminate"}}};
+    const auto provider = windows.find(dll);
+    return provider != windows.end() && provider->second.contains(name);
   }
   if (m.format == "Mach-O 64") {
     if (!name.starts_with("_")) return false;
