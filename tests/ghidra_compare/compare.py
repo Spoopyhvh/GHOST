@@ -81,7 +81,7 @@ def fetch(folder):
             need(run("tar", "xzf", archive, "-C", tree, "--strip-components", "1"))
 
 
-def build(work, sources, lib, arch, level):
+def build(work, sources, lib, arch, level, *, workload_source=None):
     """The program with symbols, and two stripped copies of it."""
     _, _, _, files, defines = SOURCES[lib]
     p = work / f"{lib}-{arch}-{level}"
@@ -104,7 +104,7 @@ def build(work, sources, lib, arch, level):
     # The harness, with a jump to each library function the workload names.
     symbols = truth_symbols(p)
     workload, shims = p / "workload.o", []
-    need(run(*cc, "-O1", *defines, *QUIET[3:], "-I", sources / lib, "-c", HERE / f"{lib}_workload.c", "-o", workload))
+    need(run(*cc, "-O1", *defines, *QUIET[3:], "-I", sources / lib, "-c", workload_source or HERE / f"{lib}_workload.c", "-o", workload))
     for line in need(run("nm", "-u", workload)).split():
         if line in symbols:
             a = symbols[line]
@@ -246,7 +246,7 @@ class Ghost:
             cases = line.get("switch", {}).get("cases", [])
             targets = [c.get("target") for c in cases]
             if (targets and all(targets) and re.fullmatch(
-                    r"switch \(r[a-z0-9]+\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
+                    r"switch \((?:r[a-z0-9]+|x[0-9]+)\) \{(?: case \d+ull: goto block_\d+;)+ default: __jump\(\); \}", text)):
                 labels = re.findall(r"case (\d+)ull:", text)
                 if set(labels) == {str(int(target, 16)) for target in targets}:
                     return text.replace("default: __jump();", "default: ghost_trap();")
@@ -275,12 +275,24 @@ class Ghost:
         carriers, arm = CARRIERS[self.arch], self.arch == "arm64"
         given = [p.strip() for p in re.split(r",(?![^(]*\))", m[2]) if p.strip()]
         stack = [p for p in given if p.startswith("*(")]
+        supplied_stack = stack
+        # A 16-byte SysV copy can start at rsp + 8. Passing __int128
+        # would introduce an extra eight bytes of alignment there.
+        if not arm:
+            slots = []
+            for operand in stack:
+                copy = re.fullmatch(r"\*\(uint128_t \*\)\((rsp(?: \+ \d+)?)\)", operand)
+                if copy:
+                    slots.extend([f"*(uint64_t *)({copy[1]})", f"*(uint64_t *)({copy[1]} + 8)"])
+                else:
+                    slots.append(operand)
+            stack = slots
         # vector_t is an integer for arithmetic. At the ABI boundary use
         # the SIMD bank and preserve register indices even when there are gaps.
         vectors = SIMD[self.arch]
         count = max((i + 1 for i, r in enumerate(vectors) if r in given), default=0)
         simd = [f"({SIMD_TYPE}){r}" if r in given else f"({SIMD_TYPE})(vector_t)0" for r in vectors[:count]]
-        other = [p for p in given if p not in carriers and p not in stack and p not in vectors]
+        other = [p for p in given if p not in carriers and p not in supplied_stack and p not in vectors]
         last = max((carriers.index(p) + 1 for p in given if p in carriers), default=0)
         full = len(carriers) if stack and not arm else last
         args = [n if n in given else "0" for n in carriers[:full]] + simd + other + stack
@@ -437,30 +449,143 @@ class Ghost:
         asm.extend(["bl _recovered_body", f"ldr x30, [sp, #{size - 8}]", f"add sp, sp, #{size}", "ret"])
         return "__asm__(" + json.dumps("\n".join(asm)) + ");\n"
 
+    def arm_probe(self, lines, i):
+        """Bridge a Darwin frame probe through the printed GOT load.
+
+        The import alone doesn't identify an indirect call. Verify the
+        live target too, and actually call it with the recovered x9.
+        """
+        row = lines[i]
+        call = row["call"]
+        if (call.get("convention") != "Apple ARM64" or i < 3 or
+                not any(s["kind"] == "import" and s["name"] == "___chkstk_darwin"
+                        for s in self.report["symbols"])):
+            return
+        prefix = [self.statement(l) for l in lines[i-3:i]]
+        page = re.fullmatch(r"x16 = (\d+)ull;", prefix[1])
+        load = re.fullmatch(r"x16 = \*\(uint64_t \*\)\(x16(?: \+ (\d+))?\);", prefix[2])
+        if not page or not load:
+            return
+        size = re.fullmatch(r"x9 = \(uint32_t\)\((\d+)u\);", prefix[0])
+        allocation = 0
+        for l in lines[i+1:i+3]:
+            subtract = re.fullmatch(r"sp = sp - (\d+);", self.statement(l))
+            if not subtract:
+                break
+            allocation += int(subtract[1])
+        if not size and not allocation:
+            return
+        slot = int(page[1]) + int(load[1] or 0)
+        if slot % 8 or not any(s["name"] == "__got" and
+                0 <= slot - int(s["address"], 16) <= int(s["fileSize"], 16) - 8
+                for s in self.report["sections"]):
+            return "#error invalid stack probe slot"
+        regs = call["unknownResults"]
+        # A probe can preserve both banks. Require a contiguous prefix of
+        # each and bind every reported register around the actual call.
+        integers, vectors = CARRIERS["arm64"], SIMD["arm64"]
+        gp = [r for r in regs if r in integers]
+        vec = [r for r in regs if r in vectors]
+        if (not size or int(size[1]) != allocation or not 0 < allocation <= 1024 * 1024
+                or allocation % 16 or not gp or len(gp) + len(vec) != len(regs)
+                or gp != integers[:len(gp)] or vec != vectors[:len(vec)]
+                or call["arguments"] or call["stackArguments"] or call["stackArgumentsMayBeMissing"]):
+            return "#error unsupported stack probe operands"
+        lhs = regs[0] if len(regs) == 1 else "(" + ", ".join(regs) + ")"
+        if self.statement(row) != lhs + " = __call_indirect(x16)();":
+            return "#error incomplete stack probe results"
+        # Model the actual register effects, including every printed result.
+        bound = regs + ["x9", "x16"]
+        declarations, operands, outputs = [], [], []
+        for r in bound:
+            typ = SIMD_TYPE if r in vec else "uint64_t"
+            constraint = "w" if r in vec else "r"
+            declarations.append(f'register {typ} probe_{r} __asm__("{r}") = ({typ}){r};')
+            operands.append(f'"+{constraint}"(probe_{r})')
+            if r in regs:
+                outputs.append(f"{r} = (__typeof__({r}))probe_{r};")
+        return "\n".join([
+            '{ extern void ghost_probe(void) __asm__("___chkstk_darwin");',
+            'if (x16 != (uint64_t)&ghost_probe) ghost_trap();',
+            *declarations,
+            f'__asm__ volatile("blr x16" : {", ".join(operands)} : : "x17", "x30", "memory", "cc");',
+            *outputs, '}'])
+
     def sources(self, a):
         code = []
         has_call = False
+        result_shims = {}
         depth = 0
         lines = self.lines(a)
-        for l in lines:
+        low, high = ("x0", "x1") if self.arch == "arm64" else ("rax", "rdx")
+        for index, l in enumerate(lines):
             if l["ir"] == "unreached":
                 continue
             depth = max(depth, -(l.get("stackOffset") or 0), -(l.get("stack", {}).get("slot") or 0))
             raw = l["text"]
             has_call |= "__call" in raw
             text = self.call(self.statement(l))
+            if self.arch == "arm64" and "call" in l and "__call_indirect(x16)<()>()" in text:
+                probe = self.arm_probe(lines, index)
+                if probe:
+                    code.append(probe)
+                    continue
             # The target of a direct call is in the comment.
+            target = None
             if "__call<" in text:
                 target = re.search(r"/\* (?:bl|call|b|jmp) #?(0x[0-9a-f]+)", raw)
-                if target:
+                result = l.get("call", {}).get("indirectResult")
+                if self.arch == "arm64" and not result and re.search(r"\bx8\b", text.split("__call<", 1)[1]):
+                    return ["#error missing x8 call evidence\n"]
+                if result and self.arch == "arm64":
+                    # x8 is a separate carrier, never a positional argument.
+                    # Use only the address and operands actually printed.
+                    vector = rf"(?:\({re.escape(SIMD_TYPE)}\)v0, )?"
+                    match = re.fullmatch(rf"((?:x0 = )?)__call<\(\)>\(((?:x[0-7], )*)({vector})x8\);", text)
+                    if not (target and match and result.get("register") == "x8" and
+                            result.get("confidence") == "inferred" and result.get("store")):
+                        return ["#error incomplete indirect result call\n"]
+                    n = match[2].count(",")
+                    if n > 6 or match[2] != "".join(f"x{i}, " for i in range(n)):
+                        return ["#error unsupported indirect result arguments\n"]
+                    # Keep x0..xN in place. The next two ABI slots carry the
+                    # result address and destination to a tail-call shim.
+                    name = f"ghost_indirect_{n}" + ("_v" if match[3] else "")
+                    asm = (f".text\n.p2align 2\n_{name}:\n mov x8, x{n}\n br x{n+1}\n")
+                    params = ", ".join(["uint64_t"] * (n + 2))
+                    if match[3]:
+                        params += ", " + SIMD_TYPE
+                    result_shims[name] = f'extern uint64_t {name}({params});\n__asm__({json.dumps(asm)});\n'
+                    extra_vector = ", " + match[3][:-2] if match[3] else ""
+                    text = f"{match[1]}{name}({match[2]}x8, {target[1]}ull{extra_vector});"
+                elif target:
                     text = re.sub(r"__call<(.*?)>\(", rf"((uint64_t(*)\1){target[1]}ull)(", text)
             text = re.sub(r"__call_indirect\(([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\2)(\1))(", text)
             text = re.sub(r"__call_indirect\(([^(),]+), ([^(),]+)\)<(.*?)>\(", r"((uint64_t(*)\3)*(uint64_t *)((\1) + (\2)))(", text)
-            # A second output can be a clobber. Only use a wide result
-            # for identified compiler runtime helpers returning a 128-bit integer.
-            low, high = ("x0", "x1") if self.arch == "arm64" else ("rax", "rdx")
+            if self.arch == "x86_64":
+                text = re.sub(r"__call_indirect\((r\w+), (r\w+(?: \* [1248])?), (-?\d+)\)<(.*?)>\(",
+                              r"((uint64_t(*)\4)*(uint64_t *)((\1) + (\2) + (\3)))(", text)
+            # A sole v0/xmm0 assignment names the SIMD return bank. Read
+            # its bits through the vector ABI, without inferring a scalar
+            # type or treating a list of possible clobbers as a result.
+            if text.startswith(f"{SIMD[self.arch][0]} = ((uint64_t(*)"):
+                text = text.replace("((uint64_t(*)", f"(vector_t)(({SIMD_TYPE}(*)", 1)
+            # Capture both physical result registers of a local call only
+            # when the printed pair is consumed in this basic block. This
+            # does not infer the callee's C type or recreate missing stores.
             pair = re.fullmatch(rf"\({low}, {high}(?:, \w+)*\) = (\(\(uint64_t\(\*\).+);", text)
-            if pair and re.search(r"; imported ___?(?:u?div|u?mod|mul|ashl|ashr|lshr)ti3;", raw):
+            runtime = re.search(r"; imported ___?(?:u?div|u?mod|mul|ashl|ashr|lshr)ti3;", raw)
+            consumed = set()
+            if pair and target and int(target[1], 16) in self.functions and "; imported " not in raw:
+                for later in lines[index + 1:]:
+                    stmt = self.statement(later)
+                    if "__call" in stmt or re.search(r"[{}]|:$|\bgoto\b", stmt):
+                        break
+                    lhs, _, rhs = stmt.partition(" = ")
+                    consumed.update(reg for reg in (low, high) if re.search(rf"\b{reg}\b", rhs or stmt))
+                    if (lhs in (low, high) and lhs not in consumed) or stmt.startswith("return "):
+                        break
+            if pair and (runtime or consumed == {low, high}):
                 call = pair[1].replace("uint64_t", "uint128_t", 1)
                 text = (f"{{ uint128_t pair = {call}; {low} = (uint64_t)pair; "
                         f"{high} = (uint64_t)(pair >> 64); }}")
@@ -500,13 +625,29 @@ class Ghost:
         extra = sorted(entry - set(carriers) - set(vectors) - words.keys())
         state = self.functions[a]["semantic"].get("bestEffort", {}).get("extraState", {})
         live_outputs = state.get("confidence") == "inferred" and state.get("outputs")
+        require_pair = False
         if arm and (extra or live_outputs) and not has_call:
             leaf = self.arm_leaf(a, lines, entry, body)
             if leaf:
                 return leaf
             if live_outputs and state.get("kind") in ("leaf", "epilogue"):
-                return ["#error cannot replay all inferred ARM64 outputs\n"]
+                # An ordinary two-word ABI return also preserves the entire
+                # observed state of a leaf whose only extra output is x1.
+                producer = state.get("producers", {}).get("x1")
+                require_pair = (not extra and not state.get("inputs") and state["kind"] == "leaf"
+                                and live_outputs == ["x1"] and producer and any(
+                                    l.get("address") == producer and self.statement(l).startswith("x1 = ")
+                                    for l in lines))
+                if not require_pair:
+                    return ["#error cannot replay all inferred ARM64 outputs\n"]
         bridge = ""
+        # A leaf with a local frame can read an aggregate destination in
+        # x8. Move it into an unused input slot before the C prologue.
+        if arm and not has_call and extra == ["sp", "x8"] and "x7" not in entry:
+            asm = ".text\n.globl _recovered\n.p2align 2\n_recovered:\n mov x7, x8\n b _recovered_body\n"
+            bridge = "__asm__(" + json.dumps(asm) + ");\n"
+            setup.append("uint64_t in_x8 = in_x7;")
+            extra.remove("x8")
         # Only adapt tail helpers whose extra incoming state is entirely
         # x19..x28. In particular, never move a caller-relative SP or FP.
         if (arm and extra and lines[-1].get("call", {}).get("tail") and
@@ -517,7 +658,28 @@ class Ghost:
         for n in extra:
             setup.append(f"uint64_t in_{n} = {top if n in ('sp', 'rsp') else '0xbad0bad0bad0bad0ull'};")
         function = "recovered_body" if bridge else "recovered"
-        header = f"{bridge}uint64_t {function}({', '.join(args)})"
+        # After a join, a call-free body with an explicit incoming high
+        # word has a defined value even on paths leaving it untouched.
+        # Otherwise require a fresh assignment on the straight path to RET.
+        result_type = "uint64_t"
+        ret = f"return {low};"
+        if (not bridge and self.functions[a]["semantic"].get("status") == "partial"
+                and ret in body and body.count("return ") == body.count(ret)):
+            if (not arm and not has_call and f"uint64_t {high} = in_{high};" in code
+                    and any(row.startswith(f"{high} = ") for row in code)):
+                result_type = "uint128_t"
+            elif body.count(ret) == 1:
+                for row in reversed(body.split(ret)[0].splitlines()):
+                    if re.search(r"[{}]|:;?$|\bgoto\b|\(\*\)|ghost_indirect_", row):
+                        break
+                    if row.strip().startswith(f"{high} = "):
+                        result_type = "uint128_t"
+                        break
+        if result_type == "uint128_t":
+            body = body.replace(ret, f"return ((uint128_t){high} << 64) | (uint64_t){low};")
+        elif require_pair:
+            return ["#error cannot publish the inferred x1 result\n"]
+        header = "".join(result_shims.values()) + f"{bridge}{result_type} {function}({', '.join(args)})"
         # GHOST tracks the SIMD result as a live-out alongside its integer
         # return. Publish that register too, without consulting debug types.
         # A nested call can clobber this register without assigning it

@@ -8,6 +8,7 @@ namespace ghost::besteffort {
 // An absent entry means only that nothing was seen.
 struct CalleeEntry {
   std::set<Str> integers; // argument registers that still hold the caller's value
+  std::optional<U> x8Store; // direct store via the incoming ARM64 indirect result register
   bool firstStack = false; // reads the first slot or takes its address
   bool stack = false;     // loads a stack argument or takes the address of the first
 };
@@ -15,7 +16,8 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
   CalleeEntry out;
   if (!abi.known() || depth > 3) return out;
   auto i = std::lower_bound(code.begin(), code.end(), start, [](const Ins &i, U v) { return i.va < v; });
-  std::set<Str> written;
+  std::set<Str> written, resultBases;
+  if (arm && abi.name == "Apple ARM64") resultBases.insert("x8");
   // Offsets from the stack pointer at entry. The first stack argument is there
   // on ARM64 and above the return address on x86-64. Microsoft x64 has its
   // shadow space in between, which is not an argument.
@@ -35,6 +37,21 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
     // PUSH can save a register or only align the stack. Clearing a register by
     // combining it with itself does not depend on its value.
     const Str &name = i->mnemonic;
+    // A direct store at offset zero through the incoming x8 or a whole
+    // register copy is evidence for an indirect result. Stop at any fork.
+    if (!resultBases.empty() && !out.x8Store) {
+      const auto effect = registerEffects(*i, true);
+      if (i->flow != "next" || !effect.known) resultBases.clear();
+      else {
+        if ((name == "str" || name == "stp") && operands.size() == (name == "str" ? 2 : 3))
+          for (const auto &base : resultBases)
+            if (operands.back() == "[" + base + "]") out.x8Store = i->va;
+        const bool copy = name == "mov" && operands.size() == 2 &&
+            operands.front().starts_with("x") && resultBases.contains(operands[1]);
+        for (const auto &reg : effect.writes) resultBases.erase(reg);
+        if (copy) resultBases.insert(operands.front());
+      }
+    }
     const bool cleared = operands.size() >= 2 && operands[operands.size() - 1] == operands[operands.size() - 2] &&
                          (arm ? name == "eor" || name == "sub" : name == "xor" || name == "sub" || name == "sbb");
     if (name != "push" && !cleared && i->flow != "call")

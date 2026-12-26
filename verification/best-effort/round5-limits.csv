@@ -1,0 +1,122 @@
+program,address,name,blocks,instructions,128-512,256-512,128-1024,256-1024
+cjson-x86_64-O0,0x100003e40,parse_string,129,318,budget,compiled,budget,compiled
+cjson-x86_64-O2,0x100001150,print_value,162,476,budget,__cond_jae __cond_jne __cond_jp __cvtsi2sd32 __jump __maxsd __mulsd_load64 __subsd __ucomisd,budget,__cond_jae __cond_jne __cond_jp __cvtsi2sd32 __jump __maxsd __mulsd_load64 __subsd __ucomisd
+cjson-x86_64-O2,0x100003cc0,parse_string,154,362,budget,__flags_add __jump __undecoded,budget,__flags_add __jump __undecoded
+fort-arm64-O0,0x10000e728,print_row_separator_impl,166,600,budget,budget,budget,compiled
+fort-arm64-O2,0x100002f64,ft_row_printf_impl_,240,939,budget,budget,budget,compiled
+fort-arm64-O2,0x100004658,ft_to_string_impl,289,1330,budget,budget,budget,budget
+fort-arm64-O2,0x100006b7c,table_rows_and_cols_geometry,147,501,budget,__add __addp __mvn __sub,budget,__add __addp __mvn __sub
+fort-x86_64-O0,0x10000d560,print_row_separator_impl,110,520,budget,budget,compiled,compiled
+fort-x86_64-O2,0x100003ac0,ft_row_printf_impl_,268,1030,budget,budget,budget,budget
+fort-x86_64-O2,0x100005870,ft_to_string_impl,290,1436,budget,budget,budget,budget
+fort-x86_64-O2,0x1000084b0,table_rows_and_cols_geometry,166,584,budget,budget,budget,compiled
+heatshrink-arm64-O2,0x1000006f8,heatshrink_encoder_poll,139,563,budget,budget,budget,__flags_compare __jump
+heatshrink-x86_64-O2,0x100000710,heatshrink_encoder_poll,142,585,budget,budget,budget,__cond_jno __cond_jo __jump __undecoded
+lz4-arm64-O0,0x1000005d8,LZ4_compress_fast_extState,2237,10834,budget,budget,budget,budget
+lz4-arm64-O0,0x100021b88,LZ4_compress_fast_continue,3384,17949,budget,budget,budget,budget
+lz4-arm64-O0,0x10003935c,LZ4_decompress_safe,361,1654,budget,budget,budget,budget
+lz4-arm64-O0,0x10003ad34,LZ4_decompress_safe_partial,365,1852,budget,budget,budget,budget
+lz4-arm64-O0,0x100043fd4,LZ4_decompress_safe_withSmallPrefix,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x1000462fc,LZ4_decompress_safe_usingDict,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a35c,LZ4_read32,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a374,LZ4_writeLE16,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a3d8,LZ4_write32,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a3f8,LZ4_isLittleEndian,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a414,LZ4_write16,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a434,LZ4_read_ARCH,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a44c,LZ4_NbCommonBytes,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a4a4,LZ4_read16,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O0,0x10004a4bc,LZ4_readLE16,,,outside_decode,outside_decode,outside_decode,outside_decode
+lz4-arm64-O2,0x100004418,LZ4_compress_fast_extState,277,1432,budget,budget,budget,budget
+lz4-arm64-O2,0x100007bfc,LZ4_compress_fast_continue,616,2967,budget,budget,budget,budget
+lz4-arm64-O2,0x10000aa58,LZ4_decompress_safe,160,604,budget,budget,budget,__jump
+lz4-arm64-O2,0x10000b3c8,LZ4_decompress_safe_partial,159,481,budget,__cond_b_lo __cond_b_ls __cond_b_ne __csel64,budget,__cond_b_lo __cond_b_ls __cond_b_ne __csel64
+lz4-arm64-O2,0x10000eacc,LZ4_decompress_safe_withSmallPrefix,161,607,budget,budget,budget,__jump
+lz4-x86_64-O0,0x1000005f0,LZ4_compress_fast_extState,1681,9746,budget,budget,budget,budget
+lz4-x86_64-O0,0x1000272b0,LZ4_compress_fast_continue,2539,14695,budget,budget,budget,budget
+lz4-x86_64-O0,0x100040930,LZ4_decompress_safe,281,1504,budget,budget,budget,budget
+lz4-x86_64-O0,0x100042780,LZ4_decompress_safe_partial,284,1515,budget,budget,budget,budget
+lz4-x86_64-O0,0x10004ca40,LZ4_decompress_safe_withSmallPrefix,281,1508,budget,budget,budget,budget
+lz4-x86_64-O2,0x1000042f0,LZ4_compress_fast_extState,306,1604,budget,budget,budget,budget
+lz4-x86_64-O2,0x100007e80,LZ4_compress_fast_continue,673,3340,budget,budget,budget,budget
+lz4-x86_64-O2,0x10000b090,LZ4_decompress_safe,165,685,budget,budget,budget,compiled
+lz4-x86_64-O2,0x10000bae0,LZ4_decompress_safe_partial,164,670,budget,budget,budget,compiled
+lz4-x86_64-O2,0x10000fa30,LZ4_decompress_safe_withSmallPrefix,163,685,budget,budget,budget,compiled
+md4c-arm64-O0,0x100000e24,md_analyze_line,528,1969,budget,budget,budget,budget
+md4c-arm64-O0,0x1000053c4,md_is_html_block_start_condition,133,506,budget,compiled,budget,compiled
+md4c-arm64-O0,0x1000066b0,md_is_html_tag,202,664,budget,budget,budget,compiled
+md4c-arm64-O0,0x10000c6d8,md_collect_marks,538,2136,budget,budget,budget,budget
+md4c-arm64-O0,0x10000ec44,md_resolve_links,209,791,budget,budget,budget,compiled
+md4c-arm64-O0,0x10001208c,md_analyze_permissive_autolink,236,866,budget,budget,budget,compiled
+md4c-arm64-O0,0x100014008,md_process_inlines,499,1586,budget,budget,budget,budget
+md4c-arm64-O2,0x1000005ac,md_parse,669,2629,budget,budget,budget,budget
+md4c-arm64-O2,0x100005c70,md_process_normal_block_contents,152,613,budget,budget,budget,__jump
+md4c-arm64-O2,0x100006d90,md_analyze_inlines,742,3580,budget,budget,budget,budget
+md4c-arm64-O2,0x10000a6c4,md_analyze_marks,262,1000,budget,budget,budget,budget
+md4c-x86_64-O0,0x100000d20,md_analyze_line,343,1689,budget,budget,budget,budget
+md4c-x86_64-O0,0x100005340,md_is_html_tag,132,553,budget,budget,budget,compiled
+md4c-x86_64-O0,0x100009c90,md_collect_marks,361,1873,budget,budget,budget,budget
+md4c-x86_64-O0,0x10000c070,md_analyze_marks,130,251,budget,compiled,budget,compiled
+md4c-x86_64-O0,0x10000c400,md_resolve_links,139,684,budget,budget,budget,compiled
+md4c-x86_64-O0,0x10000ee10,md_analyze_permissive_autolink,140,799,budget,budget,budget,compiled
+md4c-x86_64-O0,0x100010660,md_process_inlines,509,1518,budget,budget,budget,budget
+md4c-x86_64-O2,0x1000005d0,md_parse,688,2694,budget,budget,budget,budget
+md4c-x86_64-O2,0x100003360,md_end_current_block,215,572,budget,budget,budget,compiled
+md4c-x86_64-O2,0x1000056c0,md_is_link_title,152,239,budget,__jump __undecoded,budget,__jump __undecoded
+md4c-x86_64-O2,0x100006670,md_process_normal_block_contents,306,887,budget,budget,budget,budget
+md4c-x86_64-O2,0x100007410,md_build_attribute,156,310,budget,compiled,budget,compiled
+md4c-x86_64-O2,0x100007d70,md_analyze_inlines,966,3970,budget,budget,budget,budget
+md4c-x86_64-O2,0x10000c010,md_analyze_marks,379,1211,budget,budget,budget,budget
+parson-arm64-O0,0x100002828,json_serialize_to_buffer_r,248,935,budget,budget,budget,compiled
+parson-arm64-O0,0x100007a5c,json_serialize_string,241,1088,budget,budget,budget,budget
+parson-arm64-O2,0x100000858,parse_value,146,544,budget,budget,budget,__low64
+parson-x86_64-O0,0x100002620,json_serialize_to_buffer_r,167,734,budget,budget,budget,compiled
+parson-x86_64-O0,0x100006e40,json_serialize_string,255,941,budget,budget,budget,compiled
+parson-x86_64-O2,0x100000810,parse_value,233,633,budget,budget,budget,compiled
+parson-x86_64-O2,0x100003360,json_serialize_to_buffer_r,182,600,budget,budget,budget,compiled
+parson-x86_64-O2,0x100006500,get_quoted_string,136,311,budget,__flags_add __flags_and __flags_shr __jump __pinsrb __psrld __undecoded,budget,__flags_add __flags_and __flags_shr __jump __pinsrb __psrld __undecoded
+parson-x86_64-O2,0x100006b40,json_serialize_string,187,326,budget,__flags_add __jump __undecoded,budget,__flags_add __jump __undecoded
+sds-arm64-O2,0x1000016b0,sdscatfmt,156,496,budget,compiled,budget,compiled
+sds-x86_64-O2,0x100001730,sdscatfmt,234,647,budget,budget,budget,__flags_add __jump __undecoded
+sds-x86_64-O2,0x100002810,sdscatrepr,211,451,budget,compiled,budget,compiled
+sds-x86_64-O2,0x100003080,sdssplitargs,243,603,budget,budget,budget,compiled
+tommath-arm64-O0,0x1000018d0,mp_div,119,516,budget,budget,compiled,compiled
+tommath-arm64-O0,0x100007104,mp_prime_is_prime,131,368,budget,compiled,budget,compiled
+tommath-arm64-O0,0x100008384,mp_prime_strong_lucas_selfridge,183,597,budget,budget,budget,compiled
+tommath-arm64-O0,0x10000c98c,s_mp_exptmod,166,561,budget,budget,budget,compiled
+tommath-arm64-O0,0x10000d250,s_mp_exptmod_fast,188,622,budget,budget,budget,compiled
+tommath-x86_64-O0,0x100007260,mp_prime_strong_lucas_selfridge,124,550,budget,budget,compiled,compiled
+tommath-x86_64-O0,0x10000b850,s_mp_exptmod_fast,132,551,budget,budget,budget,compiled
+zlib-arm64-O0,0x1000031f4,deflate,273,1354,budget,budget,budget,budget
+zlib-arm64-O0,0x100004d6c,deflate_stored,131,713,budget,budget,budget,compiled
+zlib-arm64-O0,0x10000682c,deflate_fast,75,516,budget,budget,compiled,compiled
+zlib-arm64-O0,0x10000703c,deflate_slow,102,661,budget,budget,compiled,compiled
+zlib-arm64-O0,0x10000c1f8,inflateBack,477,1844,budget,budget,budget,budget
+zlib-arm64-O0,0x10000df94,inflate_fast,123,758,budget,budget,compiled,compiled
+zlib-arm64-O0,0x10000f220,inflate,799,3076,budget,budget,budget,budget
+zlib-arm64-O0,0x100013190,inflate_table,139,591,budget,budget,budget,compiled
+zlib-arm64-O0,0x100014d78,compress_block,46,582,budget,budget,compiled,compiled
+zlib-arm64-O0,0x1000167d4,send_tree,74,729,budget,budget,compiled,compiled
+zlib-arm64-O2,0x1000024d0,deflate,161,955,budget,budget,budget,compiled
+zlib-arm64-O2,0x100007b60,inflateBack,251,1119,budget,budget,budget,budget
+zlib-arm64-O2,0x100008d28,inflate_fast,144,710,budget,budget,budget,__add32 __orr32 __sub32
+zlib-arm64-O2,0x100009da8,inflate,466,1927,budget,budget,budget,budget
+zlib-arm64-O2,0x10000c5ac,inflate_table,130,492,budget,__adds32 __cond_b_ne __mov64,budget,__adds32 __cond_b_ne __mov64
+zlib-arm64-O2,0x10000d208,_tr_flush_block,116,528,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x100000fe0,crc32_z,34,567,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x100003370,deflate,181,1200,budget,budget,budget,budget
+zlib-x86_64-O0,0x100004b00,deflate_stored,87,610,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x100006ad0,deflate_slow,71,609,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x1000079c0,gz_open,129,316,budget,compiled,budget,compiled
+zlib-x86_64-O0,0x10000af90,inflateBack,337,1640,budget,budget,budget,budget
+zlib-x86_64-O0,0x10000c7a0,inflate_fast,84,752,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x10000d8e0,inflate,558,2741,budget,budget,budget,budget
+zlib-x86_64-O0,0x100012770,compress_block,35,561,budget,budget,compiled,compiled
+zlib-x86_64-O0,0x100013f40,send_tree,56,676,budget,budget,compiled,compiled
+zlib-x86_64-O2,0x100000e80,crc32_z,33,624,budget,budget,compiled,compiled
+zlib-x86_64-O2,0x100002d00,deflate,190,961,budget,budget,budget,compile_failed
+zlib-x86_64-O2,0x1000084b0,inflateBack,272,1265,budget,budget,budget,budget
+zlib-x86_64-O2,0x1000097e0,inflate_fast,133,750,budget,budget,budget,compiled
+zlib-x86_64-O2,0x10000a850,inflate,550,2453,budget,budget,budget,budget
+zlib-x86_64-O2,0x10000e420,_tr_flush_block,119,525,budget,budget,compiled,compiled
+zlib-x86_64-O2,0x10000ec90,build_tree,124,513,budget,budget,compiled,compiled

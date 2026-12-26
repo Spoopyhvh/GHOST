@@ -6,8 +6,8 @@ export function validateSSA(fn) {
   if (sem?.status !== "modeled")
     return { status: "unavailable", reason: "The function has no complete scalar model." };
   const blocks = fn.cfg?.nodes, edges = fn.cfg?.edges;
-  if (!Array.isArray(blocks) || blocks.length > 128 || !Array.isArray(edges) ||
-      !Array.isArray(sem.ir) || sem.ir.length > 512 || !Array.isArray(sem.ssa) ||
+  if (!Array.isArray(blocks) || blocks.length > 256 || !Array.isArray(edges) ||
+      !Array.isArray(sem.ir) || sem.ir.length > 1024 || !Array.isArray(sem.ssa) ||
       sem.ssa.length > 65536)
     return invalid("Missing graph or semantic validation budget exceeded.");
   const hex = /^0x[0-9a-f]{1,16}$/;

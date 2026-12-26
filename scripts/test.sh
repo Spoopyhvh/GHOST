@@ -18,12 +18,14 @@ python3 tests/best_effort_callee.py
 python3 tests/best_effort_simd_stack.py
 python3 tests/best_effort_arm_state.py
 python3 tests/modeled_results.py
+python3 tests/second_results.py
 python3 tests/best_effort_x86_switch.py
 python3 tests/best_effort_tail.py
 python3 tests/best_effort_tail_frames.py
 for check in tests/ghidra_compare/test_*.py; do
   python3 "$check"
 done
+python3 tests/ghidra_compare/abi_matrix.py --quick
 python3 tests/type_recovery.py
 python3 tests/type_signatures.py
 python3 tests/type_hints.py
@@ -56,6 +58,7 @@ node tests/titan_types.mjs
 node tests/titan_layout.mjs
 node tests/titan_signatures.mjs
 node tests/titan_ssa_validation.mjs
+node tests/semantic_limits.mjs
 node tests/titan_navigation.mjs
 node tests/titan_runtime_boundaries.mjs
 node tests/titan_declarations.mjs

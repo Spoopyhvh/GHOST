@@ -164,7 +164,7 @@ Meaning is kept:
 It is worth having:
 
 - The number of lines and of `goto` statements on zlib is reported before and after each milestone. There is no target, because a target would reward hiding lines.
-- The app stays responsive on the largest function within the limits (128 blocks, 512 instructions).
+- The app stays responsive on the largest function within the limits (256 blocks, 1024 instructions in the round 7 trial).
 
 ## Held-out libraries
 
@@ -286,3 +286,45 @@ Local branch `round4/correctness` starts at `02fe3d1`. The final engine is `cc2d
 - The independent SDS and libfixmath score stays frozen. [libfort and iniparser](../tests/ghidra_compare/ROUND4_PREFLIGHT.md) passed originals-only preflight with matching online and offline records. Keep them out of GHOST until the next scoring freeze.
 
 Next, independently verify the local tip. Of 117 unsupported builds, 48 still contain an unresolved jump. Another 113 have no body. Preserve the unknown upper half of partially saved SIMD registers. Discuss any proposed change to the existing `__low64` expectation before editing it.
+
+## Round 5 verification handoff
+
+Local branch `round5/correctness` starts at `014e5e6`. The tested engine and adapter are at `661a8c8`, CLI SHA-256 `53eef46cf42aeae8ea2dd4cb4b3e5cb94fa8c7b8b47ee7ca3137b1fd635a2412`. Both packaged copies match. See `80aaf7a` for the [eleven-library report and reproduction steps](../verification/best-effort/native-round5.md).
+
+- 2,680 of 2,910 observable builds matched, up from 2,663. All 2,680 compiled replacements matched eight times each. Both iniparser failures were engine omissions of possible variadic stack operands on unverified calls. No wrong modeled line was found.
+- The separate ABI matrix improved from 83/88 to 88/88. Five failures involved ARM64 indirect results in x8. Fifteen previously blocked library builds now match through checked switches or direct tail calls. Of 109 remaining unsupported builds, 37 have unresolved jumps, nine as the only blocker.
+- The complete default comparison against `bea0238` found ten changed functions in five images, all partial or over budget. All 70 modeled records stayed byte-identical. Existing expectations and production limits stayed unchanged.
+- The app build, sanitizer checks and full suite passed, including six Lua runtimes, 8,608 native fuzz executions with zero findings, and packaged runtime and signature verification.
+- [Scratch-only measurements](../verification/best-effort/round5-limits.md) cover 121 missing bodies. A user decision is needed before changing either limit. The instruction-only increase yielded 18 compilable replacements at a median 2.2% time increase. Doubling both yielded 53 at 14.1%. These are compile-only data.
+- The frozen libfort and iniparser score stands. Reserve [libcsv and btree.c](../tests/ghidra_compare/ROUND5_PREFLIGHT.md) for the next freeze. Only originals ran. The scorer should use `round5_preflight.prepare()` with its work directory.
+
+Next, independently verify this branch. No publication or merge was performed.
+
+## Round 6 verification handoff
+
+Local branch `round6/correctness` starts at `c134941`. Tested code is at `1fb50e1`. See `f2430ec` for the [report, 121-case ledger and library rows](../verification/best-effort/native-round6.md).
+
+- **User decision needed.** 45 modeled returns omit the second word of an aggregate. Three x86-64 builds have a direct caller reading rdx. The other 42 have only external consumers. Extend the caller check for the first group and consider preserving possible outgoing register values separately for the second. No modeled output was changed. The full matrix still fails visibly on these 45.
+- The [matrix](../tests/ghidra_compare/ABI_MATRIX.md) grew from 11 to 67 fixed functions plus 24 seeds and 14 helpers. Across 840 builds, matches rose from 710 to 786. Fixed 22 unverified engine call omissions, 43 adapter mismatches and 11 adapter compilation failures. Nine builds still have unsupported operations. The quick suite passed 26 comparisons and caught eight wrong-output controls.
+- All 2,680 compiled development replacements matched eight times each on the same 44 images. No result changed. All 60 default exports and 70 modeled records matched the baseline byte for byte.
+- The app build, sanitizer checks and full `scripts/test.sh` passed, including all six Lua runtimes, 8,576 native fuzz executions with zero findings and packaged-runtime checks. The CLI and both packaged copies have SHA-256 `eb83ea7d13044910cf500085a0f9c1d4e27f2eeacd8aa10d5ef0a42a2811cedf`.
+
+Next, independently verify the local tip. Existing expectations and the 128-block and 512-instruction limits remain unchanged. Keep libcsv and btree.c reserved pending the separate budget decision. No push, PR or merge.
+
+## Round 7A — second integer result
+
+Branch `round7/second-result` starts at `b115f8d`. Engine `257865d` keeps a potential second result at each affected return and extends the direct-reader check to System V x86-64. The 840-case matrix went from 786 matches and 45 wrong to 831 matches and zero wrong, with nine unsupported both times. Every previous matching modeled case (144) stayed modeled. The final build repeated the focused tests and produced byte-identical default and best-effort exports to the matrix run on all 24 matrix images.
+
+The [complete list of changes](../verification/best-effort/native-round7-results.csv) includes 45 downgrades across O1, O2 and Os. On ARM64 these were bytes_9 through bytes_14 and bytes_16. On x86-64 these were bytes_9 through bytes_16. All 60 library and system defaults and all 70 modeled records were unchanged. Two already partial LZ4 ARM64 O2 helpers gained best-effort notes. An earlier candidate misread preservation of upper bits on MOV DL as consumption. The regression now checks that this gives no direct-reader claim.
+
+There was no existing expectation change. An omitted final scratch write can conservatively make a function partial. A possible result carries no aggregate type. See the [rule and limits](LLIR_SPECIFICATION.md#scalar-returns-and-register-effects). The independent libcsv and btree.c score remains reserved.
+
+## Round 7B and C — local trial for independent verification
+
+`round7/limits` starts at Part A `6b49c1e`. The trial engine is `6314437`, final adapter `9afd7a4` and [report with all change lists](../verification/best-effort/native-round7.md) `c5c52b8`. The CLI SHA-256 is `8f058ee70889190945e6ab53c9ccebf2b50bb52a3179b531fa6868c598bc941c`. Only the budget diagnostic expectations in `tests/best_effort.py` and `tests/best_effort_mcp.mjs` changed, separately at `e464930`.
+
+The 256-block and 1,024-instruction trial kept every old body identical in both modes. Four libfort O0 builds became modeled. The frozen workload did not observe them. All four passed a separate direct comparison. The original matrix finished at 831 matches, nine unsupported and zero wrong. The eleven libraries went from 2,680 to 2,734 matches in 2,910 observable builds, each with eight successful runs. No wrong or intermittent results remained in those two workloads. Median per-image wall time grew 5.32% and peak RSS grew 3.58%. Keep the trial for independent verification with the existing caps and timeouts.
+
+The [additional 192 programs](../verification/best-effort/round7-random.md) exposed 47 more helpers downgraded by Part A, all with direct readers. The remaining 54 wrong System V calls are partial, with 36 missing stack objects and 18 missing forwarded rdx inputs. The [Windows study](WINDOWS_ACCURACY.md) found two incomplete modeled Windows ARM64 pair returns and two false AMD64 non-returning calls. See the [host port plan](WINDOWS_PORT.md). No Windows engine change was made.
+
+Next, verify the local trial independently. Leave libcsv and btree.c reserved for Claude's independent score. After that, prioritize the Windows modeled omissions and test the two System V reductions against negative controls before extending caller evidence. No push, PR or merge.

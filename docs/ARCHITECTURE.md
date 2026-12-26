@@ -57,7 +57,7 @@ Discovery combines entry points, Mach-O function-start deltas, code symbols, ELF
 
 ## Whole-function analysis
 
-GhostCore serializes schema 2. The original block-local lift remains in the snapshot for existing consumers. Each function adds a semantic object with a status, its scope and address-indexed records. The semantic pass admits at most 512 instructions and 128 blocks per function. Larger functions keep their ordinary disassembly and CFG.
+GhostCore serializes schema 2. The original block-local lift remains in the snapshot for existing consumers. Each function adds a semantic object with a status, its scope and address-indexed records. The semantic pass admits at most 1024 instructions and 256 blocks per function. Larger functions keep their ordinary disassembly and CFG.
 
 ScalarIR maps a subset of ARM64 and x86 instructions to 32-bit and 64-bit register operations. Full-width lifts retain canonical registers, zero extension, width-aware conditions and exact hexadecimal constants. Comparisons record operands, width and signed/unsigned predicate. A forward must-analysis verifies the comparison still supplies the branch flags along every incoming path. Unrecognized operations record their address and prevent full reconstruction. Stack promotion admits aligned four-byte SP-relative slots inside an ARM64 leaf frame when depth agrees across predecessors and each modeled return restores SP. On SysV AMD64 it also checks the save, establishment and restoration of a conventional frame pointer and models aligned four-byte leaf red-zone slots. Reads of an uninitialized slot or a conflicting frame state force a partial result. External memory remains opaque.
 

@@ -32,11 +32,11 @@ inline Str x86Wide(const Str &r) {
 // Clang can normalize a selector before checking it, or save the original
 // index on the stack before a destructive SUB/JA range check. Require an
 // adjacent store/reload pair with no intervening memory access in the latter.
-struct X86TableGuard {
+struct TableGuard {
   size_t first, guard;
   Str selector;
 };
-inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, size_t base, const Str &index) {
+inline std::optional<TableGuard> x86TableGuard(std::span<const Ins> code, size_t base, const Str &index) {
   if (base < 3 || index == "rsp" || index == "rbp") return {};
   static const std::regex full(R"(r(ax|bx|cx|dx|si|di|bp|sp|[89]|1[0-5]))");
   static const std::regex reload(R"((r[a-z0-9]+), (qword ptr \[rbp - [0-9a-fx]+\]))");
@@ -49,7 +49,7 @@ inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, siz
     if (!std::regex_match(last.operands, parts, narrow) || x86Wide(parts[1]) != index ||
         code[base-3].mnemonic != "cmp" || !code[base-3].operands.starts_with(parts[2].str() + ", "))
       return {};
-    return X86TableGuard{base-3, base-3, parts[2]};
+    return TableGuard{base-3, base-3, parts[2]};
   }
   if (base >= 4 && last.mnemonic == "mov" && std::regex_match(last.operands, parts, reload) &&
       parts[1].str() == index) {
@@ -62,13 +62,13 @@ inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, siz
     if (saved == "rbp" || saved == "rsp" || selector == "ebp" || selector == "esp") return {};
     // SUB r64 checks all the bits in the original spill.
     if (saved == selector && std::regex_match(saved, full))
-      return X86TableGuard{base-4, base-3, selector};
+      return TableGuard{base-4, base-3, selector};
     // For SUB r32, the saved register must be the zero-extended selector.
     if (base < 5 || x86Wide(selector).empty()) return {};
     const auto &copy = code[base-5];
     const Str dest = copy.operands.substr(0, copy.operands.find(','));
     if (copy.mnemonic == "mov" && copy.operands == dest + ", " + selector && x86Wide(dest) == saved)
-      return X86TableGuard{base-5, base-3, selector};
+      return TableGuard{base-5, base-3, selector};
     return {};
   }
   // Allow up to two unrelated register moves/clears on the fallthrough.
@@ -92,7 +92,7 @@ inline std::optional<X86TableGuard> x86TableGuard(std::span<const Ins> code, siz
       ((normalize.mnemonic == "add" || normalize.mnemonic == "sub" ||
         normalize.mnemonic == "and" || normalize.mnemonic == "lea") &&
        normalize.operands.starts_with(selector + ", ")))
-    return X86TableGuard{pos-3, pos-2, selector};
+    return TableGuard{pos-3, pos-2, selector};
   return {};
 }
 
@@ -111,7 +111,7 @@ inline std::optional<SwitchView> recoverSwitch(const Image &m, std::span<const I
   unsigned width = 4;
   std::smatch parts;
   const auto &base = code[i];
-  std::optional<X86TableGuard> normalized;
+  std::optional<TableGuard> normalized;
   if (arm) {
     static const std::regex page(R"((x[0-9]+), (#[0-9a-fx]+))");
     if (base.mnemonic != "adrp" || !std::regex_match(base.operands,parts,page)) return {};
@@ -128,14 +128,32 @@ inline std::optional<SwitchView> recoverSwitch(const Image &m, std::span<const I
     auto targetBase = switchImmediate(parts[2]);
     if (!targetBase || originReg == tableReg || code[jump].operands != originReg) return {};
     origin = *targetBase;
-    static const std::regex byteLoad(R"((w[0-9]+), \[(x[0-9]+), (x[0-9]+)\])");
-    if (load.mnemonic != "ldrb" || !std::regex_match(load.operands,parts,byteLoad) ||
-        parts[2].str() != tableReg) return {};
-    index = parts[3];
-    const Str delta = "x"+parts[1].str().substr(1);
-    if (index == tableReg || index == originReg || delta == originReg ||
-        scaled.mnemonic != "add" || scaled.operands != originReg+", "+originReg+", "+delta+", lsl #2") return {};
-    width = 1;
+    // ARM64 -O0 can spill a selector before SUBS, then reload it for a
+    // signed word offset from ADR. Require the exact same slot and size.
+    if (load.mnemonic == "ldrsw") {
+      static const std::regex wordLoad(R"((x[0-9]+), \[(x[0-9]+), (x[0-9]+), lsl #2\])");
+      if (i < 4 || !std::regex_match(load.operands, parts, wordLoad) || parts[2].str() != tableReg)
+        return {};
+      const Str delta = parts[1];
+      index = parts[3];
+      if (index == tableReg || index == originReg || delta == originReg ||
+          scaled.mnemonic != "add" || scaled.operands != originReg+", "+originReg+", "+delta) return {};
+      const auto &store = code[i-4], &sub = code[i-3], &reload = code[i-1];
+      static const std::regex spill(R"((x[0-9]+), (\[sp(?:, #[0-9a-fx]+)?\]))");
+      if (store.mnemonic != "str" || !std::regex_match(store.operands, parts, spill) ||
+          reload.mnemonic != "ldr" || reload.operands != index + ", " + parts[2].str() ||
+          sub.mnemonic != "subs") return {};
+      normalized = TableGuard{i-4, i-3, parts[1]};
+    } else {
+      static const std::regex byteLoad(R"((w[0-9]+), \[(x[0-9]+), (x[0-9]+)\])");
+      if (load.mnemonic != "ldrb" || !std::regex_match(load.operands,parts,byteLoad) ||
+          parts[2].str() != tableReg) return {};
+      index = parts[3];
+      const Str delta = "x"+parts[1].str().substr(1);
+      if (index == tableReg || index == originReg || delta == originReg ||
+          scaled.mnemonic != "add" || scaled.operands != originReg+", "+originReg+", "+delta+", lsl #2") return {};
+      width = 1;
+    }
   } else {
     const auto &load = code[i+1], &add = code[i+2];
     if (base.mnemonic != "lea" || !base.lea || base.lea->base != "rip" ||
@@ -181,7 +199,7 @@ inline std::optional<SwitchView> recoverSwitch(const Image &m, std::span<const I
   }
   if (i < 2) return {};
   const auto &guard = code[i-2], &branch = code[i-1];
-  const Str prefix = selector+", ";
+  const Str prefix = arm && normalized ? selector+", "+selector+", " : selector+", ";
   if ((!normalized && guard.mnemonic != "cmp") || !guard.operands.starts_with(prefix) ||
       branch.mnemonic != (arm ? "b.hi" : "ja") || !branch.direct || !starts.contains(branch.target)) return {};
   auto max = switchImmediate(guard.operands.substr(prefix.size()));
@@ -208,7 +226,7 @@ inline std::optional<SwitchView> recoverSwitch(const Image &m, std::span<const I
     if (n < available) {
       const U pos = section->offset + delta + n * width;
       const U value = m.file.num(pos, width);
-      const int64_t displacement = arm ? int64_t(value * 4) : int64_t(int32_t(value));
+      const int64_t displacement = width == 1 ? int64_t(value * 4) : int64_t(int32_t(value));
       const bool fits = displacement >= 0 ? U(displacement) <= UINT64_MAX - origin
                                           : U(-displacement) <= origin;
       const U destination = origin + displacement;

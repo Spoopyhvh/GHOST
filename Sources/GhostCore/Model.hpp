@@ -157,7 +157,7 @@ struct Analysis {
   Vec<Ins> ins, recursive;
   Vec<Function> funcs;
   Vec<Crossing> crossings;
-  std::map<U, Vec<U>> armReferences; // direct, resolved B and BL sites by destination
+  std::map<U, Vec<U>> directReferences; // resolved ARM64 B/BL and x86-64 CALL sites by destination
   bool truncated = false, recursiveTruncated = false;
 };
 // The recursive listing serves the report only.

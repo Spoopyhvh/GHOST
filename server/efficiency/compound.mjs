@@ -1022,7 +1022,7 @@ async function evidence(ctx, a) {
           if (!node) throw Error("No basic block starts at " + r.a);
           out.push({ ref: text, kind: "block", function: f.address, range: [node.address, node.end],
             successors: (f.cfg.edges ?? []).filter((e) => e.from === node.address).map((e) => [e.to, e.kind]),
-            asm: ix.instructionsIn(node.address, node.end, 512).map((i) => [i.address, i.mnemonic + " " + i.operands]) });
+            asm: ix.instructionsIn(node.address, node.end, 1024).map((i) => [i.address, i.mnemonic + " " + i.operands]) });
           break;
         }
         case "pseudo": {

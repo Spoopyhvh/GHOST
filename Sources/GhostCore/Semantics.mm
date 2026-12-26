@@ -1,7 +1,7 @@
 #include "ExactInteger.hpp"
 #include "Semantics.hpp"
 #include "CalleeEntry.hpp"
-#include "ArmCallerState.hpp"
+#include "CallerState.hpp"
 #include "Neon.hpp"
 #include "CallingConvention.hpp"
 #include "Flow.hpp"
@@ -35,8 +35,8 @@ template <class T> NSArray *strings(const T &values) {
     [result addObject:ns(s)];
   return result;
 }
-using ArmState = besteffort::ArmCallerState;
-NSDictionary *armStateDetails(const ArmState &state) {
+using CallerState = besteffort::CallerState;
+NSDictionary *callerDetails(const CallerState &state) {
   auto registers = [](const std::map<Str, U> &uses) {
     auto dict = [NSMutableDictionary dictionary];
     for (const auto &[r, va] : uses) dict[ns(r)] = addr(va);
@@ -50,7 +50,7 @@ NSDictionary *armStateDetails(const ArmState &state) {
            @"outputs": [outputs.allKeys sortedArrayUsingSelector:@selector(compare:)],
            @"inputReads": inputs, @"producers": outputs, @"consumers": registers(state.consumers)};
 }
-Str armStateText(const ArmState &state) {
+Str callerText(const CallerState &state) {
   Str text = state.epilogue ? "inferred shared epilogue" : "inferred register effects";
   for (const auto *table : {&state.inputs, &state.producers}) {
     if (table->empty()) continue;
@@ -111,8 +111,9 @@ struct Program {
   // offset that was unknown already.
   unsigned stackAgreed = 0, stackNoEvidence = 0, stackNoOffset = 0;
   std::map<U, Vec<const Ins *>> afterNoReturn; // by address of the call
-  ArmState armState;
-  std::map<U, ArmState> armSites;
+  CallerState callerState;
+  std::map<U, Str> secondResults; // by return address
+  std::map<U, CallerState> callSites;
   Set beforeNoReturn; // blocks reachable if every call returned
   // An x86 operation with a memory source runs as a load and an operation on
   // registers. The later steps have addresses inside the instruction.
@@ -148,7 +149,7 @@ struct Program {
     std::set<U> firstStores; // distinct stores at a join, never a common SSA value
   };
   std::map<U, Outgoing> outgoing; // by address of the call
-  bool returnSlotWritten = false; // x86-64 store overlaps the caller's return address
+  std::set<U> returnSlotWrites; // x86-64 store overlaps the caller's return address
   Names restored; // return address proven to match the one at entry
   bool complete = true, closed = true;
   NSMutableArray *diagnostics = array();
@@ -874,8 +875,8 @@ struct Printer {
       NSMutableDictionary *labeled = [row mutableCopy];
       labeled[@"confidence"] = trust == trustModeled ? @"modeled"
           : trust == trustInferred ? @"inferred" : @"unverified";
-      if (ir == "leave.jump" && p.armSites.contains(va))
-        labeled[@"extraState"] = armStateDetails(p.armSites.at(va));
+      if (ir == "leave.jump" && p.callSites.contains(va))
+        labeled[@"extraState"] = callerDetails(p.callSites.at(va));
       if (trust == trustUnverified)
         labeled[@"why"] = ns(why(va, ir, from));
       row = labeled;
@@ -952,11 +953,14 @@ struct Printer {
         const auto &d = p.defs.at(p.index.at(defs[0]));
         if (d.state == Definition::constant)
           v = bits == 64 ? cLiteral(d.value, bits) : std::to_string(d.value);
-        const bool extra = p.armState.active();
+        const bool extra = p.callerState.active();
+        const auto possible = p.secondResults.find(op.address);
+        const bool second = possible != p.secondResults.end();
         line(op.address, "return " + v + ";" +
-             (extra ? " /* " + armStateText(p.armState) + " */" : "") +
+             (second ? " /* possible second result in " + possible->second + " */" : "") +
+             (extra ? " /* " + callerText(p.callerState) + " */" : "") +
              (p.bestEffort && !op.reason.empty() ? " /* " + op.reason + " */" : ""),
-             Str("return") + suffix, extra ? std::max<unsigned>(trustInferred, d.trust) : d.trust, d.id);
+             Str("return") + suffix, extra || second ? std::max<unsigned>(trustInferred, d.trust) : d.trust, d.id);
         shown.insert(op.address);
         continue;
       }
@@ -1325,7 +1329,7 @@ static bool tailWrapper(const Image &m, const Ins *first, const Ins *jump, bool 
 // A partial table is useful for navigation, but cannot close the CFG. Only
 // close the graph when every reachable register dispatch passes the same
 // checks, including entries from the other tables. Commit them together.
-static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> code,
+static void checkDispatch(Program &q, const Image &m, std::span<const Ins> code,
                              const Vec<Ins> &image) {
   if (m.format != "Mach-O 64" || m.relocatable) return;
   Vec<int> jumps;
@@ -1347,15 +1351,19 @@ static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> co
   for (const auto &ins : image)
     if (ins.direct && ins.target >= code.front().va && ins.target <= code.back().va)
       targets.insert(ins.target);
-  struct Checked { int block; Str statement; Effect flags; };
+  const bool arm = m.arch == "arm64";
+  struct Checked { int block; Str statement; Op *producer; Effect flags; };
   Vec<Checked> checked;
   for (int which : jumps) {
     const auto &block = q.blocks[which];
     const auto &op = block.ops.back();
     const Ins &jump = *block.terminal;
     if (op.code != "leave.jump" || op.address != jump.va || block.ops.size() < 4) return;
-    const auto sw = recoverSwitch(m, code, &jump - code.data(), starts);
-    if (!sw) return;
+    const size_t index = &jump - code.data();
+    const auto sw = recoverSwitch(m, code, index, starts);
+    // Only signed four-byte slots here. The other ARM table form
+    // uses unsigned bytes and a scaled target.
+    if (!sw || (arm && code[index-2].mnemonic != "ldrsw")) return;
     auto bypass = [&](U va) { return va > sw->first && va < jump.va + jump.size; };
     if (m.hasEntry && bypass(m.entry)) return;
     if (auto it = m.starts.upper_bound(sw->first); it != m.starts.end() && bypass(it->first)) return;
@@ -1384,21 +1392,30 @@ static void checkX86Dispatch(Program &q, const Image &m, std::span<const Ins> co
     }
     for (auto target : sw->targets)
       if (!target || bypass(*target) || !labels.contains(*target)) return;
-    auto &add = block.ops[block.ops.size()-2];
-    const auto values = flagValues(add, false);
-    if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64 ||
-        !add.definesFlags || !values || values->defined() != flagAll) return;
+    const auto &add = block.ops[block.ops.size()-2];
+    if (add.code != "add" || add.dest != jump.operands || add.valueBits != 64) return;
+    // The leave operation observes flags. On x86 they come from the
+    // address addition, on ARM from the earlier SUBS guard.
+    Op *producer = &q.blocks[which].ops[block.ops.size()-2];
+    if (arm) {
+      if (add.definesFlags || q.pred[which].size() != 1) return;
+      auto &guard = q.blocks[q.pred[which].front()].ops;
+      if (guard.size() < 2 || guard[guard.size()-2].address != sw->guard) return;
+      producer = &guard[guard.size()-2];
+    }
+    const auto values = flagValues(*producer, arm);
+    if (!producer->definesFlags || !values || values->defined() != flagAll) return;
     // The original table load and signed delta addition remain visible.
     // Dispatch on the final address, since the selector can be overwritten.
     Str text = "switch (" + jump.operands + ") {";
     for (auto [target, label] : labels)
       text += " case " + std::to_string(target) + "ull: goto block_" + std::to_string(label) + ";";
-    checked.push_back({which, text + " default: __jump(); }", packFlags(*values, flagAll, false)});
+    checked.push_back({which, text + " default: __jump(); }", producer, packFlags(*values, flagAll, arm)});
   }
   for (auto &item : checked) {
     auto &block = q.blocks[item.block];
     block.ops.back().statement = std::move(item.statement);
-    block.ops[block.ops.size()-2].packedFlags = std::move(item.flags);
+    item.producer->packedFlags = std::move(item.flags);
     q.checkedDispatch.insert(block.terminal->va);
   }
 }
@@ -1801,8 +1818,8 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
           op.reason = source(i);
         } else if (op.code != "return")
           leave("return", "return /* value unresolved */;" + comment);
-      } else if (i.flow == "jump" && block.taken < 0 && q.armSites.contains(i.va) && q.armSites.at(i.va).epilogue) {
-        leave("jump", "__jump(); /* " + source(i) + "; " + armStateText(q.armSites.at(i.va)) + " */");
+      } else if (i.flow == "jump" && block.taken < 0 && q.callSites.contains(i.va) && q.callSites.at(i.va).epilogue) {
+        leave("jump", "__jump(); /* " + source(i) + "; " + callerText(q.callSites.at(i.va)) + " */");
       } else if (i.flow == "jump" && block.taken < 0 &&
                  (q.tailTargets.contains(i.va) || (b == 0 && tailWrapper(m, firstInstruction, it, arm, abi)))) {
         q.tailTargets[i.va] = i.target;
@@ -1948,7 +1965,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
       }
     }
   }
-  if (!arm) checkX86Dispatch(q, m, {firstInstruction, end}, image);
+  checkDispatch(q, m, {firstInstruction, end}, image);
   // Blocks that can leave get an exit edge. After an unresolved indirect jump
   // any block may run next with the state at the jump.
   auto edge = [&](int from, int to) {
@@ -2054,7 +2071,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
     });
   }
   // Print `flags` as a value when something reads its bits.
-  bool exactly = q.armState.producers.contains("flags");
+  bool exactly = q.callerState.producers.contains("flags");
   unsigned wanted = exactly ? flagAll : 0;
   for (int b = 0; b < n; b++)
     if (q.dom.visited[b])
@@ -2102,7 +2119,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
         for (const auto &r : mentioned) {
           const bool visible = !abi.known() || abi.kept.contains(r) || abi.keptLow.contains(r) || (arm && r == link) ||
                                std::find(abi.results.begin(), abi.results.end(), r) != abi.results.end();
-          if (r != front && (q.armState.producers.contains(r) || (!internal(r) && visible)))
+          if (r != front && (q.callerState.producers.contains(r) || (!internal(r) && visible)))
             op.args.push_back(r);
         }
         continue;
@@ -2112,7 +2129,7 @@ void lowerForBestEffort(Program &q, const Image &m, const Vec<Ins> &image, const
         continue;
       for (const auto &r : mentioned) {
         const bool scratch = internal(r) || r == "x16" || r == "x17" || r == "x30";
-        const bool changed = q.armSites.contains(op.address) && q.armSites.at(op.address).producers.contains(r);
+        const bool changed = q.callSites.contains(op.address) && q.callSites.at(op.address).producers.contains(r);
         if (op.code == "unknown.call" && !changed && (abi.kept.contains(r) || (op.stackProbe && !scratch)))
           op.keptWrites.push_back(r);
         else if (op.code == "unknown.call" && abi.keptLow.contains(r)) {
@@ -2427,7 +2444,7 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
       if (access.store) {
         const auto to = place(*op, access);
         if (!arm && to.stack && (!to.offset || (*to.offset < 8 && *to.offset > -int64_t(access.bytes))))
-          q.returnSlotWritten = true;
+          q.returnSlotWrites.insert(op->address);
         continue;
       }
       const auto from = place(*op, access);
@@ -2599,6 +2616,18 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
           out.slots.push_back({slot - *low, stored.width, stored.value, stored.at, loadedUnknown || address, simd});
           // Apple packs small arguments. Others use eight bytes for each.
           const int64_t next = slot + stored.width;
+          // Apple may leave alignment padding between narrow arguments.
+          // Require an intact store at the natural offset for its width.
+          if (abi.name == "Apple ARM64" && !s.bytes.contains(next)) {
+            const auto aligned = s.bytes.lower_bound(next);
+            if (aligned != s.bytes.end() && !aligned->second.index) {
+              const auto width = aligned->second.width;
+              if ((width == 2 || width == 4) && aligned->first == next + (width - (next - *low) % width) % width) {
+                slot = aligned->first;
+                continue;
+              }
+            }
+          }
           const auto packed = s.bytes.find(next);
           slot = packed != s.bytes.end() && !packed->second.index ? next : next + (8 - (next - *low) % 8) % 8;
         }
@@ -2933,6 +2962,17 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
     };
     emit(abi.integers, integers, true);
     emit(abi.vectors, vectors, false);
+    // Do not treat x8 as a ninth positional argument. Require both a
+    // live frame address here and a store through it in the direct callee.
+    if (arm && callees[op.address].x8Store && !q.tailTargets.contains(op.address)) {
+      const auto id = argument(op, "x8"), stack = argument(op, "sp");
+      auto local = [&](const Str &v) {
+        return !v.empty() && !immediate(v) && def(v).stack == Definition::atOffset;
+      };
+      if (local(id) && local(stack) && def(id).stackOffset >= def(stack).stackOffset &&
+          def(id).stackOffset < 0)
+        arguments.push_back({"x8", id, false, "callee stores through this frame address, possible indirect result"});
+    }
     if (abi.positional) {
       auto slot = [&](const Argument &a) {
         const auto &order = a.reg.starts_with("xmm") ? abi.vectors : abi.integers;
@@ -2995,13 +3035,31 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
                                @"confidence": @"inferred",
                                @"reason": @"Every incoming block stores the first slot, which the callee uses."}];
       }
+      // The loader identifies these variadic imports even when their
+      // implementation is outside the image. A dynamic frame access can
+      // make a stored pointer look like a local. Retain it as possible only.
+      static const std::map<Str, size_t> formatArgs{
+          {"_sscanf", 2}, {"_sprintf", 2}, {"_snprintf", 3},
+          {"___sprintf_chk", 4}, {"___snprintf_chk", 5}};
+      const auto format = formatArgs.find(op.import);
+      const auto &given = found[op.address];
+      const bool sysv = abi.name == "System V x86-64";
+      const bool formatted = (abi.name == "Apple ARM64" || (sysv && full)) && format != formatArgs.end() &&
+          given.size() >= format->second &&
+          std::equal(given.begin(), given.begin() + format->second, abi.integers.begin(),
+                     [](const Argument &arg, const Str &reg) { return arg.reg == reg; });
       for (const auto &slot : it->second.slots) {
         // Only variable arguments on Apple ARM64 use the stack before the
         // registers are full. Elsewhere it could be a structure or alignment.
         const bool variable = abi.name == "Apple ARM64";
         // The address of an object can also be the address of the arguments.
-        const bool expected = callees[op.address].stack;
-        if ((slot.object && !expected) || (!full && !variable) ||
+        const bool formatSlot = formatted && slot.bytes == 8 && !(slot.offset % 8) && !slot.simd;
+        const bool expected = callees[op.address].stack || formatSlot;
+        // SysV passes MEMORY-class objects on the stack independently
+        // of the integer bank. Require evidence at both ends of the call.
+        const bool byValue = sysv && callees[op.address].firstStack &&
+                             !(slot.offset % 8) && (slot.bytes == 8 || slot.bytes == 16);
+        if ((slot.object && !expected) || (!full && !variable && !byValue) ||
             (slot.simd && !callees[op.address].firstStack)) {
           more = true;
           break;
@@ -3010,7 +3068,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && !slot.object && !slot.simd && (last || (variable && !full));
+        const bool likely = !entryValue && !slot.object && !slot.simd && ((last && (full || !byValue)) || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
@@ -3019,7 +3077,9 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
                                @"reason" : likely ? @"stored before this call and not used for anything else"
                                          : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
+                                         : slot.object && formatSlot ? @"stored before a variadic format call, but the slot may belong to a local object"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
+                                         : byValue && !full ? @"the callee uses the first stack slot and this store may pass part of an aggregate"
                                          : entryValue ? @"an entry value that was stored before this call and is not loaded by this function"
                                                       : @"stored before this call and not used for anything else, but the last argument register may not hold an argument"}];
       }
@@ -3050,8 +3110,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         text += "; stack arguments may be missing";
     } else
       text += "calling convention unknown: all registers, flags and memory are unknown after this";
-    if (const auto it = q.armSites.find(op.address); it != q.armSites.end())
-      text += "; " + armStateText(it->second);
+    if (const auto it = q.callSites.find(op.address); it != q.callSites.end())
+      text += "; " + callerText(it->second);
     op.statement = text + " */";
     q.callDetails[op.address] = @{
       @"import" : op.import.empty() ? NSNull.null : ns(op.import),
@@ -3064,9 +3124,16 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
     };
-    if (const auto it = q.armSites.find(op.address); it != q.armSites.end()) {
+    if (arm && callees[op.address].x8Store &&
+        std::any_of(found[op.address].begin(), found[op.address].end(), [](const Argument &a) { return a.reg == "x8"; })) {
       NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
-      details[@"extraState"] = armStateDetails(it->second);
+      details[@"indirectResult"] = @{@"register": @"x8", @"store": addr(*callees[op.address].x8Store),
+                                      @"confidence": @"inferred"};
+      q.callDetails[op.address] = details;
+    }
+    if (const auto it = q.callSites.find(op.address); it != q.callSites.end()) {
+      NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
+      details[@"extraState"] = callerDetails(it->second);
       q.callDetails[op.address] = details;
     }
     if (tail) {
@@ -3334,10 +3401,27 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
   if (op.code != "leave.jump" || !jump.direct || jump.needsRelocation ||
       jump.mnemonic != (arm ? "b" : "jmp") || jump.target == q.blocks.front().va ||
       (!m.starts.contains(jump.target) && (stub == m.importStubs.end() || stub->second.empty())) ||
-      q.returnSlotWritten || !q.conflicts.empty())
+      !q.conflicts.empty())
     return false;
   const auto &args = q.uses.at(op.address);
   const Str pointer = arm ? "sp" : "rsp";
+  // A shrink-wrapped function may exit before setting up its frame.
+  // Inspect every predecessor path to this jump, including loop backedges.
+  // Stores in a disjoint path cannot have overwritten this return slot.
+  const auto reaching = visit(q.pred, int(&block - q.blocks.data())) & q.dom.visited;
+  bool registerOnly = true, conditional = false;
+  for (size_t b = 0; b < q.blocks.size(); ++b) {
+    if (!reaching[b]) continue;
+    for (const auto &step : q.blocks[b].ops) {
+      if (q.returnSlotWrites.contains(step.address)) return false;
+      if (&step == &op) continue;
+      conditional |= step.code == "branch";
+      if (step.code.starts_with("unknown.") || step.code.starts_with("leave.") ||
+          step.code == "opaque" || !step.accesses.empty() || step.memory != Op::Memory::none ||
+          step.dest == pointer || std::find(step.args.begin(), step.args.end(), pointer) != step.args.end())
+        registerOnly = false;
+    }
+  }
   // ARM64 leaves can dispatch directly without ever creating a frame.
   // Leave operations conservatively read all mentioned registers.
   const bool leaf = arm && std::find(op.args.begin(), op.args.end(), pointer) == op.args.end() &&
@@ -3353,6 +3437,7 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     if (reg == pointer) {
       const auto &sp = q.defs.at(q.index.at(args[i]));
       balanced = sp.stack == Definition::atOffset && sp.stackOffset == 0;
+      registerOnly &= args[i] == "in_" + pointer;
       continue;
     }
     if (!abi.kept.contains(reg) && !abi.keptLow.contains(reg) && !(arm && reg == "x30"))
@@ -3383,7 +3468,7 @@ static bool restoredTail(const Program &q, const Block &block, const Image &m,
     if (!entry) return false;
     if (reg == (arm ? "x30" : "rbp")) frame = reloaded;
   }
-  return leaf || (balanced && frame);
+  return leaf || (balanced && frame) || (conditional && registerOnly);
 }
 
 NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, const Ins *first, const Ins *end, bool arm,
@@ -3505,11 +3590,15 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
       @"GHOST does not check that a call follows the platform convention. Registers kept across a call and call arguments are inferred. Unchanged vector registers and special conventions are not described."
     ]
   };
-  if (q.armState.active()) {
+  if (q.callerState.active() || !q.secondResults.empty()) {
     NSMutableDictionary *annotated = [result mutableCopy];
-    annotated[@"extraState"] = armStateDetails(q.armState);
+    if (q.callerState.active()) annotated[@"extraState"] = callerDetails(q.callerState);
     NSMutableArray *limitations = [result[@"limitations"] mutableCopy];
-    limitations[2] = @"The return expression names x0. Other observed register effects are inferred from direct references and may be incomplete. Loads and stores use ordinary little-endian addresses.";
+    if (!q.secondResults.empty())
+      limitations[2] = @"A second result register can also be scratch space. Its final value does not establish a return type. Loads and stores use ordinary little-endian addresses.";
+    else if (!arm)
+      limitations[2] = @"The return expression names rax. Other register effects are inferred from direct calls. Loads and stores use ordinary little-endian addresses.";
+    else limitations[2] = @"The return expression names x0. Other observed register effects are inferred from direct references and may be incomplete. Loads and stores use ordinary little-endian addresses.";
     limitations[3] = @"Direct references can expose a private register convention. Other calls, register preservation and stack arguments are not verified.";
     annotated[@"limitations"] = limitations;
     result = annotated;
@@ -3520,24 +3609,90 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
   return report;
 }
 } // namespace
-// The scalar result describes x0. A compiler can also outline a helper whose
-// callers use other registers or the flags. The result is not a complete model
-// when such a value is read after a direct call and no printed line assigns
-// it. The reader can be the caller or the next function it calls.
+// Only writes reaching a reachable return can supply an extra result.
+// Walk predecessors separately per return, stopping each path at its
+// last write. This also handles a loop with a zero-trip path.
 static void omittedResults(Program &p, const Analysis &a, U start, const besteffort::Convention &abi,
-                           NSArray *lines) {
+                           NSArray *lines, bool arm) {
   if (!abi.known()) return;
-  const auto state = besteffort::armCallerState(a, start, abi);
+  const auto state = arm ? besteffort::armCallerState(a, start, abi) : besteffort::sysvCallerState(a, start, abi);
+  std::map<Str, std::set<Str>> assigned;
+  for (NSDictionary *line in lines) {
+    NSString *text = [line[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    const Str statement = [text UTF8String];
+    const auto end = statement.find(" = ");
+    if (end == Str::npos || !end || end > 5) continue;
+    const auto lhs = statement.substr(0, end);
+    auto reg = besteffort::carrier(lhs, arm);
+    assigned[reg.kind == besteffort::Carrier::value ? reg.name : lhs].insert(
+        [line[@"address"] UTF8String]);
+  }
+  auto observed = [&](const Str &reg, U write, U read) {
+    p.issue(write, "The scalar result omits " + Str(reg == "flags" ? "the condition flags" : reg) +
+                   ", which is read after a direct call at " + Str([addr(read) UTF8String]));
+  };
+  const bool checkSecond = abi.name == "Apple ARM64" || abi.name == "System V x86-64";
   for (const auto &[reg, read] : state.consumers) {
     const U write = state.producers.at(reg);
-    bool shown = false;
-    for (NSDictionary *line in lines) {
-      NSString *text = [line[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-      shown |= [line[@"address"] isEqual:addr(write)] && [text hasPrefix:ns(reg + " = ")];
+    if (!assigned[reg].contains([addr(write) UTF8String]))
+      observed(reg, write, read);
+  }
+  if (!checkSecond) return;
+  const Str &second = abi.results[1];
+  const int n = p.blocks.size();
+  Vec<std::optional<U>> last(n);
+  for (int b = 0; b < n; ++b) {
+    if (!p.dom.visited[b]) continue;
+    const auto &block = p.blocks[b];
+    for (auto i = block.terminal;; --i) {
+      if (std::any_of(i->writes.begin(), i->writes.end(), [&](const Str &r) {
+            return !r.empty() && besteffort::carrier(r, arm).name == second;
+          })) {
+        last[b] = i->va;
+        break;
+      }
+      if (i->va == block.va) break;
     }
-    if (!shown)
-      p.issue(write, "The scalar result omits " + Str(reg == "flags" ? "the condition flags" : reg) +
-                     ", which is read after a direct call at " + Str([addr(read) UTF8String]));
+  }
+  std::set<U> missing;
+  for (int exit : p.pred[n]) {
+    Set seen;
+    Vec<int> pending{exit};
+    while (!pending.empty()) {
+      const int b = pending.back();
+      pending.pop_back();
+      if (seen[b] || !p.dom.visited[b]) continue;
+      seen.set(b);
+      if (last[b]) {
+        if (!assigned[second].contains([addr(*last[b]) UTF8String])) {
+          missing.insert(*last[b]);
+          p.secondResults[p.blocks[exit].terminal->va] = second;
+        }
+      } else {
+        pending.insert(pending.end(), p.pred[b].begin(), p.pred[b].end());
+      }
+    }
+  }
+  // Keep existing direct-caller diagnostics and their ordering.
+  if (state.producers.contains(second)) missing.erase(state.producers.at(second));
+  if (missing.empty()) return;
+  // Unlike private leaf conventions, the ABI carrier is known even for
+  // a long callee or a join. A reader strengthens the diagnostic only.
+  std::optional<U> reader;
+  if (const auto refs = a.directReferences.find(start); refs != a.directReferences.end()) {
+    const std::map<Str, U> written{{second, *missing.begin()}};
+    for (size_t j = 0; !reader && j < std::min<size_t>(32, refs->second.size()); ++j) {
+      const auto *ref = besteffort::instructionAt(a.ins, refs->second[j]);
+      if (!ref || ref->flow != "call") continue;
+      const U after = ref->va + ref->size;
+      const auto reads = arm ? besteffort::armConsumers(a, after, written, besteffort::ArmSearch::Forward)
+                             : besteffort::sysvConsumers(a, after, written);
+      if (reads.contains(second)) reader = reads.at(second);
+    }
+  }
+  for (U write : missing) {
+    if (reader) observed(second, write, *reader);
+    else p.issue(write, "The scalar result omits a possible second result in " + second + " written here");
   }
 }
 static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
@@ -3554,11 +3709,11 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
       @"status" : @"partial",
       @"limitations" : @[ ns("Listed start, no valid code: " + f.noCode + ".") ]
     };
-  if (f.blocks.size() > blockLimit || end - first > 512)
+  if (f.blocks.size() > blockLimit || end - first > instructionLimit)
     return @{
       @"status" : @"budget",
       @"limitations" : @[
-        @"Function exceeds 128 blocks or 512 instructions in the semantic pass."
+        [NSString stringWithFormat:@"Function exceeds %d blocks or %d instructions in the semantic pass.", blockLimit, instructionLimit]
       ]
     };
   if (f.blocks.empty() || first == end)
@@ -3835,8 +3990,8 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
         style = "structured";
       code = printer.lines;
     }
-    if (p.complete && arm) {
-      omittedResults(p, a, f.start, besteffort::callingConvention(m.arch, m.format), code);
+    if (p.complete && (arm || m.arch == "x86_64")) {
+      omittedResults(p, a, f.start, besteffort::callingConvention(m.arch, m.format), code, arm);
       if (!p.complete) {
         code = array();
         style = "partial";
@@ -3876,6 +4031,7 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     q.succ = p.succ;
     q.pred = p.pred;
     q.beforeNoReturn = p.dom.visited;
+    q.secondResults = p.secondResults;
     for (const auto &block : p.blocks) {
       Block copy{block.va};
       copy.terminal = block.terminal;
@@ -3887,12 +4043,20 @@ static NSDictionary *modeledSemantics(const Image &m, const Analysis &a,
     if (typesOnly && !abi.known())
       return @{@"status": @"unavailable", @"reason": @"Unknown calling convention."};
     if (arm && !p.complete && abi.known()) {
-      q.armState = besteffort::armCallerState(a, f.start, abi, {}, besteffort::ArmSearch::Forward);
+      q.callerState = besteffort::armCallerState(a, f.start, abi, {}, besteffort::ArmSearch::Forward);
       for (auto i = first; i != end; ++i)
         if (i->direct && !i->needsRelocation && (i->mnemonic == "bl" || i->mnemonic == "b") &&
             (i->target < f.start || i->target >= f.end)) {
           auto state = besteffort::armCallerState(a, i->target, abi, i->va, besteffort::ArmSearch::Forward);
-          if (state.active()) q.armSites.emplace(i->va, std::move(state));
+          if (state.active()) q.callSites.emplace(i->va, std::move(state));
+        }
+    }
+    if (!p.complete && abi.name == "System V x86-64") {
+      q.callerState = besteffort::sysvCallerState(a, f.start, abi);
+      for (auto i = first; i != end; ++i)
+        if (i->direct && !i->needsRelocation && i->flow == "call" && (i->target < f.start || i->target >= f.end)) {
+          auto state = besteffort::sysvCallerState(a, i->target, abi, i->va);
+          if (state.active()) q.callSites.emplace(i->va, std::move(state));
         }
     }
     bestEffort = bestEffortBody(q, m, a.ins, &*first, &*first + (end - first), arm, abi, typesOnly);
