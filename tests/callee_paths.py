@@ -21,6 +21,7 @@ def build(folder, arm):
             "unknown": "cbz x0,1f\n svc #0\n mov x0,x2\n1: nop",
             "branch": "cbz x0,1f\n mov x0,x2\n1: nop",
             "join": "cbz x0,1f\n mov x2,#3\n1: mov x0,x2",
+            "indexed": "sub sp,sp,#32\n add x8,sp,#32\n ldr x0,[x8,x0,lsl #3]\n add sp,sp,#32",
         }
         store = "str x9,[sp,#16]"
     else:
@@ -34,14 +35,26 @@ def build(folder, arm):
             "unknown": "test edi,edi\n je 1f\n syscall\n mov rax,rdx\n1: nop",
             "branch": "test edi,edi\n je 1f\n mov rax,rdx\n1: nop",
             "join": "test edi,edi\n je 1f\n mov edx,3\n1: mov rax,rdx",
+            "indexed": "push rbp\n mov rbp,rsp\n mov rax,[rbp+rdi*8+16]\n pop rbp",
+            "address": "lea rax,[rsp+8]\n mov rax,[rax+rdi*8]",
+            "gap": "mov rax,[rsp+rdi*8+8]",
+            "short": "mov rax,[rsp+rdi*8+48]",
+            "unrelated_copy": "mov eax,1",
+            "too_late": ".rept 64\n nop\n .endr\n mov rax,rdx",
         }
         store = "mov qword ptr [rsp+16],17"
     source = "" if arm else ".intel_syntax noprefix\n"
     for name, code in cases.items():
         source += f".globl _{name}, _caller_{name}\n_{name}: {code}\n ret\n_caller_{name}: {pre}\n"
-        if name == "unrelated":
+        if name in ("unrelated", "gap"):
             source += store + "\n"
-        source += f" {'bl' if arm else 'call'} _{name}\n {post}\n ret\n"
+        if name in ("unrelated_copy", "short"):
+            source += (" sub rsp,64\n movups xmm0,[rsp+32]\n movups xmm1,[rsp+48]\n"
+                       " movups [rsp],xmm0\n movups [rsp+16],xmm1\n")
+        source += f" {'bl' if arm else 'call'} _{name}\n"
+        if name in ("unrelated_copy", "short"):
+            source += " add rsp,64\n"
+        source += f" {post}\n ret\n"
     asm, main, exe = folder / "cases.s", folder / "main.c", folder / arch
     asm.write_text(source)
     main.write_text("int main(void) {return 0;}\n")
@@ -53,7 +66,10 @@ def build(folder, arm):
 
 def check(rows, arm):
     third = "x2" if arm else "rdx"
-    for name in ("overwritten", "local", "saved", "unrelated", "barrier", "unknown"):
+    negative = ["overwritten", "local", "saved", "unrelated", "barrier", "unknown"]
+    if not arm:
+        negative.extend(("unrelated_copy", "too_late"))
+    for name in negative:
         call = rows[name]["call"]
         assert not any(a["register"] == third for a in call["arguments"]), (name, call)
         assert not call["stackArguments"] and not call.get("missingStackArguments"), (name, call)
@@ -61,6 +77,12 @@ def check(rows, arm):
         args = rows[name]["call"]["arguments"]
         assert any(a["register"] == third and a["evidence"] == "possible"
                    and "called function reads it" in a["reason"] for a in args), (name, args)
+    for name in (("indexed",) if arm else ("indexed", "address", "gap", "short")):
+        row = rows[name]
+        call = row["call"]
+        assert not call["stackArguments"] and call["stackArgumentsMayBeMissing"], row
+        assert call["missingStackArguments"] and "stack arguments are missing" in row["text"], row
+        assert row["confidence"] == "unverified"
 
 
 if __name__ == "__main__":
