@@ -3664,8 +3664,11 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
 // last write. This also handles a loop with a zero-trip path.
 static void omittedResults(Program &p, const Analysis &a, U start, const besteffort::Convention &abi,
                            NSArray *lines, bool arm) {
-  if (!abi.known()) return;
-  const auto state = arm ? besteffort::armCallerState(a, start, abi) : besteffort::sysvCallerState(a, start, abi);
+  const Str &second = abi.secondIntegerResult;
+  if (!abi.known() && second.empty()) return;
+  CallerState state;
+  if (abi.known())
+    state = arm ? besteffort::armCallerState(a, start, abi) : besteffort::sysvCallerState(a, start, abi);
   std::map<Str, std::set<Str>> assigned;
   for (NSDictionary *line in lines) {
     NSString *text = [line[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
@@ -3681,14 +3684,12 @@ static void omittedResults(Program &p, const Analysis &a, U start, const besteff
     p.issue(write, "The scalar result omits " + Str(reg == "flags" ? "the condition flags" : reg) +
                    ", which is read after a direct call at " + Str([addr(read) UTF8String]));
   };
-  const bool checkSecond = abi.name == "Apple ARM64" || abi.name == "System V x86-64";
   for (const auto &[reg, read] : state.consumers) {
     const U write = state.producers.at(reg);
     if (!assigned[reg].contains([addr(write) UTF8String]))
       observed(reg, write, read);
   }
-  if (!checkSecond) return;
-  const Str &second = abi.results[1];
+  if (second.empty()) return;
   const int n = p.blocks.size();
   Vec<std::optional<U>> last(n);
   for (int b = 0; b < n; ++b) {
