@@ -1,5 +1,5 @@
 #pragma once
-#include "CallingConvention.hpp"
+#include "CallerState.hpp"
 #include "MemoryAccess.hpp"
 namespace ghost::besteffort {
 // Evidence only. An absent entry means that nothing was seen.
@@ -39,9 +39,14 @@ inline std::set<Str> entryReads(const Vec<Ins> &code, U start, bool arm, const C
       continue;
     }
     const bool branch = i->flow == "conditional";
+    RegisterEffects effects;
     if (branch) {
       if (!i->direct) continue;
-    } else if (i->flow != "next" || !registerEffects(*i, arm).known) continue;
+    } else {
+      if (i->flow != "next") continue;
+      effects = arm ? armBoundaryEffects(*i) : registerEffects(*i, false);
+      if (!effects.known) continue;
+    }
     const auto operands = splitOperands(i->operands);
     const auto &name = i->mnemonic;
     const bool cleared = operands.size() >= 2 && operands.back() == operands[operands.size() - 2] &&
@@ -49,7 +54,7 @@ inline std::set<Str> entryReads(const Vec<Ins> &code, U start, bool arm, const C
     // Use explicit reads. Preserving high bits on a partial write is not
     // itself evidence of consumption. PUSH can be a save or alignment.
     if (!cleared && name != "push" && name != "nop")
-      for (const auto &r : i->reads) {
+      for (const auto &r : arm && !branch ? effects.reads : i->reads) {
         const auto reg = carrier(r, arm);
         if (live & bit(reg.name)) found.insert(reg.name);
       }

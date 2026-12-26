@@ -19,6 +19,8 @@ def build(folder, arm):
             "unrelated": "mov x0,#1",
             "barrier": "cbz x0,1f\n bl _unrelated\n mov x0,x2\n1: nop",
             "unknown": "cbz x0,1f\n svc #0\n mov x0,x2\n1: nop",
+            "extract": "cbz x0,1f\n sbfx x2,x0,#0,#1\n mov x0,x2\n1: nop",
+            "extract_source": "cbz x0,1f\n sbfx x2,x2,#0,#1\n mov x0,x2\n1: nop",
             "branch": "cbz x0,1f\n mov x0,x2\n1: nop",
             "join": "cbz x0,1f\n mov x2,#3\n1: mov x0,x2",
             "indexed": "sub sp,sp,#32\n add x8,sp,#32\n ldr x0,[x8,x0,lsl #3]\n add sp,sp,#32",
@@ -67,13 +69,18 @@ def build(folder, arm):
 def check(rows, arm):
     third = "x2" if arm else "rdx"
     negative = ["overwritten", "local", "saved", "unrelated", "barrier", "unknown"]
-    if not arm:
+    if arm:
+        negative.append("extract")
+    else:
         negative.extend(("unrelated_copy", "too_late"))
     for name in negative:
         call = rows[name]["call"]
         assert not any(a["register"] == third for a in call["arguments"]), (name, call)
         assert not call["stackArguments"] and not call.get("missingStackArguments"), (name, call)
-    for name in ("branch", "join"):
+    positive = ["branch", "join"]
+    if arm:
+        positive.append("extract_source")
+    for name in positive:
         args = rows[name]["call"]["arguments"]
         assert any(a["register"] == third and a["evidence"] == "possible"
                    and "called function reads it" in a["reason"] for a in args), (name, args)
