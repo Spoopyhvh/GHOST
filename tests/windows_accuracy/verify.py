@@ -93,8 +93,47 @@ def check_client(target, data, client):
     if not ordinal["arguments"]:
         print("  GAP incoming rcx omitted on ordinal_call")
     same, = calls("same_name")
-    if same["returns"].startswith("never"):
-        print("  GAP", same["import"], "returns to caller but treated as", same["returns"])
+    assert same["import"] == "probe.dll!ExitThread" and same["returns"] == "not known", same
+    fallthrough = client["same_name"]["bestEffort"]["lines"]
+    assert any(l["ir"].startswith("add.") and "11" in l["text"] for l in fallthrough), fallthrough
+    assert any(l["ir"].startswith("return.") for l in fallthrough), fallthrough
+
+
+def pair_checks(work, pair):
+    # Host-side comparison of the two live registers. Observe x1 at the
+    # marked return without supplying any missing value from the fixture.
+    assert pair["status"] == "partial" and not pair["lines"] and not pair["normalizedDigest"]
+    diagnostic, = pair["diagnostics"]
+    lines = pair["bestEffort"]["lines"]
+    assert "x1" in diagnostic["reason"]
+    assert any(l["address"] == diagnostic["address"] and l["text"].startswith("x1 = ") for l in lines)
+    assert lines[-1]["confidence"] == "inferred" and "possible second result in x1" in lines[-1]["text"]
+    assert lines[-1]["text"].startswith("return x0;")
+    body = "\n".join(l["text"] for l in lines[:-1])
+    driver = """
+#include <stdint.h>
+#include "probe.c"
+static uint64_t recovered(uint64_t in_x0, uint64_t in_x1, uint64_t *high) {
+    uint64_t frame[4], in_sp = (uintptr_t)(frame + 4);
+""" + body + "\n*high = x1;\n" + lines[-1]["text"] + """
+}
+int main(void) {
+    uint64_t a = 1, b = 0, high;
+    for (int i = 0; i < 256; ++i) {
+        Pair expected = make_pair(a, b);
+        if (recovered(a, b, &high) != expected.a || high != expected.b) return 1;
+        a = a * 6364136223846793005ull + 1;
+        b = (b + 37) ^ (a >> 5);
+    }
+    return 0;
+}
+"""
+    for damaged in (False, True):
+        source = driver.replace("*high = x1;", "*high = x1 ^ 1;") if damaged else driver
+        (work / "pair.c").write_text(source)
+        subprocess.run([CLANG, "-O0", "-I", HERE, "pair.c", "-o", "pair"], check=True, cwd=work)
+        assert subprocess.run([work / "pair"]).returncode == int(damaged)
+    print("  make_pair matched both words on 256 inputs and detected a flipped bit in the high word")
 
 
 def scalar_checks(work, target, functions):
@@ -123,10 +162,6 @@ def scalar_checks(work, target, functions):
         body = "\n".join(row["text"] for row in semantic["lines"])
         wrappers.append(f"static {word} recovered_{name}({params}) {{\n{body}\n}}")
         checks.append(f'if (recovered_{name}({arguments}) != {name}({source_args})) return {len(checks)+1};')
-    pair = functions["make_pair"]
-    if target == "aarch64" and pair.get("status") == "modeled":
-        if not any(line["text"].strip().startswith("x1 = ") for line in pair["lines"]):
-            print("  GAP modeled make_pair omits x1")
     if not checks:
         return 0
     driver = """
@@ -159,6 +194,8 @@ def run(root):
             _, probe = inspect(work, target, "probe")
             data, client = inspect(work, target, "client")
             check_client(target, data, client)
+            if target == "aarch64":
+                pair_checks(work, probe["make_pair"])
             count += scalar_checks(work, target, probe)
     print(count, "modeled scalar leaves matched 256 host C comparisons each")
 
