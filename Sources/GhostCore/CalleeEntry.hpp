@@ -2,21 +2,67 @@
 #include "CallingConvention.hpp"
 #include "IntrinsicText.hpp"
 namespace ghost::besteffort {
-// What a called function reads of its caller's state in code that every path
-// passes: up to its first branch, and on from the end of a part that such a
-// branch only skips. A variadic x86-64 function skips its vector registers.
-// An absent entry means only that nothing was seen.
+// Evidence only. An absent entry means that nothing was seen.
 struct CalleeEntry {
   std::set<Str> integers; // argument registers that still hold the caller's value
   std::optional<U> x8Store; // direct store via the incoming ARM64 indirect result register
   bool firstStack = false; // reads the first slot or takes its address
   bool stack = false;     // loads a stack argument or takes the address of the first
 };
+// Each bit denotes an incoming value that can still reach the instruction.
+// A join takes the union. Revisit only for new bits, including at a loop
+// header. Never resume after a call, but follow a resolved direct callee
+// for the same forwarded-register evidence as a straight-line wrapper.
+inline std::set<Str> entryReads(const Vec<Ins> &code, U start, bool arm, const Convention &abi) {
+  struct Path { U va; unsigned live, depth; };
+  Vec<Path> todo{{start, (1u << abi.integers.size()) - 1, 0}};
+  std::map<std::pair<U, unsigned>, unsigned> seen;
+  std::set<Str> found;
+  auto bit = [&](const Str &r) {
+    const auto it = std::find(abi.integers.begin(), abi.integers.end(), r);
+    return it == abi.integers.end() ? 0u : 1u << (it - abi.integers.begin());
+  };
+  for (size_t k = 0; k < todo.size() && k < 64; ++k) {
+    auto [va, live, depth] = todo[k];
+    auto &prior = seen[{va, depth}];
+    live &= ~prior;
+    if (!live) continue;
+    prior |= live;
+    const auto i = std::lower_bound(code.begin(), code.end(), va, [](const Ins &i, U v) { return i.va < v; });
+    if (i == code.end() || i->va != va || i->needsRelocation) continue;
+    if (i->flow == "call" || i->flow == "jump") {
+      if (i->direct && (i->flow == "jump" || depth < 3))
+        todo.push_back({i->target, live, depth + (i->flow == "call")});
+      continue;
+    }
+    const bool branch = i->flow == "conditional";
+    if (branch ? !i->direct : i->flow != "next" || !registerEffects(*i, arm).known) continue;
+    const auto operands = splitOperands(i->operands);
+    const auto &name = i->mnemonic;
+    const bool cleared = operands.size() >= 2 && operands.back() == operands[operands.size() - 2] &&
+                         (arm ? name == "eor" || name == "sub" : name == "xor" || name == "sub" || name == "sbb");
+    // Use explicit reads. Preserving high bits on a partial write is not
+    // itself evidence of consumption. PUSH can be a save or alignment.
+    if (!cleared && name != "push" && name != "nop")
+      for (const auto &r : i->reads) {
+        const auto reg = carrier(r, arm);
+        if (live & bit(reg.name)) found.insert(reg.name);
+      }
+    for (const auto &r : i->writes) live &= ~bit(carrier(r, arm).name);
+    if (branch) todo.push_back({i->target, live, depth});
+    todo.push_back({va + i->size, live, depth});
+  }
+  return found;
+}
+
+// Keep stack offsets and indirect-result bases on the common entry path.
+// A variadic x86-64 function can skip its vector-register saves.
 inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Convention &abi, unsigned depth = 0) {
   CalleeEntry out;
   if (!abi.known() || depth > 3) return out;
   auto i = std::lower_bound(code.begin(), code.end(), start, [](const Ins &i, U v) { return i.va < v; });
-  std::set<Str> written, resultBases;
+  if (!depth) out.integers = entryReads(code, start, arm, abi);
+  std::set<Str> resultBases;
   if (arm && abi.name == "Apple ARM64") resultBases.insert("x8");
   // Offsets from the stack pointer at entry. The first stack argument is there
   // on ARM64 and above the return address on x86-64. Microsoft x64 has its
@@ -34,8 +80,6 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
     next = i->va + i->size;
     if (i->mnemonic == ".unknown" || i->needsRelocation) break;
     const auto operands = splitOperands(i->operands);
-    // PUSH can save a register or only align the stack. Clearing a register by
-    // combining it with itself does not depend on its value.
     const Str &name = i->mnemonic;
     // A direct store at offset zero through the incoming x8 or a whole
     // register copy is evidence for an indirect result. Stop at any fork.
@@ -52,21 +96,11 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
         if (copy) resultBases.insert(operands.front());
       }
     }
-    const bool cleared = operands.size() >= 2 && operands[operands.size() - 1] == operands[operands.size() - 2] &&
-                         (arm ? name == "eor" || name == "sub" : name == "xor" || name == "sub" || name == "sbb");
-    if (name != "push" && !cleared && i->flow != "call")
-      for (const auto &r : i->reads)
-        if (const auto c = carrier(r, arm); c.kind == Carrier::value && !written.contains(c.name) &&
-            std::find(abi.integers.begin(), abi.integers.end(), c.name) != abi.integers.end())
-          out.integers.insert(c.name);
-    if (i->flow == "call" || i->flow == "jump") {
-      // A register that is passed on untouched is read if the next function reads it.
-      if (i->direct && i->target != start && (i->flow == "call" || i->target < start || i->target >= next)) {
+    if (i->flow == "jump") {
+      if (i->direct && (i->target < start || i->target >= next) && offsetOf(pointer) == 0) {
         const auto inner = calleeEntry(code, i->target, arm, abi, depth + 1);
-        for (const auto &r : inner.integers)
-          if (!written.contains(r)) out.integers.insert(r);
-        out.firstStack |= i->flow == "jump" && inner.firstStack && offsetOf(pointer) == 0;
-        out.stack |= i->flow == "jump" && inner.stack && offsetOf(pointer) == 0;
+        out.firstStack |= inner.firstStack;
+        out.stack |= inner.stack;
       }
       break;
     }
@@ -77,7 +111,6 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
         next = skipped->va + skipped->size;
         for (const auto &r : skipped->writes)
           if (const auto c = carrier(r, arm); c.kind == Carrier::value) {
-            written.insert(c.name);
             offsets.erase(c.name);
           }
       }
@@ -128,7 +161,6 @@ inline CalleeEntry calleeEntry(const Vec<Ins> &code, U start, bool arm, const Co
     }
     for (const auto &r : i->writes)
       if (const auto c = carrier(r, arm); c.kind == Carrier::value) {
-        written.insert(c.name);
         offsets.erase(c.name);
       }
     for (const auto &[r, offset] : changed) offsets[r] = offset;
