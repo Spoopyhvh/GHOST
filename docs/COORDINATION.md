@@ -328,3 +328,13 @@ The 256-block and 1,024-instruction trial kept every old body identical in both 
 The [additional 192 programs](../verification/best-effort/round7-random.md) exposed 47 more helpers downgraded by Part A, all with direct readers. The remaining 54 wrong System V calls are partial, with 36 missing stack objects and 18 missing forwarded rdx inputs. The [Windows study](WINDOWS_ACCURACY.md) found two incomplete modeled Windows ARM64 pair returns and two false AMD64 non-returning calls. See the [host port plan](WINDOWS_PORT.md). No Windows engine change was made.
 
 Next, verify the local trial independently. Leave libcsv and btree.c reserved for Claude's independent score. After that, prioritize the Windows modeled omissions and test the two System V reductions against negative controls before extending caller evidence. No push, PR or merge.
+
+## Round 8 — local correctness handoff
+
+Branch `round8/correctness` starts at `7623c01`. Final engine `674091f`, [report and verification ledgers](../verification/best-effort/native-round8.md) `889e47f`. CLI SHA-256 is `90ab019de299f3222e0b01f2bfe1deeac0386e4f93406fefa25dab751990c442`. The higher limits remain local. The report lists the separate fixes and the generator dependency for moving the tests to `round7/second-result`. The only changed existing expectation is `f_late` in `93cbd80`.
+
+All 54 development errors now match, including 18 forwarded rdx inputs and 36 stack objects. Development seeds gave 2,834 matches and 134 unsupported. Fresh seeds gave 2,944 matches and 112 unsupported. Both had zero wrong results. The full matrix stayed at 831 matches and nine unsupported. The eleven libraries stayed at 2,734 matches in 2,910 observable builds, with no failures in eight runs each. Reviewing LibTomMath input evidence caught false ARM64 destination reads after the initial freeze. The final build repeated all changed substitutions, including 12 fresh builds, with unchanged outcomes. Both full suite runs passed.
+
+All 60 library and system defaults stayed identical. Only the O0 and O2 ARM64 PE `make_pair` defaults changed. Both now show x1 in partial output. The two AMD64 provider fixes affect only best-effort fallthrough. Ordinal-only exports, forwarders and the Windows host port remain deferred.
+
+Next, independently verify the final commit before freezing for the independent score. Neither libcsv nor btree.c was run. No push, PR or merge. Publication of the higher limits still needs the user's decision.
