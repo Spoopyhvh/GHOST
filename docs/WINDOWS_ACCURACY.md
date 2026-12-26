@@ -1,6 +1,6 @@
 # Windows binary accuracy
 
-This study measures GHOST at `b115f8d` reading linked Windows images on macOS. It separates parser coverage, function discovery, rendered call evidence and arithmetic behavior. A successful parse cannot establish decompilation accuracy. The separate [host port plan](WINDOWS_PORT.md) concerns running GHOST itself on Windows.
+The [round 8 corrections](#round-8-corrections) address the two highest-priority findings below. The original study measured GHOST at `b115f8d` reading linked Windows images on macOS. It separates parser coverage, function discovery, rendered call evidence and arithmetic behavior. A successful parse cannot establish decompilation accuracy. The separate [host port plan](WINDOWS_PORT.md) concerns running GHOST itself on Windows.
 
 ## Reader and analysis boundaries
 
@@ -38,7 +38,7 @@ The [PE specification](https://learn.microsoft.com/en-us/windows/win32/debug/pe-
 
 These counts measure recovery of expected starts. They do not score extra candidate starts, function ends or end-to-end program behavior. The checker compiled the printed statements of nine scalar-result leaves as host C with their known input registers and compared each against the original C for 256 input sets. All 2,304 comparisons matched. The two remaining modeled functions are the incomplete ARM64 aggregate returns below. No Windows executable ran on macOS.
 
-### Findings in priority order
+### Findings at the original baseline
 
 1. **Two incomplete modeled Windows ARM64 aggregate returns.** The DLL's `make_pair(a,b)` returns `{a+b,a^b}`. The O0 function at `0x1800010b0` loads x1 at `0x1800010e0`. The O2 function at `0x180001034` computes x1 with EOR at `0x18000103c`. Both modeled bodies omit that write and return only x0. In the O0 client, the call at `0x140001078` is immediately followed by a store of x1. The O2 client passes both registers directly to `read_pair`. This gives direct machine evidence of the second word despite the missing Windows ARM64 call convention. See the [Windows ARM64 ABI](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions?view=msvc-170). Extend second-result protection to this target in a separately tested change.
 2. **Two false non-returning calls on AMD64.** A harmless DLL function named `probe.dll!ExitThread` returns its argument plus seven. `Imports.hpp:66–74` strips the provider and matches the name alone. The unverified call in `same_name` gets `returns = "never, inferred"`, and the real add of 11 and return become unreachable comments at both O0 and O2. The call sites are `0x14000110c` and `0x1400010e4`. Require provider evidence for Windows-specific non-returning APIs and preserve fallthrough on ambiguous imports. Keep the positive and near-name cases from `tests/best_effort_noreturn.py:144–149`. Both this issue and the ARM64 omissions reproduced in two additional separate analyses per image with byte-identical JSON. LLVM objdump independently confirmed the instructions.
@@ -48,13 +48,30 @@ These counts measure recovery of expected starts. They do not score extra candid
 
 On both AMD64 builds, the integer `stack_call` and variadic `var_call` calls listed RCX, RDX, R8 and R9 plus stack offsets 32 and 40. The 16-byte `make_pair` call listed RCX, RDX and R8. The following `read_pair` call listed RCX. These carriers agree with the fixture's hidden destination and by-reference input, without establishing the aggregate type.
 
-### Reproduction
+## Round 8 corrections
 
-Use the baseline CLI, a Clang build with the three target backends and either `lld-link` on PATH or an explicit path to `rust-lld` or `lld`. The driver uses one linker thread. No package installation or downloads are involved.
+The [complete PE ledger](../verification/best-effort/round8-pe-exports.csv) compares all 12 linked images at `7623c01` before and after the two Windows fixes. Every baseline digest agreed with the [round 7 ledger](../verification/best-effort/native-round7-exports.csv). The 84 expected starts, 79 recovered starts and 26 functions without bodies are unchanged. Nine functions remain modeled and 44 have best-effort bodies.
+
+| Image | Function | Default export | Best-effort export |
+|---|---|---|---|
+| ARM64 O0 probe.dll | make_pair at 0x1800010b0 | Modeled to partial, omitted x1 load at 0x1800010e0 | Load retained, return marked with possible x1 |
+| ARM64 O2 probe.dll | make_pair at 0x180001034 | Modeled to partial, omitted x1 EOR at 0x18000103c | EOR retained, return marked with possible x1 |
+| AMD64 O0 client.exe | same_name at 0x140001100 | Unchanged | Call at 0x14000110c keeps the add of 11 and return reachable |
+| AMD64 O2 client.exe | same_name at 0x1400010e0 | Unchanged | Call at 0x1400010e4 keeps the add of 11 and return reachable |
+
+The two ARM64 default changes were confined to `blockers`, `firstBlocker` and the semantic fields `diagnostics`, `lines`, `memoryModel`, `normalizedDigest`, `status` and `style`. The [second-result check](LLIR_SPECIFICATION.md#scalar-returns-and-register-effects) knows x1 on Microsoft ARM64 PE32+ even though the general call convention stays unknown. Both returns are inferred. The checker observed x0 and x1 from each partial body on 256 inputs, compared both words against the original C, and detected a deliberately flipped bit in the high word on both builds. All 512 paired comparisons and all 2,304 earlier scalar comparisons passed on the host.
+
+For PE, [non-returning calls](../Sources/GhostCore/Imports.hpp) require an exact provider and symbol pair. Only the ASCII case of the DLL is folded. The lookup is deliberately limited to listed pairs. For example, [ExitThread](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-exitthread) is recognized from Kernel32.dll and KernelBase.dll. The [runtime DLLs](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-library-features?view=msvc-170) have separate entries. An unlisted provider, an ambiguous import or a differently cased export leaves the return behavior unknown. This is inference from the import table, without checking the loaded DLL.
+
+The AMD64 calls to `probe.dll!ExitThread` stay unverified, with `returns = "not known"`. Their changed best-effort fields are `lines`, `omitted` and `stackChecks.agreed`. At O2 the incoming RCX argument is still absent, as in the earlier ordinal call. The two new checks establish fallthrough only. The five missing ordinal-only starts, six opaque forwarders and unresolved register-indirect import remain open. No Windows process was executed.
+
+## Reproduction
+
+Use the updated CLI, a Clang build with the three target backends and either `lld-link` on PATH or an explicit path to `rust-lld` or `lld`. The driver uses one linker thread. No package installation or downloads are involved.
 
 ```sh
 GHOST_TEST_CLI="$PWD/dist/GhostCLI" PE_LINKER=/path/to/rust-lld \
   python3 tests/windows_accuracy/verify.py --keep build/pe-study
 ```
 
-Use a fresh output directory or omit `--keep` for temporary files. The checker asserts positive coverage and reports known gaps without pinning incorrect output as a passing expectation. Compare the saved maps, JSON and disassembly on the same compiler version. To measure actual Windows execution, run the original and a single substituted function in isolated Windows processes, validate both return words and memory effects, then expand to MSVC, exception handling and a separate Windows workload set.
+Use a fresh output directory or omit `--keep` for temporary files. The checker now requires both round 8 corrections. For a baseline comparison on the same files, run both CLIs on each saved DLL and EXE with `auto 0 65536`, once without extra options and once with `--best-effort`. The ledger digests cover the complete standard output of each invocation. Compare the saved maps, JSON and disassembly on the same compiler version. To measure actual Windows execution, run the original and a single substituted function in isolated Windows processes, validate both return words and memory effects, then expand to MSVC, exception handling and a separate Windows workload set.

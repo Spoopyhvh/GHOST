@@ -236,8 +236,9 @@ with tempfile.TemporaryDirectory(prefix="ghost-best-effort-callee-") as folder:
             assert "the called function reads it" in why[second] and "the called function" not in why[first], why
         for name in ("f_clears", "f_again") + (() if arm else ("f_saves",)):
             assert evidence(f[name]) == {} and f"{first} to " in call(f[name])["text"], f[name]
-        # The read behind the branch does not count.
-        assert evidence(f["f_late"]) == {first: "possible"}, f["f_late"]
+        # A reachable arm reads the unchanged second input.
+        assert evidence(f["f_late"]) == {first: "possible", second: "possible"}, f["f_late"]
+        assert "the called function reads it" in call(f["f_late"])["call"]["arguments"][1]["reason"]
         assert evidence(f["f_set"]) == {first: "possible", second: "likely"}, f["f_set"]
 
         line = call(f["f_probe"])

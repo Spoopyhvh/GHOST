@@ -19,13 +19,14 @@ inline const Ins *instructionAt(const Vec<Ins> &code, U address) {
 }
 
 // Capstone reports the old destination for some aliases of bitfield
-// instructions. For shifts, only the named source operands are read.
+// instructions. Shifts, extracts and extensions read only named sources.
 inline RegisterEffects armBoundaryEffects(const Ins &i) {
   auto effect = registerEffects(i, true);
   if (!effect.known) return effect;
   const Str &name = i.mnemonic;
   if (name == "lsr" || name == "lsl" || name == "asr" || name == "ror" ||
-      name == "ubfx" || name == "sbfx" || name == "ubfiz" || name == "sbfiz") {
+      name == "ubfx" || name == "sbfx" || name == "ubfiz" || name == "sbfiz" ||
+      name == "sxtb" || name == "sxth" || name == "sxtw" || name == "uxtb" || name == "uxth" || name == "uxtw") {
     const auto parts = splitOperands(i.operands);
     if (parts.size() < 2) return {};
     effect.reads.clear();

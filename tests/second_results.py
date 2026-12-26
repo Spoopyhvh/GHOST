@@ -2,8 +2,11 @@
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
+
+from pe_fixture import synthetic_pe
 
 CLI = os.environ.get("GHOST_TEST_CLI", Path(__file__).resolve().parents[1] / "dist/GhostCLI")
 
@@ -78,7 +81,37 @@ def check(tmp, arch):
             assert ("x10" if arm else "r10") in call_line["call"]["extraState"]["outputs"]
 
 
+def check_windows_arm64(tmp):
+    # make_pair at O2 in tests/windows_accuracy/probe.c. The scalar variant
+    # uses both arguments but never writes a second result.
+    path = tmp / "pair.exe"
+    for pair in (False, True):
+        # mov x8,x0 / add x0,x1,x0 / [eor x1,x1,x8] / ret
+        code = bytes.fromhex("e80300aa 2000008b " + ("210008ca " if pair else "") + "c0035fd6")
+        image = bytearray(synthetic_pe(True))
+        struct.pack_into("<H", image, 132, 0xaa64)
+        struct.pack_into("<III", image, 400, len(code), 0x1000, len(code))
+        image[512:512 + len(code)] = code
+        path.write_bytes(image)
+        for options in ([], ["--best-effort"]):
+            report = json.loads(subprocess.check_output([CLI, path, *options]))
+            entry, = report["functions"]
+            s = entry["semantic"]
+            if not pair:
+                assert s["status"] == "modeled", s["diagnostics"]
+                continue
+            assert s["status"] == "partial" and not s["lines"] and not s["normalizedDigest"], s["status"]
+            issue, = s["diagnostics"]
+            assert issue["address"] == "0x140001008" and "x1" in issue["reason"], issue
+            if options:
+                lines = s["bestEffort"]["lines"]
+                assert any(l["address"] == issue["address"] and l["text"].startswith("x1 = ") for l in lines)
+                last, = [l for l in lines if "possible second result in x1" in l["text"]]
+                assert last["confidence"] == "inferred", last
+
+
 with tempfile.TemporaryDirectory() as folder:
+    check_windows_arm64(Path(folder))
     for arch in ("arm64", "x86_64"):
         check(Path(folder), arch)
 print("PASS last second-register writes, scratch uses, joins, loops and private caller outputs")

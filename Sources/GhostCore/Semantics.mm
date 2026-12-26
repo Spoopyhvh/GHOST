@@ -2764,6 +2764,43 @@ void trackMemory(Program &q, bool arm, const besteffort::Convention &abi) {
     }
   }
 }
+// An incoming address by itself gives no length. Accept a SysV object
+// copy only when the same basic block moves a contiguous local range
+// onto the outgoing stack, with no intervening memory operations.
+static bool outgoingCopy(const Program &q, const Op &call, const Program::Outgoing &out, int64_t requiredEnd) {
+  if (!out.known || out.slots.size() < 2) return false;
+  std::optional<int64_t> source;
+  std::set<U> loads, stores;
+  int64_t size = 0;
+  for (const auto &slot : out.slots) {
+    const auto loaded = q.loads.find(slot.value);
+    if (slot.offset != size || (slot.bytes != 8 && slot.bytes != 16) || loaded == q.loads.end() ||
+        !loaded->second.slot || loaded->second.bytes != slot.bytes) return false;
+    if (!source) source = *loaded->second.slot;
+    if (*loaded->second.slot != *source + size) return false;
+    const U load = q.defs.at(q.index.at(slot.value)).va;
+    if (load >= slot.storedAt) return false;
+    loads.insert(load);
+    stores.insert(slot.storedAt);
+    size += slot.bytes;
+  }
+  const auto dest = q.storeSlots.find(out.slots.front().storedAt);
+  if (size <= 16 || size < requiredEnd || dest == q.storeSlots.end() || !dest->second ||
+      *source < *dest->second + size || *source + size > 0) return false;
+  for (const auto &block : q.blocks) {
+    if (block.va > *loads.begin() || block.terminal->va < call.address) continue;
+    unsigned between = 0;
+    for (const auto &op : block.ops) {
+      if (op.address < *loads.begin()) continue;
+      if (&op == &call) return true;
+      if (loads.contains(op.address) || stores.contains(op.address)) continue;
+      if (++between > 8 || !op.accesses.empty() || op.memory != Op::Memory::none ||
+          op.code == "unknown.clobber" || op.code == "unknown.call") return false;
+    }
+    return false;
+  }
+  return false;
+}
 // Trust, argument evidence and call text. Runs after dataflow.
 void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort::Convention &abi) {
   const int n = q.blocks.size();
@@ -3019,7 +3056,8 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
     // Stack arguments follow the register arguments, one expression for each.
     // The first weak sign ends the list, because the slots have no gaps.
     auto stackRows = array();
-    bool more = false;
+    bool more = false, copied = false;
+    const auto &entry = callees[op.address];
     if (const auto it = q.outgoing.find(op.address); it != q.outgoing.end() && !op.stackProbe) {
       const Str pointer = abi.kept.contains("rsp") ? "rsp" : "sp";
       const bool full = std::all_of(abi.integers.begin(), abi.integers.end(), [&](const Str &r) {
@@ -3044,6 +3082,7 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       const auto format = formatArgs.find(op.import);
       const auto &given = found[op.address];
       const bool sysv = abi.name == "System V x86-64";
+      copied = sysv && entry.stackObject && outgoingCopy(q, op, it->second, entry.requiredEnd);
       const bool formatted = (abi.name == "Apple ARM64" || (sysv && full)) && format != formatArgs.end() &&
           given.size() >= format->second &&
           std::equal(given.begin(), given.begin() + format->second, abi.integers.begin(),
@@ -3054,10 +3093,10 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool variable = abi.name == "Apple ARM64";
         // The address of an object can also be the address of the arguments.
         const bool formatSlot = formatted && slot.bytes == 8 && !(slot.offset % 8) && !slot.simd;
-        const bool expected = callees[op.address].stack || formatSlot;
+        const bool expected = copied || entry.stack || formatSlot;
         // SysV passes MEMORY-class objects on the stack independently
         // of the integer bank. Require evidence at both ends of the call.
-        const bool byValue = sysv && callees[op.address].firstStack &&
+        const bool byValue = sysv && (copied || entry.firstStack) &&
                              !(slot.offset % 8) && (slot.bytes == 8 || slot.bytes == 16);
         if ((slot.object && !expected) || (!full && !variable && !byValue) ||
             (slot.simd && !callees[op.address].firstStack)) {
@@ -3068,14 +3107,15 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
         const bool last = std::any_of(registers.begin(), registers.end(), [&](const auto &a) {
           return a.reg == abi.integers.back() && a.likely; });
         const bool entryValue = slot.value.starts_with("in_");
-        const bool likely = !entryValue && !slot.object && !slot.simd && ((last && (full || !byValue)) || (variable && !full));
+        const bool likely = !copied && !entryValue && !slot.object && !slot.simd && ((last && (full || !byValue)) || (variable && !full));
         const Str evidence = likely ? "likely" : "possible";
         const Str place = pointer + (slot.offset ? " + " + std::to_string(slot.offset) : "");
         arguments += (arguments.empty() ? "" : ", ") + Str("*(uint") + std::to_string(8 * slot.bytes) + "_t *)(" + place +
                      ") /* " + evidence + ", on the stack */";
         [stackRows addObject:@{@"offset" : @(slot.offset), @"bytes" : @(slot.bytes), @"evidence" : ns(evidence),
                                @"storedAt" : addr(q.shownAt(slot.storedAt)), @"confidence" : @"inferred",
-                               @"reason" : likely ? @"stored before this call and not used for anything else"
+                               @"reason" : copied ? @"contiguous frame copy into outgoing slots and the callee addresses its incoming stack"
+                                         : likely ? @"stored before this call and not used for anything else"
                                          : slot.simd ? @"the called function uses the first stack slot, which holds a scalar SIMD value"
                                          : slot.object && formatSlot ? @"stored before a variadic format call, but the slot may belong to a local object"
                                          : slot.object ? @"stored before this call, and the called function uses its stack arguments, but the slot may belong to a local object"
@@ -3090,6 +3130,9 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       text = op.noReturn ? "" : "return ";
       more = true; // Forwarded stack slots and vector arguments are unknown.
     }
+    const bool missing = !op.stackProbe && entry.stackObject && !copied &&
+                         (entry.indexed || !entry.firstStack || !stackRows.count);
+    if (missing) more = true;
     text += op.statement + "(" + arguments + "); /* " + op.reason;
     Str import = op.import;
     for (size_t at; (at = import.find("*/")) != Str::npos;)
@@ -3103,13 +3146,14 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
               "other registers a call may change, flags and memory are unknown after this";
       if (auto rest = untouched.find(op.address); rest != untouched.end())
         text += "; possible further arguments: " + rest->second + " unchanged since entry";
-      if (op.stackProbe) {
+      if (op.stackProbe || missing) {
       } else if (!q.outgoing[op.address].known)
         text += "; stack arguments may be missing, the stack pointer is not known here";
       else if (more)
         text += "; stack arguments may be missing";
     } else
       text += "calling convention unknown: all registers, flags and memory are unknown after this";
+    if (missing) text += "; stack arguments are missing, incoming object extent unknown";
     if (const auto it = q.callSites.find(op.address); it != q.callSites.end())
       text += "; " + callerText(it->second);
     op.statement = text + " */";
@@ -3124,6 +3168,12 @@ void describeCalls(Program &q, const Vec<Ins> &code, bool arm, const besteffort:
       @"unknownResults" : strings(results),
       @"memory" : @"unknown"
     };
+    if (missing) {
+      NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
+      details[@"missingStackArguments"] = @{@"access": addr(*entry.stackObject), @"confidence": @"inferred",
+          @"reason": @"The callee addresses the incoming stack but the object extent is unknown."};
+      q.callDetails[op.address] = details;
+    }
     if (arm && callees[op.address].x8Store &&
         std::any_of(found[op.address].begin(), found[op.address].end(), [](const Argument &a) { return a.reg == "x8"; })) {
       NSMutableDictionary *details = [q.callDetails[op.address] mutableCopy];
@@ -3614,8 +3664,11 @@ NSDictionary *bestEffortBody(Program &q, const Image &m, const Vec<Ins> &code, c
 // last write. This also handles a loop with a zero-trip path.
 static void omittedResults(Program &p, const Analysis &a, U start, const besteffort::Convention &abi,
                            NSArray *lines, bool arm) {
-  if (!abi.known()) return;
-  const auto state = arm ? besteffort::armCallerState(a, start, abi) : besteffort::sysvCallerState(a, start, abi);
+  const Str &second = abi.secondIntegerResult;
+  if (!abi.known() && second.empty()) return;
+  CallerState state;
+  if (abi.known())
+    state = arm ? besteffort::armCallerState(a, start, abi) : besteffort::sysvCallerState(a, start, abi);
   std::map<Str, std::set<Str>> assigned;
   for (NSDictionary *line in lines) {
     NSString *text = [line[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
@@ -3631,14 +3684,12 @@ static void omittedResults(Program &p, const Analysis &a, U start, const besteff
     p.issue(write, "The scalar result omits " + Str(reg == "flags" ? "the condition flags" : reg) +
                    ", which is read after a direct call at " + Str([addr(read) UTF8String]));
   };
-  const bool checkSecond = abi.name == "Apple ARM64" || abi.name == "System V x86-64";
   for (const auto &[reg, read] : state.consumers) {
     const U write = state.producers.at(reg);
     if (!assigned[reg].contains([addr(write) UTF8String]))
       observed(reg, write, read);
   }
-  if (!checkSecond) return;
-  const Str &second = abi.results[1];
+  if (second.empty()) return;
   const int n = p.blocks.size();
   Vec<std::optional<U>> last(n);
   for (int b = 0; b < n; ++b) {

@@ -253,8 +253,11 @@ class Ghost:
         return text
 
     def unknown(self, a):
-        """Operations the output itself calls unknown. Calls are not among them."""
-        return sorted({n for l in self.lines(a) for n in re.findall(r"\b__\w+|undecoded instruction", self.statement(l))
+        """Unmodeled operations and explicitly missing call inputs prevent replay."""
+        lines = self.lines(a)
+        missing = {"__missing_stack_arguments"} if any(
+            l.get("call", {}).get("missingStackArguments") for l in lines) else set()
+        return sorted(missing | {n for l in lines for n in re.findall(r"\b__\w+|undecoded instruction", self.statement(l))
                        if n not in ("__call", "__call_indirect")
                        and not (l["ir"] in ("integer-clz.u64", "unknown.intrinsic")
                                 and n in ("__builtin_clz", "__builtin_clzll", "__builtin_trap"))})
@@ -517,6 +520,8 @@ class Ghost:
         result_shims = {}
         depth = 0
         lines = self.lines(a)
+        if any(l.get("call", {}).get("missingStackArguments") for l in lines):
+            return ["#error missing stack arguments\n"]
         low, high = ("x0", "x1") if self.arch == "arm64" else ("rax", "rdx")
         for index, l in enumerate(lines):
             if l["ir"] == "unreached":
